@@ -1,9 +1,28 @@
 .DS_Store
-temp.mid
-test_midis
-cache
-datasets
 __pycache__
-/tests/*.json
-/tests/*.txt
-mingpt
+*.pyc
+*.pyo
+*.pyd
+
+# Local datasets and caches (do not commit)
+data/
+cache/
+*.json.gz
+*.pkl
+
+# Generated outputs
+checkpoints/
+samples/
+test_midis
+temp.mid
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Third-party vendored copies (kept local only)
+mingpt/
