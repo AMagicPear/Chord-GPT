@@ -20,17 +20,14 @@ from src.chord_vocab import PAD_TOKEN, decode_chord
 from src.dataset import build_dataset
 from src.model import ChordGPT, GPTConfig
 
-# Each sample is primed with 1..MIN_SEED..MAX_SEED chords drawn from a random
-# training song; the variety is what makes the generated set interesting.
-MIN_SEED_TOKENS = 1
-MAX_SEED_TOKENS = 4
-
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Sample from a trained ChordGPT.")
     p.add_argument("--checkpoint", default="checkpoints/best.pt")
     p.add_argument("--num-samples", type=int, default=4)
     p.add_argument("--max-new-tokens", type=int, default=32)
+    p.add_argument("--max-seed-tokens", type=int, default=4,
+                   help="upper bound on seed length per sample (1..max-seed-tokens chords drawn from a random training song)")
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--top-k", type=int, default=20)
     p.add_argument("--device", default="auto")
@@ -90,7 +87,7 @@ def main() -> None:
     seed_lengths: list[int] = []
     for _ in range(args.num_samples):
         song = random.choice(ds._songs)
-        n_seed = random.randint(MIN_SEED_TOKENS, min(MAX_SEED_TOKENS, len(song)))
+        n_seed = random.randint(1, min(args.max_seed_tokens, len(song)))
         seed_rows.append(song[:n_seed])
         seed_lengths.append(n_seed)
     # Pad shorter seeds with PAD so the batch has a uniform width that the
