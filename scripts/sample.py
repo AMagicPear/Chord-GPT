@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 from pathlib import Path
 
@@ -19,6 +20,11 @@ from src.chord_vocab import PAD_TOKEN, decode_chord
 from src.dataset import build_dataset
 from src.model import ChordGPT, GPTConfig
 
+# Each sample is primed with 1..MIN_SEED..MAX_SEED chords drawn from a random
+# training song; the variety is what makes the generated set interesting.
+MIN_SEED_TOKENS = 1
+MAX_SEED_TOKENS = 4
+
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Sample from a trained ChordGPT.")
@@ -27,8 +33,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--max-new-tokens", type=int, default=32)
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--top-k", type=int, default=20)
-    p.add_argument("--seed-tokens", type=int, default=0,
-                   help="how many tokens to prime from a random training song (0 = sample from scratch)")
     p.add_argument("--device", default="auto")
     p.add_argument("--data-path", default="data/Hooktheory.json.gz")
     p.add_argument("--cache-dir", default="cache")
@@ -78,23 +82,22 @@ def main() -> None:
     model.load_state_dict(ckpt["model"])
     model.eval()
 
-    # Build the priming tensor.
-    ds = None
-    if args.seed_tokens > 0:
-        ds = build_dataset("train", data_path=args.data_path, cache_dir=args.cache_dir)
-        seed_x, _ = ds.get_batch(args.num_samples, max(args.seed_tokens, 2), device=device)
-        seed_idx = seed_x[:, : args.seed_tokens].contiguous()
-    else:
-        # Even without priming we want a varied starting point, not a fixed
-        # PAD token. Pull one random chord per sample from the training set.
-        if ds is None:
-            ds = build_dataset("train", data_path=args.data_path, cache_dir=args.cache_dir)
-        starts = torch.tensor(
-            [ds._songs[i % len(ds._songs)][0] for i in range(args.num_samples)],
-            dtype=torch.long,
-            device=device,
-        ).unsqueeze(1)
-        seed_idx = starts
+    # Build a per-sample priming tensor. Each sample gets a random-length
+    # slice from a random training song, so the generated set covers a
+    # range of starting contexts without the user having to think about it.
+    ds = build_dataset("train", data_path=args.data_path, cache_dir=args.cache_dir)
+    seed_rows: list[list[int]] = []
+    seed_lengths: list[int] = []
+    for _ in range(args.num_samples):
+        song = random.choice(ds._songs)
+        n_seed = random.randint(MIN_SEED_TOKENS, min(MAX_SEED_TOKENS, len(song)))
+        seed_rows.append(song[:n_seed])
+        seed_lengths.append(n_seed)
+    # Pad shorter seeds with PAD so the batch has a uniform width that the
+    # model's generate() can index into cleanly.
+    max_seed = max(seed_lengths)
+    padded = [row + [PAD_TOKEN] * (max_seed - len(row)) for row in seed_rows]
+    seed_idx = torch.tensor(padded, dtype=torch.long, device=device)
 
     torch.manual_seed(0)
     generated = model.generate(
@@ -104,12 +107,10 @@ def main() -> None:
         top_k=args.top_k,
     )
 
-    decoded_samples = []
-    seed_lengths = []
-    for row in generated.tolist():
-        n_seed = seed_idx.shape[1] if seed_idx.shape[0] > 0 else 0
-        seed_lengths.append(n_seed)
-        decoded_samples.append([chord_token_to_label(t, args.scale) for t in row])
+    decoded_samples = [
+        [chord_token_to_label(t, args.scale) for t in row]
+        for row in generated.tolist()
+    ]
 
     if args.json:
         print(json.dumps(
@@ -119,17 +120,15 @@ def main() -> None:
     else:
         for i, progression in enumerate(decoded_samples):
             n_seed = seed_lengths[i]
-            if n_seed > 0:
-                seed_part = progression[:n_seed]
-                gen_part = progression[n_seed:]
-                print(f"\n=== sample {i + 1} ===  "
-                      f"({n_seed} seed + {len(gen_part)} generated)")
-                print(f"  seed : {' → '.join(seed_part)}")
-                print(f"  model: {' → '.join(gen_part) if gen_part else '(none)'}")
-            else:
-                print(f"\n=== sample {i + 1} ===  "
-                      f"({len(progression)} generated, no seed)")
-                print("  model: " + " → ".join(progression))
+            seed_part = progression[:n_seed]
+            # Skip the entire padded seed region (max_seed wide) so PAD
+            # tokens inserted to align shorter seeds don't leak into the
+            # generated output.
+            gen_part = progression[max_seed:]
+            print(f"\n=== sample {i + 1} ===  "
+                  f"({n_seed} seed + {len(gen_part)} generated)")
+            print(f"  seed : {' → '.join(seed_part)}")
+            print(f"  model: {' → '.join(gen_part) if gen_part else '(none)'}")
 
 
 if __name__ == "__main__":
