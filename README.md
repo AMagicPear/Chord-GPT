@@ -3,11 +3,12 @@
 A small GPT-style Transformer that learns chord progressions from the
 [Hooktheory](https://www.hooktheory.com/) sheet-music corpus.
 
+*Originally developed as a NJUPT STITP (大学生创新创业训练计划) project on
+AI-assisted music generation.*
+
 > **Status (2026-07):** training pipeline + sampling + chord encoder are all
-> working end-to-end on CPU / MPS / CUDA. The model is intentionally tiny
-> (~280K params by default) so the whole thing fits on a laptop. A
-> pretrained checkpoint is committed via Git LFS — see
-> [Pretrained checkpoint](#pretrained-checkpoint).
+> working end-to-end on CPU / MPS / CUDA. A pretrained checkpoint is
+> committed via Git LFS — see [Pretrained checkpoint](#pretrained-checkpoint).
 
 ---
 
@@ -39,48 +40,45 @@ python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20 --temper
 python scripts/evaluate.py --split test --num-batches 50
 ```
 
-The default device is auto-selected (CUDA → MPS → CPU).
-
 ---
 
 ## Pretrained checkpoint
 
-A pretrained `checkpoints/best.pt` is committed to the repo via
-[Git LFS](https://git-lfs.github.com/). The file is ~1.7 MB; only the
-LFS pointer lives in the git tree, so the repo stays small.
-
-**First-time setup on a new machine** (one-time per machine):
+Pretrained `checkpoints/best.pt` is tracked via
+[Git LFS](https://git-lfs.github.com/).
 
 ```bash
 brew install git-lfs      # or apt-get install git-lfs
 git lfs install
-git lfs pull              # downloads the actual blob for best.pt
+git lfs pull              # fetch the checkpoint blob
 ```
 
-**Try it without retraining**:
+Then skip training and run `scripts/sample.py` / `scripts/evaluate.py` directly.
 
-```bash
-# Sample from the committed checkpoint
-python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20
+| field                   | value                          |
+|-------------------------|--------------------------------|
+| params                  | ~280K                          |
+| n_layer / n_head / n_embd | 3 / 3 / 96                    |
+| block_size / dropout    | 16 / 0.2                       |
+| training steps          | 8000 (with `--patience 6`)     |
+| val loss                | 2.60                           |
+| test perplexity         | 13.44                          |
 
-# Evaluate on the test split
-python scripts/evaluate.py --split test --num-batches 50
-```
+Training curve: `checkpoints/train_log.jsonl`.
 
-**Checkpoint details** (~280K params):
+---
 
-| field          | value                                   |
-|----------------|-----------------------------------------|
-| n_layer        | 3                                       |
-| n_head         | 3                                       |
-| n_embd         | 96                                      |
-| block_size     | 16                                      |
-| dropout        | 0.2                                     |
-| training steps | 8000 (with `--patience 6` early stop)   |
-| val loss       | 2.60                                    |
-| test perplexity | 13.44                                  |
+## Background
 
-The full training curve is in `checkpoints/train_log.jsonl`.
+This started as a NJUPT STITP (大学生创新创业训练计划) project exploring
+whether a Transformer can generate musically plausible chord progressions.
+
+### Why Hooktheory
+
+Most public MIDI datasets target classical or game music where chords
+are not always cleanly separated from melody. Hooktheory's 20K+
+pop-song sheets have explicit, consistent chord annotations — that's
+what a model needs to learn progression patterns.
 
 ---
 
@@ -88,23 +86,14 @@ The full training curve is in `checkpoints/train_log.jsonl`.
 
 The model learns to predict the next chord in a progression. A chord is
 represented as a single token in a vocabulary of 1,140 entries (95 interval
-shapes × 12 root pitch classes) — plus one reserved PAD token. Each
-Hooktheory song becomes a 1-D stream of chord tokens, and the model is a
-vanilla decoder-only Transformer trained with next-token cross-entropy.
+shapes × 12 root pitch classes) plus one PAD token. Each Hooktheory song
+becomes a 1-D stream of chord tokens; the model is a vanilla decoder-only
+Transformer trained with next-token cross-entropy.
 
-Generation is plain autoregressive sampling with optional top-k filtering
-and temperature scaling.
-
-## What this is not
-
-This is **not** a music theory model. It learns statistical patterns in
-Hooktheory's transcription conventions, not functional harmony or voice
-leading. Output progressions may sound smooth or may not — that's the
-research question.
-
-This is also not a production system. The training loop has no
-distributed support, no mixed precision (works fine without it on MPS),
-and no fancy optimiser schedule beyond linear-warmup-cosine-decay.
+A music theory model would be a different project. This learns statistical
+patterns in Hooktheory's transcription conventions, not functional harmony
+or voice leading. The training loop has no distributed support, no mixed
+precision, no optimiser schedule beyond linear-warmup-cosine-decay.
 
 ---
 
@@ -128,15 +117,12 @@ and no fancy optimiser schedule beyond linear-warmup-cosine-decay.
                   └───────────────────────────────────────┘
 ```
 
-Defaults tuned for the dataset size: `n_layer=3`, `n_head=3`, `n_embd=96`,
-`block_size=16`, `dropout=0.2`. ~280K trainable params. Larger configs
-overfit hard — see "Sizing the model for this dataset" below.
-
-See [`src/model.py`](src/model.py).
+Defaults: `n_layer=3`, `n_head=3`, `n_embd=96`, `block_size=16`,
+`dropout=0.2`. See [`src/model.py`](src/model.py).
 
 ## Chord vocabulary
 
-See [`src/chord_vocab.py`](src/chord_vocab.py) for the full mapping.
+See [`src/chord_vocab.py`](src/chord_vocab.py).
 
 Each Hooktheory chord dict looks like:
 
@@ -151,8 +137,8 @@ Each Hooktheory chord dict looks like:
 ```
 
 `root_pitch_class` is the semitone offset from the song's tonic (the data
-is in *relative* / functional key). `root_position_intervals` is a list of
-consecutive semitone gaps above the root.
+is in relative / functional key). `root_position_intervals` lists consecutive
+semitone gaps above the root.
 
 We collapse each chord to a single token:
 
@@ -175,10 +161,8 @@ Total vocabulary: `95 × 12 = 1,140` plus one PAD token.
 
 `encode_chord_interval` returns `None` for any chord whose interval
 pattern isn't catalogued (either as a `chordTypes` alias tuple or as an
-entry in `_POLYCHORDS_DICT`). The default tokeniser drops such chords
-silently — that biases the dataset toward more common shapes, which is
-usually fine. To force a fail-loud behaviour, pass `skip_unrecognised=False`
-to `tokenise_harmonies()` in [`src/dataset.py`](src/dataset.py).
+entry in `_POLYCHORDS_DICT`). The tokeniser drops these silently. Pass
+`skip_unrecognised=False` to `tokenise_harmonies()` for fail-loud behaviour.
 
 ---
 
@@ -191,15 +175,15 @@ src/
   model.py         ChordGPT (minGPT-style decoder)
   train.py         training loop with eval, checkpointing, early stopping
 scripts/
-  prepare_dataset.py   downloads Hooktheory.json.gz into ./data/
+  prepare_dataset.py   downloads Hooktheory.json.gz
   sample.py            autoregressive sampling from a checkpoint
   evaluate.py          loss / perplexity on a split, plus qualitative samples
 tests/
   test_chord_vocab.py  round-trip + boundary tests for the encoder
   test_model.py        forward / backward / generate tests
-data/                  Hooktheory.json.gz lives here (gitignored)
+data/                  Hooktheory.json.gz (gitignored)
 cache/                 pickled tokenised datasets (gitignored)
-checkpoints/           saved model weights + train log (gitignored)
+checkpoints/           best.pt (LFS) + train_log.jsonl; final.pt and run.log gitignored
 ```
 
 ## Training
@@ -218,23 +202,19 @@ The script:
 1. Loads (and pickles) the Hooktheory train + val splits.
 2. Tokenises every chord progression (cached after first run).
 3. Trains `ChordGPT` with AdamW, linear warmup, cosine decay.
-4. Every `--eval-every` steps it estimates train/val loss and saves
-   `checkpoints/best.pt` when val loss improves.
-5. **Early-stops** after `--patience` eval rounds without improvement
+4. Every `--eval-every` steps estimates train/val loss; saves
+   `checkpoints/best.pt` when val improves.
+5. Early-stops after `--patience` eval rounds without improvement
    (set to 0 to disable and run the full `--steps` budget).
-6. Always writes `checkpoints/final.pt` at the end.
-7. Streams one JSON line per eval into `checkpoints/train_log.jsonl`.
+6. Streams one JSON line per eval into `checkpoints/train_log.jsonl`.
 
-Useful flags: `--device cpu`, `--data-path`, `--cache-dir`, `--out-dir`.
+Other flags: `--device`, `--data-path`, `--cache-dir`, `--out-dir`.
 
 ### Sizing the model for this dataset
 
-The Hooktheory corpus is small (~340K chord tokens after tokenisation). A
-~600K-parameter model trained for ~10k steps reaches val loss ≈ 2.6, which
-corresponds to a test perplexity of ~14 (the model picks from ~14 plausible
-chords at each step). Larger models overfit hard past ~1k steps without
-stronger regularization — default `--dropout 0.2` and `--patience 6` keep the
-gap between train and val loss under 0.5.
+The Hooktheory corpus has ~340K chord tokens. Larger models overfit hard
+past ~1k steps without stronger regularization — default `--dropout 0.2`
+and `--patience 6` keep the train/val gap under 0.5.
 
 ## Sampling
 
@@ -247,11 +227,10 @@ python scripts/sample.py \
     --top-k 20
 ```
 
-* `--seed-tokens N` primes each sample with the first N chords of a random
-  training song (good for "continue this progression" demos).
-* `--scale N` transposes every output chord by N semitones (default 0 = C
-  as a synthetic root).
-* `--json` emits machine-readable output for piping into other tools.
+* `--max-seed-tokens N` — each sample gets a random 1..N chord seed from
+  a random training song (default 4).
+* `--scale N` — transpose the output by N semitones (default 0).
+* `--json` — emit machine-readable output.
 
 ## Evaluating
 
@@ -263,38 +242,30 @@ python scripts/evaluate.py \
     --show-samples 6 --sample-length 14
 ```
 
-Prints loss and perplexity on the chosen split, plus a few generated
-progressions for qualitative eyeballing.
+Prints loss and perplexity on the chosen split, plus sample progressions.
 
 ## Limitations
 
-1. **No melody conditioning.** The original project README sketched
-   encoder–decoder cross-attention over melody; none of that exists here.
-2. **No key detection.** The model works in relative pitch (the way
-   Hooktheory is annotated) — output is meaningless without picking a key.
-3. **Small dataset, small model.** The corpus has ~340K chord tokens; a
-   ~600K-param GPT is at the upper end of what generalises well. Perplexity
-   plateaus around 14 on the test split.
-4. **No duration modelling.** Chords are treated as equally-spaced tokens;
-   the original Hooktheory `onset`/`offset` durations are ignored.
-5. **No MIDI render.** `scripts/evaluate.py` reports loss / perplexity and
-   prints samples, but doesn't emit `.mid` files. Adding `musicpy.write(...)`
-   on top of `decode_chord` would close this gap.
+1. **No melody conditioning.** The model generates chord progressions
+   from a (random) seed; it cannot condition on a user-supplied melody.
+2. **No key detection.** The model works in relative pitch.
+3. **Small dataset, small model.** The corpus has ~340K chord tokens;
+   perplexity plateaus around 14 on the test split.
+4. **No duration modelling.** Chords are equally-spaced tokens; the
+   Hooktheory `onset`/`offset` durations are ignored.
+5. **No MIDI render.** `scripts/evaluate.py` reports loss / perplexity
+   and prints samples, but doesn't emit `.mid` files.
 
 ---
 
 ## Acknowledgements
 
-* [Hooktheory](https://www.hooktheory.com/) — for the dataset and the
-  underlying transcription conventions.
+* [Hooktheory](https://www.hooktheory.com/)
 * [Chris Donahue et al. — sheetsage](https://github.com/chrisdonahue/sheetsage)
-  for distributing the JSON in a model-ready format.
 * [Rainbow-Dreamer / musicpy](https://github.com/Rainbow-Dreamer/musicpy)
-  for the chord-type detection that powers our encoder.
-* [Andrej Karpathy / minGPT](https://github.com/karpathy/minGPT) for the
-  architectural template.
+* [Andrej Karpathy / minGPT](https://github.com/karpathy/minGPT)
 
 ## License
 
-MIT. The Hooktheory dataset itself is redistributed under its own terms;
-fetch it via `scripts/prepare_dataset.py`.
+MIT. The Hooktheory dataset is redistributed under its own terms; fetch it
+via `scripts/prepare_dataset.py`.
