@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import asdict
 from pathlib import Path
 
 # Allow running as `python scripts/sample.py` from the repo root.
@@ -13,10 +12,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import torch
 
+import musicpy
+import musicpy.algorithms
+
 from src.chord_vocab import PAD_TOKEN, decode_chord
 from src.dataset import build_dataset
 from src.model import ChordGPT, GPTConfig
-import musicpy
 
 
 def parse_args() -> argparse.Namespace:
@@ -104,15 +105,31 @@ def main() -> None:
     )
 
     decoded_samples = []
+    seed_lengths = []
     for row in generated.tolist():
+        n_seed = seed_idx.shape[1] if seed_idx.shape[0] > 0 else 0
+        seed_lengths.append(n_seed)
         decoded_samples.append([chord_token_to_label(t, args.scale) for t in row])
 
     if args.json:
-        print(json.dumps(decoded_samples, indent=2, ensure_ascii=False))
+        print(json.dumps(
+            {"seed_tokens_per_sample": seed_lengths, "progressions": decoded_samples},
+            indent=2, ensure_ascii=False,
+        ))
     else:
         for i, progression in enumerate(decoded_samples):
-            print(f"\n=== sample {i + 1} ===")
-            print(" → ".join(progression))
+            n_seed = seed_lengths[i]
+            if n_seed > 0:
+                seed_part = progression[:n_seed]
+                gen_part = progression[n_seed:]
+                print(f"\n=== sample {i + 1} ===  "
+                      f"({n_seed} seed + {len(gen_part)} generated)")
+                print(f"  seed : {' → '.join(seed_part)}")
+                print(f"  model: {' → '.join(gen_part) if gen_part else '(none)'}")
+            else:
+                print(f"\n=== sample {i + 1} ===  "
+                      f"({len(progression)} generated, no seed)")
+                print("  model: " + " → ".join(progression))
 
 
 if __name__ == "__main__":
