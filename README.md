@@ -5,8 +5,9 @@ A small GPT-style Transformer that learns chord progressions from the
 
 > **Status (2026-07):** training pipeline + sampling + chord encoder are all
 > working end-to-end on CPU / MPS / CUDA. The model is intentionally tiny
-> (~1M params by default) so the whole thing fits on a laptop. See
-> [Limitations](#limitations) for what this project does **not** do.
+> (~280K params by default) so the whole thing fits on a laptop. A
+> pretrained checkpoint is committed via Git LFS — see
+> [Pretrained checkpoint](#pretrained-checkpoint).
 
 ---
 
@@ -39,6 +40,47 @@ python scripts/evaluate.py --split test --num-batches 50
 ```
 
 The default device is auto-selected (CUDA → MPS → CPU).
+
+---
+
+## Pretrained checkpoint
+
+A pretrained `checkpoints/best.pt` is committed to the repo via
+[Git LFS](https://git-lfs.github.com/). The file is ~1.7 MB; only the
+LFS pointer lives in the git tree, so the repo stays small.
+
+**First-time setup on a new machine** (one-time per machine):
+
+```bash
+brew install git-lfs      # or apt-get install git-lfs
+git lfs install
+git lfs pull              # downloads the actual blob for best.pt
+```
+
+**Try it without retraining**:
+
+```bash
+# Sample from the committed checkpoint
+python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20
+
+# Evaluate on the test split
+python scripts/evaluate.py --split test --num-batches 50
+```
+
+**Checkpoint details** (~280K params):
+
+| field          | value                                   |
+|----------------|-----------------------------------------|
+| n_layer        | 3                                       |
+| n_head         | 3                                       |
+| n_embd         | 96                                      |
+| block_size     | 16                                      |
+| dropout        | 0.2                                     |
+| training steps | 8000 (with `--patience 6` early stop)   |
+| val loss       | 2.60                                    |
+| test perplexity | 13.44                                  |
+
+The full training curve is in `checkpoints/train_log.jsonl`.
 
 ---
 

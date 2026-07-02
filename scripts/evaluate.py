@@ -16,14 +16,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import torch
 
+import musicpy
+import musicpy.algorithms
+
 from src.chord_vocab import PAD_TOKEN, decode_chord
 from src.dataset import build_dataset
 from src.model import ChordGPT, GPTConfig
-
-try:
-    import musicpy  # noqa: F401
-except Exception:  # pragma: no cover
-    musicpy = None
 
 
 def parse_args() -> argparse.Namespace:
@@ -77,8 +75,6 @@ def evaluate_loss(
 def chord_token_to_label(token: int) -> str:
     if token == PAD_TOKEN:
         return "<pad>"
-    if musicpy is None:
-        return f"tok{token}"
     root, ch = decode_chord(token)
     detected = musicpy.algorithms.detect(ch, show_degree=True, get_chord_type=True)
     if detected.chord_type is not None and detected.root is not None:

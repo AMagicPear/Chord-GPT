@@ -10,8 +10,8 @@ cache/
 *.json.gz
 *.pkl
 
-# Generated outputs
-checkpoints/
+# Generated outputs (best.pt is intentionally tracked via Git LFS;
+# see .gitattributes)
 samples/
 test_midis
 temp.mid
