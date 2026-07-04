@@ -57,6 +57,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--top-k", type=int, default=40)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--write-midi", action="store_true", default=True,
+                   help="Write the harmonised progression (melody + chord tracks) "
+                        "as a .mid file next to the input. Use --no-write-midi to skip.")
+    p.add_argument("--no-write-midi", dest="write_midi", action="store_false")
+    p.add_argument("--output", default=None,
+                   help="Output path. Default: <input>_harmonized.mid next to --midi.")
     return p.parse_args()
 
 
@@ -302,6 +308,113 @@ def main() -> None:
                 f"  bar {bar_idx:>2}: {labels[0]} ... {labels[-1]} "
                 f"({len(unique)} unique across 16 frames)"
             )
+
+    # ---- MIDI round-trip output ---------------------------------------------
+    if args.write_midi:
+        out_path = (
+            Path(args.output) if args.output
+            else midi_path.with_name(midi_path.stem + "_harmonized.mid")
+        )
+        write_harmonized_midi(
+            midi_in=str(midi_path),
+            out_path=str(out_path),
+            pitches=pitches,
+            chord_tokens=chord_tokens,
+            beats_per_bar=beats_per_bar,
+        )
+        print(f"\n[harmonize-midi] wrote {out_path} "
+              f"(2 tracks: melody + generated chords)")
+
+
+def write_harmonized_midi(
+    midi_in: str,
+    out_path: str,
+    pitches: list[int],
+    chord_tokens: list[int],
+    beats_per_bar: int,
+) -> None:
+    """Render a 2-track MIDI: user's melody + generated chord progression.
+
+    Pitch transforms are in *relative* key (Hooktheory uses relative pitch),
+    so we choose an arbitrary tonic of C4 and translate pitch_class offsets.
+    The chord track inserts chord events at each bar boundary using the
+    1140-class decode logic.
+    """
+    import mido
+    import musicpy
+    import musicpy.algorithms as algs
+
+    src = mido.MidiFile(midi_in)
+    tpb = src.ticks_per_beat
+    if tpb <= 0:
+        tpb = 480
+
+    out = mido.MidiFile(type=1, ticks_per_beat=tpb)
+
+    # ---- Track 1: melody, copied verbatim from input -----------------------
+    melody_track = mido.MidiTrack()
+    out.tracks.append(melody_track)
+    # Carry over tempo + time signature meta from the source if present
+    for src_track in src.tracks:
+        for msg in src_track:
+            if msg.is_meta and msg.type in ("set_tempo", "time_signature", "key_signature"):
+                melody_track.append(msg.copy(time=0))
+                break  # only first occurrence
+    # Replay the source's first track messages (assume the user has a melody there).
+    if src.tracks:
+        for msg in src.tracks[0]:
+            melody_track.append(msg.copy())
+
+    # ---- Track 2: chord progression ---------------------------------------
+    chord_track = mido.MidiTrack()
+    chord_track.name = "Chords (generated)"
+    out.tracks.append(chord_track)
+
+    prev_time = 0   # cumulative tick cursor across the chord track
+
+    # Convert each chord token into a musicpy chord, slice to its best voicing,
+    # then emit one chord per bar at the bar boundary.
+    for bar_idx in range(len(chord_tokens) // 16):
+        # Take the most-common chord in this bar's frames (16 frames/bar)
+        from collections import Counter
+        bar_label_counts = Counter(
+            _harmonize_mod.chord_token_label(t)
+            for t in chord_tokens[bar_idx * 16:(bar_idx + 1) * 16]
+        )
+        label = bar_label_counts.most_common(1)[0][0]
+
+        # Reconstruct musicpy chord name: e.g. "Gmajor" -> musicpy.chord('G4', 'B4', 'D4', ...)
+        # musicpy uses 'maj' for major. We re-build from chord id:
+        from src.chord_vocab import decode_chord
+        from src.melody_parser import is_chord_token, CHORD_TOKEN_OFFSET
+        chord_id = None
+        for t in chord_tokens[bar_idx * 16:(bar_idx + 1) * 16]:
+            if is_chord_token(t):
+                chord_id = t - CHORD_TOKEN_OFFSET
+                break
+        if chord_id is None:
+            continue
+        # decode_chord returns (root_pitch_class, musicpy.chord) where the chord
+        # is already transposed to the correct relative pitch (built from
+        # synthetic C then up(root_pitch)). Use n.degree for MIDI number.
+        _, ch_object = decode_chord(chord_id)
+        notes_midi = [n.degree for n in ch_object.notes]
+
+        # Emit each note-on at the bar boundary, then note-off at bar end.
+        bar_start_tick = bar_idx * beats_per_bar * tpb
+        bar_end_tick = (bar_idx + 1) * beats_per_bar * tpb
+        for num in notes_midi:
+            on = mido.Message('note_on', note=num, velocity=64,
+                              time=bar_start_tick - prev_time)
+            prev_time = bar_start_tick
+            chord_track.append(on)
+        for num in notes_midi:
+            off = mido.Message('note_off', note=num, velocity=64,
+                               time=bar_end_tick - prev_time)
+            prev_time = bar_end_tick
+            chord_track.append(off)
+
+    out.save(out_path)
 
 
 if __name__ == "__main__":
