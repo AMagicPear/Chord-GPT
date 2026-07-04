@@ -24,9 +24,8 @@ from pathlib import Path
 
 import torch
 
-from .chord_vocab import PAD_TOKEN, VOCAB_SIZE
 from .dataset import build_dataset, build_melody_dataset
-from .melody_parser import VOCAB_SIZE as MEL_VOCAB_SIZE
+from .melody_parser import PAD_TOKEN, VOCAB_SIZE
 from .model import ChordGPT, GPTConfig
 
 _DEFAULT_BLOCK_SIZES = {
@@ -35,9 +34,9 @@ _DEFAULT_BLOCK_SIZES = {
     "unified": 256,
 }
 _DEFAULT_VOCAB_SIZES = {
-    "chord": VOCAB_SIZE + 1,
-    "melody": MEL_VOCAB_SIZE,
-    "unified": MEL_VOCAB_SIZE,
+    "chord": VOCAB_SIZE,
+    "melody": VOCAB_SIZE,
+    "unified": VOCAB_SIZE,
 }
 
 
