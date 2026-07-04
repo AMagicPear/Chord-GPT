@@ -156,6 +156,9 @@ def song_to_unrolled_sequence(
     melody: list[dict],
     chords: list[dict],
     total_beats: int,
+    *,
+    frames_per_bar: int = FRAMES_PER_BAR,
+    frames_per_beat: int = FRAMES_PER_BEAT,
 ) -> list[int]:
     """Build the full interleaved token sequence for training.
 
@@ -174,14 +177,22 @@ def song_to_unrolled_sequence(
     tokens: melody first, then chord for that frame. The model learns
     that positions with even index within a bar are melody (observed),
     odd positions are chord (to predict).
+
+    ``frames_per_bar`` defaults to 16 (4/4 at the 16th-note grid). For
+    other time signatures pass e.g. ``frames_per_bar=12`` for 3/4 (12
+    16ths) or 6/8 (also 12 16ths at this grid).
     """
-    aligned = align_song_to_frames(melody, chords, total_beats)
+    if frames_per_bar <= 0:
+        raise ValueError("frames_per_bar must be positive")
+    aligned = align_song_to_frames(
+        melody, chords, total_beats, frames_per_beat=frames_per_beat
+    )
     sequence: list[int] = [BOS_TOKEN]
 
     frame_idx = 0
     total_frames = len(aligned)
     while frame_idx < total_frames:
-        end = min(frame_idx + FRAMES_PER_BAR, total_frames)
+        end = min(frame_idx + frames_per_bar, total_frames)
         for mel, chord in aligned[frame_idx:end]:
             sequence.append(mel)
             if chord is None:
@@ -198,6 +209,17 @@ def song_to_unrolled_sequence(
             sequence.append(BAR_TOKEN)
     sequence.append(EOS_TOKEN)
     return sequence
+
+
+def frames_per_bar_for_meter(beats_per_bar: int, beat_unit: int = 4) -> int:
+    """Convert a (beats, beat_unit) tuple to frames per bar at 16th-note grid.
+
+    4/4 -> 16, 3/4 -> 12, 2/4 -> 8, 6/8 -> 12 (six 8ths), 6/4 -> 24.
+
+    Formula: frames_per_bar = beats_per_bar * (16 // beat_unit).
+    """
+    sixteenths_per_beat_unit = 16 // beat_unit
+    return beats_per_bar * sixteenths_per_beat_unit
 
 
 def song_has_required_annotations(

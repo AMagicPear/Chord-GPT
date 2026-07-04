@@ -1,10 +1,15 @@
 """Training loop for ChordGPT.
 
-Two modes:
-  --data-kind chord   Phase 0 baseline: chord-progression completion only
-  --data-kind melody  Phase 1: melody-conditioned chord generation (default)
+Three modes:
+  --data-kind chord    Phase 0 baseline: chord-progression completion only
+  --data-kind melody   Phase 1: melody-conditioned chord generation
+  --data-kind unified  Phase 1+ : same vocab as 'melody', but training data
+                              also includes the harmony-only songs (with
+                              all-MEL_REST in melody positions). One model
+                              covers both conditioned and unconditional
+                              generation. (recommended default)
 
-Both modes use the same underlying decoder-only Transformer. The data
+All modes use the same underlying decoder-only Transformer. The data
 kind changes the dataset and the vocab size / block size defaults.
 """
 
@@ -24,8 +29,16 @@ from .dataset import build_dataset, build_melody_dataset
 from .melody_parser import VOCAB_SIZE as MEL_VOCAB_SIZE
 from .model import ChordGPT, GPTConfig
 
-_DEFAULT_BLOCK_SIZES = {"chord": 64, "melody": 256}
-_DEFAULT_VOCAB_SIZES = {"chord": VOCAB_SIZE + 1, "melody": MEL_VOCAB_SIZE}
+_DEFAULT_BLOCK_SIZES = {
+    "chord": 64,
+    "melody": 256,
+    "unified": 256,
+}
+_DEFAULT_VOCAB_SIZES = {
+    "chord": VOCAB_SIZE + 1,
+    "melody": MEL_VOCAB_SIZE,
+    "unified": MEL_VOCAB_SIZE,
+}
 
 
 def parse_args() -> argparse.Namespace:
@@ -57,9 +70,10 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--patience", type=int, default=0,
                    help="Stop training after this many eval rounds without "
                         "improvement (0 = disabled)")
-    p.add_argument("--data-kind", choices=["chord", "melody"], default="melody",
+    p.add_argument("--data-kind", choices=["chord", "melody", "unified"], default="unified",
                    help="'chord' = Phase 0 baseline (chord-only); "
-                        "'melody' = Phase 1 (melody-conditioned; default).")
+                        "'melody' = Phase 1 (melody-conditioned only); "
+                        "'unified' = melody + chord-only both as one vocab (default).")
     return p.parse_args()
 
 
@@ -126,19 +140,26 @@ def main() -> None:
     print(f"[train] device={device}  data-kind={args.data_kind}")
 
     print("[train] loading datasets …")
-    if args.data_kind == "melody":
-        train_ds = build_melody_dataset(
-            "train", data_path=args.data_path, cache_dir=args.cache_dir
-        )
-        val_ds = build_melody_dataset(
-            "val", data_path=args.data_path, cache_dir=args.cache_dir
-        )
-    else:
+    if args.data_kind == "chord":
         train_ds = build_dataset(
             "train", data_path=args.data_path, cache_dir=args.cache_dir
         )
         val_ds = build_dataset(
             "val", data_path=args.data_path, cache_dir=args.cache_dir
+        )
+    else:
+        include_chord_only = (args.data_kind == "unified")
+        train_ds = build_melody_dataset(
+            "train",
+            data_path=args.data_path, cache_dir=args.cache_dir,
+            include_chord_only=include_chord_only,
+            cache_name_suffix=("_unified" if include_chord_only else ""),
+        )
+        val_ds = build_melody_dataset(
+            "val",
+            data_path=args.data_path, cache_dir=args.cache_dir,
+            include_chord_only=include_chord_only,
+            cache_name_suffix=("_unified" if include_chord_only else ""),
         )
     print(f"[train] songs: train={len(train_ds)} val={len(val_ds)}")
 
@@ -169,7 +190,7 @@ def main() -> None:
     best_val = float("inf")
     bad_evals = 0
     t0 = time.time()
-    mask_melody = (args.data_kind == "melody")
+    mask_melody = (args.data_kind != "chord")
     with log_path.open("w") as log_fh:
         for step in range(args.steps):
             lr = lr_schedule(step, args.warmup, args.steps, args.lr)

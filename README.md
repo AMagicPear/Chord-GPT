@@ -38,20 +38,35 @@ python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20 --temper
 
 # 6. Evaluate on the held-out test split
 python scripts/evaluate.py --split test --num-batches 50
+
+# 7. Harmonize a user melody (Phase 1 — melody → chord)
+python scripts/harmonize.py \
+    --melody "60,62,64,65,67,69,71,72" \
+    --num-bars 4 --temperature 1.3 --top-k 40
+
+# 8. Harmonize a .mid melody file (auto-detects time signature)
+python scripts/harmonize_midi.py \
+    --midi path/to/melody.mid \
+    --time-signature auto \
+    --temperature 1.0 --top-k 40
 ```
 
 ---
 
 ## Pretrained checkpoint
 
-Two pretrained checkpoints are tracked via
-[Git LFS](https://git-lfs.github.com/) — both are small (~1.7 MB on
-disk; git stores only the pointers).
+The committed checkpoint is now a single **unified** model — it does both
+chord-only completion AND melody-conditioned chord generation.
 
 | file                              | what it does                              | test metric                  |
 |-----------------------------------|-------------------------------------------|------------------------------|
-| `checkpoints/best.pt`             | Phase 0 chord-only baseline               | test perplexity 13.44        |
-| `checkpoints/best_melody.pt`      | Phase 1 melody-conditioned chord gen      | **test chord-acc 91.4%**      |
+| `checkpoints/best.pt`             | Unified (chord-only & melody→chord)       | **test chord-acc 92.5%**, val loss 0.37 |
+
+The previous Phase 1 (`best_melody.pt`, ACC 91.4%) and an earlier chord-only
+checkpoint are still on the LFS for reference (`best_melody.pt`,
+`final_melody.pt`). See git history for `7d8f724` (Phase 0 chord-only
+baseline, val 2.60, perplexity 13.44) and `9c3b8fd` (Phase 1
+melody-only, val 0.50, ACC 91.4%).
 
 First-time setup on a new machine:
 
@@ -64,12 +79,15 @@ git lfs pull              # fetch the actual blobs
 Then skip training and run any of:
 
 ```bash
-# Phase 0 chord-only — sample / evaluate
+# chord-only baseline sample / evaluate (uses an older checkpoint; the
+# same effects are achievable by passing --melody to harmonize.py with
+# all-rest input)
 python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20
 python scripts/evaluate.py --split test --num-batches 50
 
-# Phase 1 melody-conditioned — harmonize / evaluate
+# Unified model — pitch-list or .mid melody input
 python scripts/harmonize.py --melody "60,62,64,65,67,69,71,72" --num-bars 4
+python scripts/harmonize_midi.py --midi path/to/melody.mid --time-signature auto
 python scripts/evaluate_harmonize.py --split test --num-batches 50
 ```
 

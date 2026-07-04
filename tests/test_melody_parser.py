@@ -18,6 +18,7 @@ from src.melody_parser import (
     PAD_TOKEN,
     VOCAB_SIZE,
     align_song_to_frames,
+    frames_per_bar_for_meter,
     is_chord_token,
     is_melody_token,
     melody_token,
@@ -151,6 +152,38 @@ class TestAlignment(unittest.TestCase):
                 self.melody[:1], self.chords, min_frames=32
             )
         )
+
+
+class TestVariableFramesPerBar(unittest.TestCase):
+    """Ensure the parser honours arbitrary bar sizes for non-4/4 support."""
+
+    def test_frames_per_bar_for_common_meters(self) -> None:
+        # 4/4 -> 16, 3/4 -> 12, 2/4 -> 8, 6/8 -> 12 (six 8ths)
+        self.assertEqual(frames_per_bar_for_meter(4, 4), 16)
+        self.assertEqual(frames_per_bar_for_meter(3, 4), 12)
+        self.assertEqual(frames_per_bar_for_meter(2, 4), 8)
+        self.assertEqual(frames_per_bar_for_meter(6, 8), 12)
+
+    def test_three_four_sequence_uses_twelve_frames_per_bar(self) -> None:
+        # 3/4 waltz: 3 beats/bar, 6 frames/beat at 16th note -> 18? No,
+        # 4 frames/beat at 16th-note grid means 3*4=12 per bar.
+        melody = [
+            {"onset": float(i), "offset": float(i + 1), "octave": 0,
+             "pitch_class": (60 + i) % 12}
+            for i in range(6)   # 6 beats = 2 bars of 3/4
+        ]
+        chords = [{
+            "onset": 0, "offset": 6, "root_pitch_class": 0,
+            "root_position_intervals": [4, 3], "inversion": 0,
+        }]
+        seq = song_to_unrolled_sequence(
+            melody, chords, total_beats=6, frames_per_bar=12
+        )
+        # 1 BOS + 12 frames/bar * 2 bars * 2 tokens/frame + 1 BAR + 1 EOS
+        expected = 1 + 12 * 2 * 2 + 1 + 1   # 51
+        self.assertEqual(len(seq), expected)
+        # Verify BAR_TOKEN appears
+        self.assertIn(BAR_TOKEN, seq)
 
 
 if __name__ == "__main__":

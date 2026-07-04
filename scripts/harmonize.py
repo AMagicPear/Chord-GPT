@@ -23,6 +23,7 @@ from src.melody_parser import (
     CHORD_TOKEN_OFFSET,
     EOS_TOKEN,
     MEL_REST,
+    frames_per_bar_for_meter,
     is_chord_token,
     is_melody_token,
     song_to_unrolled_sequence,
@@ -40,12 +41,16 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="Generate a chord progression conditioned on a user melody."
     )
-    p.add_argument("--checkpoint", default="checkpoints/best_melody.pt")
+    p.add_argument("--checkpoint", default="checkpoints/best.pt")
     p.add_argument("--melody", required=True,
                    help="Comma-separated MIDI pitches (one per beat). "
                         "Use 'rest' or '_' for silence.")
     p.add_argument("--num-bars", type=int, default=8)
     p.add_argument("--beats-per-bar", type=int, default=4)
+    p.add_argument("--beat-unit", type=int, default=4,
+                   help="Denominator of the time signature (4 for quarter-note beat, "
+                        "8 for compound time). Combined with --beats-per-bar this is "
+                        "'beats/bar / beat-unit', e.g. '4 4' or '6 8'.")
     p.add_argument("--temperature", type=float, default=0.8)
     p.add_argument("--top-k", type=int, default=20)
     p.add_argument("--device", default="auto")
@@ -86,7 +91,8 @@ def expand_melody(pitches: list[int], beats_per_bar: int, num_bars: int) -> list
 
 
 def build_input_sequence(
-    pitches_per_beat: list[int], beats_per_bar: int, num_bars: int
+    pitches_per_beat: list[int], beats_per_bar: int, num_bars: int,
+    beat_unit: int = 4,
 ) -> list[int]:
     """Build the unrolled token sequence with melody filled in.
 
@@ -114,7 +120,11 @@ def build_input_sequence(
         "inversion": 0,
     }]
     total_beats = beats_per_bar * num_bars
-    return song_to_unrolled_sequence(melody_notes, harmony, total_beats)
+    frames_per_bar = frames_per_bar_for_meter(beats_per_bar, beat_unit)
+    return song_to_unrolled_sequence(
+        melody_notes, harmony, total_beats,
+        frames_per_bar=frames_per_bar,
+    )
 
 
 @torch.no_grad()

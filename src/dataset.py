@@ -188,15 +188,23 @@ def load_full_annotations(
     split: str,
     data_path: Path | str = DEFAULT_DATA_PATH,
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
+    include_chord_only: bool = False,
+    cache_name_suffix: str = "",
 ) -> dict[str, dict]:
     """Load melody + harmony + num_beats per song.
 
     Returns song_id -> {'melody': [...], 'harmony': [...], 'num_beats': int}.
-    Songs missing melody or harmony are dropped. Cached on disk.
+
+    With ``include_chord_only=False`` (default) songs missing melody or
+    harmony are dropped. With ``include_chord_only=True``, songs with harmony
+    but no melody are kept (melody becomes []).
+
+    Cached on disk separately per ``cache_name_suffix`` to avoid clobbering
+    the melody+chord-only cache.
     """
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_path = cache_dir / f"annotations_{split}.pkl"
+    cache_path = cache_dir / f"annotations_{split}{cache_name_suffix}.pkl"
 
     if cache_path.exists():
         with cache_path.open("rb") as fh:
@@ -213,7 +221,9 @@ def load_full_annotations(
         annot = payload.get("annotations", {})
         melody = annot.get("melody") or []
         harmony = annot.get("harmony") or []
-        if not (melody and harmony):
+        if not harmony:
+            continue
+        if not (melody or include_chord_only):
             continue
         num_beats = int(annot.get("num_beats") or 0)
         if num_beats <= 0 and harmony:
@@ -235,16 +245,30 @@ def build_melody_sequences(
     split: str,
     data_path: Path | str = DEFAULT_DATA_PATH,
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
+    include_chord_only: bool = True,
 ) -> dict[str, list[int]]:
-    """Build per-song unrolled interleaved (melody, chord) token sequences."""
-    annots = load_full_annotations(split, data_path=data_path, cache_dir=cache_dir)
+    """Build per-song unrolled interleaved (melody, chord) token sequences.
+
+    With ``include_chord_only=True`` (default), songs that have harmony but
+    no melody are still included, with every melody position set to
+    MEL_REST. This lets a single unified model learn both:
+      (a) conditioned chord prediction given a real melody
+      (b) chord-only prediction when no melody is supplied
+    """
+    annots = load_full_annotations(
+        split, data_path=data_path, cache_dir=cache_dir,
+        include_chord_only=include_chord_only,
+        cache_name_suffix=("_unified" if include_chord_only else ""),
+    )
     out: dict[str, list[int]] = {}
     for song_id, annot in annots.items():
-        if not song_has_required_annotations(annot["melody"], annot["harmony"]):
+        melody = annot["melody"]
+        harmony = annot["harmony"]
+        if not harmony:
             continue
-        seq = song_to_unrolled_sequence(
-            annot["melody"], annot["harmony"], annot["num_beats"]
-        )
+        if not melody and not include_chord_only:
+            continue
+        seq = song_to_unrolled_sequence(melody, harmony, annot["num_beats"])
         if len(seq) > 16:
             out[song_id] = seq
     return out
@@ -310,16 +334,25 @@ def build_melody_dataset(
     split: str,
     data_path: Path | str = DEFAULT_DATA_PATH,
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
+    include_chord_only: bool = True,
+    cache_name_suffix: str = "",
 ) -> MelodyChordDataset:
-    """Convenience: build melody-conditioned sequences and wrap in MelodyChordDataset."""
+    """Convenience: build melody-conditioned sequences and wrap in MelodyChordDataset.
+
+    ``cache_name_suffix`` lets the unified dataset (which embeds chord-only
+    sequences) live in a separate cache file from the melody-only dataset.
+    """
     cache_dir = Path(cache_dir)
-    cache_path = cache_dir / f"melody_sequences_{split}.pkl"
+    cache_path = cache_dir / f"melody_sequences{split}{cache_name_suffix}.pkl"
     if cache_path.exists():
         with cache_path.open("rb") as fh:
             sequences = pickle.load(fh)
     else:
         sequences = build_melody_sequences(
-            split, data_path=data_path, cache_dir=cache_dir
+            split,
+            data_path=data_path,
+            cache_dir=cache_dir,
+            include_chord_only=include_chord_only,
         )
         cache_dir.mkdir(parents=True, exist_ok=True)
         with cache_path.open("wb") as fh:

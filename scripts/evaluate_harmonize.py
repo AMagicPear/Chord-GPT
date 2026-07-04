@@ -31,7 +31,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="Evaluate melody-conditioned chord generation accuracy."
     )
-    p.add_argument("--checkpoint", default="checkpoints/best_melody.pt")
+    p.add_argument("--checkpoint", default="checkpoints/best.pt")
     p.add_argument("--split", default="test")
     p.add_argument("--num-batches", type=int, default=100)
     p.add_argument("--batch-size", type=int, default=24)
