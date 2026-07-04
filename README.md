@@ -44,16 +44,37 @@ python scripts/evaluate.py --split test --num-batches 50
 
 ## Pretrained checkpoint
 
-Pretrained `checkpoints/best.pt` is tracked via
-[Git LFS](https://git-lfs.github.com/).
+Two pretrained checkpoints are tracked via
+[Git LFS](https://git-lfs.github.com/) — both are small (~1.7 MB on
+disk; git stores only the pointers).
+
+| file                              | what it does                              | test metric                  |
+|-----------------------------------|-------------------------------------------|------------------------------|
+| `checkpoints/best.pt`             | Phase 0 chord-only baseline               | test perplexity 13.44        |
+| `checkpoints/best_melody.pt`      | Phase 1 melody-conditioned chord gen      | **test chord-acc 91.4%**      |
+
+First-time setup on a new machine:
 
 ```bash
 brew install git-lfs      # or apt-get install git-lfs
 git lfs install
-git lfs pull              # fetch the checkpoint blob
+git lfs pull              # fetch the actual blobs
 ```
 
-Then skip training and run `scripts/sample.py` / `scripts/evaluate.py` directly.
+Then skip training and run any of:
+
+```bash
+# Phase 0 chord-only — sample / evaluate
+python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20
+python scripts/evaluate.py --split test --num-batches 50
+
+# Phase 1 melody-conditioned — harmonize / evaluate
+python scripts/harmonize.py --melody "60,62,64,65,67,69,71,72" --num-bars 4
+python scripts/evaluate_harmonize.py --split test --num-batches 50
+```
+
+Training curves: `checkpoints/train_log.jsonl`,
+`checkpoints/train_log_melody.jsonl`.
 
 | field                   | value                          |
 |-------------------------|--------------------------------|
@@ -246,15 +267,17 @@ Prints loss and perplexity on the chosen split, plus sample progressions.
 
 ## Limitations
 
-1. **No melody conditioning.** The model generates chord progressions
-   from a (random) seed; it cannot condition on a user-supplied melody.
+1. **MIDI rendering.** `scripts/harmonize.py` produces token sequences
+   and chord labels; emitting `.mid` files (with melody + chord tracks)
+   is a one-call `musicpy.write(...)` away but not wired in yet.
 2. **No key detection.** The model works in relative pitch.
 3. **Small dataset, small model.** The corpus has ~340K chord tokens;
    perplexity plateaus around 14 on the test split.
 4. **No duration modelling.** Chords are equally-spaced tokens; the
    Hooktheory `onset`/`offset` durations are ignored.
-5. **No MIDI render.** `scripts/evaluate.py` reports loss / perplexity
-   and prints samples, but doesn't emit `.mid` files.
+5. **Input is symbolic only.** `scripts/harmonize.py` accepts a list of
+   MIDI pitches; audio input (humming via microphone) needs
+   transcription (e.g. Spotify Basic Pitch) on top.
 
 ---
 

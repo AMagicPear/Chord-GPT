@@ -1,7 +1,11 @@
 """Training loop for ChordGPT.
 
-Usage from the repo root:
-    python -m src.train --steps 5000 --batch-size 32 --block-size 64
+Two modes:
+  --data-kind chord   Phase 0 baseline: chord-progression completion only
+  --data-kind melody  Phase 1: melody-conditioned chord generation (default)
+
+Both modes use the same underlying decoder-only Transformer. The data
+kind changes the dataset and the vocab size / block size defaults.
 """
 
 from __future__ import annotations
@@ -16,23 +20,32 @@ from pathlib import Path
 import torch
 
 from .chord_vocab import PAD_TOKEN, VOCAB_SIZE
-from .dataset import build_dataset
+from .dataset import build_dataset, build_melody_dataset
+from .melody_parser import VOCAB_SIZE as MEL_VOCAB_SIZE
 from .model import ChordGPT, GPTConfig
+
+_DEFAULT_BLOCK_SIZES = {"chord": 64, "melody": 256}
+_DEFAULT_VOCAB_SIZES = {"chord": VOCAB_SIZE + 1, "melody": MEL_VOCAB_SIZE}
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Train a tiny GPT on Hooktheory chords.")
-    p.add_argument("--steps", type=int, default=5000)
+    p = argparse.ArgumentParser(
+        description="Train ChordGPT on Hooktheory (chord-only or melody-conditioned)."
+    )
+    p.add_argument("--steps", type=int, default=8000)
     p.add_argument("--batch-size", type=int, default=32)
-    p.add_argument("--block-size", type=int, default=64)
+    p.add_argument("--block-size", type=int, default=0,
+                   help="0 = use default for --data-kind "
+                        f"(chord={_DEFAULT_BLOCK_SIZES['chord']}, "
+                        f"melody={_DEFAULT_BLOCK_SIZES['melody']})")
     p.add_argument("--n-layer", type=int, default=4)
     p.add_argument("--n-head", type=int, default=4)
     p.add_argument("--n-embd", type=int, default=128)
     p.add_argument("--lr", type=float, default=3e-4)
     p.add_argument("--weight-decay", type=float, default=0.1)
     p.add_argument("--grad-clip", type=float, default=1.0)
-    p.add_argument("--dropout", type=float, default=0.1)
-    p.add_argument("--warmup", type=int, default=200)
+    p.add_argument("--dropout", type=float, default=0.2)
+    p.add_argument("--warmup", type=int, default=300)
     p.add_argument("--eval-every", type=int, default=500)
     p.add_argument("--eval-batches", type=int, default=20)
     p.add_argument("--log-every", type=int, default=50)
@@ -42,7 +55,11 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--out-dir", default="checkpoints")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--patience", type=int, default=0,
-                   help="Stop training after this many eval rounds without improvement (0 = disabled)")
+                   help="Stop training after this many eval rounds without "
+                        "improvement (0 = disabled)")
+    p.add_argument("--data-kind", choices=["chord", "melody"], default="melody",
+                   help="'chord' = Phase 0 baseline (chord-only); "
+                        "'melody' = Phase 1 (melody-conditioned; default).")
     return p.parse_args()
 
 
@@ -76,13 +93,20 @@ def estimate_loss(
     block_size: int,
     device: torch.device,
     eval_batches: int,
+    mask_melody: bool,
 ) -> dict[str, float]:
     out: dict[str, float] = {}
     model.eval()
     for name, dataset in (("train", train_data), ("val", val_data)):
         losses = []
         for _ in range(eval_batches):
-            x, y = dataset.get_batch(batch_size, block_size, device=device)
+            try:
+                x, y = dataset.get_batch(
+                    batch_size, block_size, device=device, mask_melody=mask_melody
+                )
+            except TypeError:
+                # ChordDataset doesn't accept mask_melody
+                x, y = dataset.get_batch(batch_size, block_size, device=device)
             _, loss = model(x, y)
             losses.append(loss.item())
         out[name] = sum(losses) / len(losses)
@@ -94,16 +118,32 @@ def main() -> None:
     args = parse_args()
     torch.manual_seed(args.seed)
 
+    if args.block_size <= 0:
+        args.block_size = _DEFAULT_BLOCK_SIZES[args.data_kind]
+    vocab_size = _DEFAULT_VOCAB_SIZES[args.data_kind]
+
     device = pick_device(args.device)
-    print(f"[train] device={device}")
+    print(f"[train] device={device}  data-kind={args.data_kind}")
 
     print("[train] loading datasets …")
-    train_ds = build_dataset("train", data_path=args.data_path, cache_dir=args.cache_dir)
-    val_ds = build_dataset("val", data_path=args.data_path, cache_dir=args.cache_dir)
+    if args.data_kind == "melody":
+        train_ds = build_melody_dataset(
+            "train", data_path=args.data_path, cache_dir=args.cache_dir
+        )
+        val_ds = build_melody_dataset(
+            "val", data_path=args.data_path, cache_dir=args.cache_dir
+        )
+    else:
+        train_ds = build_dataset(
+            "train", data_path=args.data_path, cache_dir=args.cache_dir
+        )
+        val_ds = build_dataset(
+            "val", data_path=args.data_path, cache_dir=args.cache_dir
+        )
     print(f"[train] songs: train={len(train_ds)} val={len(val_ds)}")
 
     config = GPTConfig(
-        vocab_size=VOCAB_SIZE + 1,  # +1 for PAD
+        vocab_size=vocab_size,
         block_size=args.block_size,
         n_layer=args.n_layer,
         n_head=args.n_head,
@@ -112,7 +152,8 @@ def main() -> None:
     )
     model = ChordGPT(config).to(device)
     n_params = sum(p.numel() for p in model.parameters())
-    print(f"[train] model params: {n_params:,}")
+    print(f"[train] vocab={vocab_size}, block={args.block_size}, "
+          f"params={n_params:,}")
 
     opt = torch.optim.AdamW(
         model.parameters(),
@@ -123,18 +164,27 @@ def main() -> None:
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    log_path = out_dir / "train_log.jsonl"
+    log_path = out_dir / f"train_log_{args.data_kind}.jsonl"
 
     best_val = float("inf")
-    bad_evals = 0  # how many eval rounds without improvement
+    bad_evals = 0
     t0 = time.time()
+    mask_melody = (args.data_kind == "melody")
     with log_path.open("w") as log_fh:
         for step in range(args.steps):
             lr = lr_schedule(step, args.warmup, args.steps, args.lr)
             for group in opt.param_groups:
                 group["lr"] = lr
 
-            x, y = train_ds.get_batch(args.batch_size, args.block_size, device=device)
+            try:
+                x, y = train_ds.get_batch(
+                    args.batch_size, args.block_size, device=device,
+                    mask_melody=mask_melody,
+                )
+            except TypeError:
+                x, y = train_ds.get_batch(
+                    args.batch_size, args.block_size, device=device
+                )
             _, loss = model(x, y)
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -153,6 +203,7 @@ def main() -> None:
                     block_size=args.block_size,
                     device=device,
                     eval_batches=args.eval_batches,
+                    mask_melody=mask_melody,
                 )
                 elapsed = time.time() - t0
                 record = {
@@ -179,7 +230,7 @@ def main() -> None:
                             "step": step,
                             "val_loss": best_val,
                         },
-                        out_dir / "best.pt",
+                        out_dir / f"best_{args.data_kind}.pt",
                     )
                     print(f"[train] new best val loss {best_val:.4f} — saved checkpoint")
                 else:
@@ -191,7 +242,6 @@ def main() -> None:
                         )
                         break
 
-    # always save a final checkpoint
     torch.save(
         {
             "model": model.state_dict(),
@@ -200,7 +250,7 @@ def main() -> None:
             "step": args.steps,
             "val_loss": best_val,
         },
-        out_dir / "final.pt",
+        out_dir / f"final_{args.data_kind}.pt",
     )
     print(f"[train] done. best val loss = {best_val:.4f}")
 
