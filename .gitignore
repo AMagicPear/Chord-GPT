@@ -30,3 +30,6 @@ mingpt/
 # Session / agent scratch files
 conversation.jsonl
 *.session.jsonl
+# Local test artefacts
+test_*.mid
+test_*.csv
