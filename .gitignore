@@ -26,3 +26,7 @@ venv/
 
 # Third-party vendored copies (kept local only)
 mingpt/
+
+# Session / agent scratch files
+conversation.jsonl
+*.session.jsonl
