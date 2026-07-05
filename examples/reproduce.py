@@ -44,13 +44,11 @@ sys.path.insert(0, str(ROOT))
 # is invoked once per pair.
 #
 # Each entry is (input_path, output_path, kwargs_for_harmonize_midi).
-# For example 2 (Ode to Joy) we override the key detection because
-# K-S misclassifies a melody that emphasises the dominant.
 BUNDLED_EXAMPLES: list[tuple[str, str, dict]] = [
     ("examples/input_melody.mid",   "examples/output_harmonized.mid",
      {"temperature": 1.0}),
     ("examples/second_melody.mid",  "examples/second_harmonized.mid",
-     {"temperature": 0.7, "no_key_detect": True}),
+     {"temperature": 0.7}),
 ]
 
 
@@ -73,6 +71,11 @@ def parse_args():
     p.add_argument("--top-k", type=int, default=40)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--force-regenerate-ode-to-joy", action="store_true",
+                   help="Re-run scripts/generate_ode_to_joy_midi.py even if "
+                        "examples/second_melody.mid already exists. "
+                        "Default: leave the file alone if present (so "
+                        "user-supplied edits are not overwritten).")
     return p.parse_args()
 
 
@@ -105,8 +108,19 @@ def run_one(checkpoint, input_path, output_path, *,
         sys.argv = backup_argv
 
 
-def regenerate_ode_to_joy():
-    """Regenerate examples/second_melody.mid from script (idempotent)."""
+def regenerate_ode_to_joy(force: bool = False):
+    """Regenerate examples/second_melody.mid from the script.
+
+    By default, this is a no-op if the file already exists — the script
+    would silently overwrite a user-supplied MIDI. Pass force=True to
+    overwrite regardless.
+    """
+    target = ROOT / "examples" / "second_melody.mid"
+    if target.exists() and not force:
+        print(f"[reproduce] {target} already exists; skipping "
+              "regenerate_ode_to_joy() (pass --force-regenerate-ode-to-joy "
+              "to overwrite).")
+        return
     from scripts.generate_ode_to_joy_midi import main as gen_main
     backup_argv = sys.argv
     sys.argv = ["generate_ode_to_joy_midi.py"]
@@ -119,8 +133,8 @@ def regenerate_ode_to_joy():
 def main():
     args = parse_args()
     if args.all:
-        # Make sure example 2's input MIDI exists (regenerate from script)
-        regenerate_ode_to_joy()
+        # Make sure example 2's input MIDI exists (but respect user edits).
+        regenerate_ode_to_joy(force=args.force_regenerate_ode_to_joy)
         for inp, outp, kw in BUNDLED_EXAMPLES:
             print(f"\n{'=' * 60}\n[reproduce] {inp} -> {outp}\n{'=' * 60}")
             # Use per-example temperature unless user overrode
@@ -135,7 +149,7 @@ def main():
                     no_key_detect=kw.get("no_key_detect", False))
     else:
         if args.input == BUNDLED_EXAMPLES[1][0]:
-            regenerate_ode_to_joy()
+            regenerate_ode_to_joy(force=args.force_regenerate_ode_to_joy)
         # Single mode: use example 1's defaults unless user overrode
         temp = args.temperature if args.temperature is not None else 1.0
         run_one(args.checkpoint, args.input, args.output,
