@@ -102,36 +102,40 @@ established a benchmark using a Bi-LSTM with 48 triad chord types on
 a 9 226-song dataset, achieving 38 % exact chord accuracy. **Sun et
 al.** [@sun_melody_2021] used orderless NADE with blocked Gibbs
 sampling on the Hooktheory Lead Sheet Dataset (HLSD, 17 505 training
-songs) with 96 chord types; they report the six standard quality
-metrics (CTnCTR, PCS, MCTD, CHE, CC, CTD) but no direct chord
-accuracy. **AutoHarmonizer** [@wu_autoharmonizer_2023] is the closest
-prior art: a Bi-LSTM encoder-decoder with 1 462 chord types trained on
-Wikifonia (4 689 songs), achieving 31.4 % frame-level chord accuracy
-under free generation with controllable harmonic density. It is
-published as research code without an end-to-end MIDI pipeline.
-**STHarm** and **VTHarm** [@rhyu_translating_2022] apply Transformer
-encoder-decoder architectures but are restricted to 4/4 time
-signatures.
+songs) with 96 chord types. **AutoHarmonizer** [@wu_autoharmonizer_2023]
+uses a Bi-LSTM encoder-decoder with 1 462 chord types on Wikifonia
+(4 689 songs), achieving 31.4 % frame-level chord accuracy under free
+generation. **STHarm** and **VTHarm** [@rhyu_translating_2022] apply
+Transformer encoder-decoder architectures but are restricted to 4/4
+time signatures. All of these systems encode chords by absolute pitch
+class (e.g. C=0, C#=1, ...) or as flat integer IDs, so the model must
+learn key-specific chord-melody mappings from scratch.
 
 A parallel line of work studies chord encoding granularity.
 **HarmonyTok** [@harmonytok_2025] compared four tokenisation strategies
 and found that decomposed (root + quality) encodings outperform flat
-encodings. **The Chordinator** [@chordinator_2023] reduced a 5 202-token
-flat vocabulary to 59 structural tokens and reported lower validation
-loss. **Lahnala et al.** [@lahnala_chord_2021] showed that word2vec-style
-chord embeddings spontaneously learn the circle of fifths — suggesting
-that geometric priors (like the Tonnetz lattice) can accelerate
-learning. However, no prior work has used Tonnetz-space coordinates as
-a chord encoding for Transformer-based generation.
+encodings — but none of their strategies include a Tonnetz-based
+representation. **The Chordinator** [@chordinator_2023] reduced a
+5 202-token flat vocabulary to 59 structural (root, nature, extension)
+tokens and reported lower validation loss, establishing that smart
+decomposition matters. **Lahnala et al.** [@lahnala_chord_2021] showed
+that word2vec-style chord embeddings spontaneously learn the circle of
+fifths — suggesting that geometric priors can accelerate learning.
 
-`Chord-GPT` differentiates itself on four points: (1) the
-Tonnetz-relative chord encoding, which we show empirically yields a
-**+23.7 pp** root accuracy improvement over chromatic encoding under
-free generation; (2) the hypothesis that music's harmonic structure is
-geometrically constrained enough that a ~1 M-parameter Transformer
-suffices; (3) inference-time melody-only key detection via the
-Krumhansl-Schmuckler algorithm [@krumhansl_1986]; and (4) a
-self-contained MIDI pipeline with half-bar chord resolution.
+The use of the Tonnetz lattice itself in deep learning is not new:
+Humphrey et al. [@humphrey_tonnetz_2012] learned a Tonnetz-space
+projection from audio for automatic chord recognition, and Aminian et
+al. [@aminian_tonnetz_2020] used Tonnetz-derived MDS embeddings as
+continuous vectors for an LSTM to predict the next chord in Bach
+chorales. However, no prior work has used discrete Tonnetz lattice
+coordinates as a flat integer token vocabulary for Transformer-based
+music generation. The key distinction is threefold: (1) we encode
+chords as discrete (F, C, Q) integer tokens — not continuous
+embeddings derived from Tonnetz distances; (2) the encoding is
+relative to the detected tonic, so I--V--vi--IV in any key produces
+the same token sequence; and (3) the tokens feed a GPT-style
+decoder-only Transformer for autoregressive generation, not an LSTM
+for next-chord prediction.
 
 # Software Description
 
@@ -402,7 +406,8 @@ order of magnitude smaller than typical Transformer models.*
 
 # Design Rationale
 
-Two insights motivate the architecture.
+Two insights motivate the architecture, and one design choice
+distinguishes it from prior Tonnetz-based work.
 
 **Insight 1: Music theory as a geometric prior.** The Tonnetz lattice
 is not just a visualisation tool — it encodes genuine harmonic
@@ -411,10 +416,14 @@ L (leading-tone exchange), or R (relative) transformation are
 adjacent on the lattice and share two common tones. By mapping chords
 to lattice coordinates, we give the model a geometry-aware
 representation where harmonic proximity equals embedding proximity.
-The free-generation ablation (+23.7 pp root accuracy over absolute
-encoding) validates this choice: the absolute model fails to
-generalise across keys, while the Tonnetz model's relative-pitch
-representation transfers seamlessly.
+This contrasts with Aminian et al. [-@aminian_tonnetz_2020], who use
+the Tonnetz as a distance metric to produce continuous MDS embeddings
+for an LSTM predictor; we instead treat lattice coordinates as
+discrete tokens in a flat vocabulary, retaining the full geometric
+structure without dimensionality reduction. The free-generation
+ablation (+23.7 pp root accuracy over absolute encoding) validates
+this choice: the absolute model fails to generalise across keys, while
+the Tonnetz model's relative-pitch representation transfers seamlessly.
 
 **Insight 2: Music is a compact language.** A musical piece encodes
 dense harmonic, rhythmic, and melodic information simultaneously,
@@ -427,9 +436,25 @@ parameters suffices to achieve 94 % teacher-forcing accuracy and
 33 % free-generation root accuracy, whereas language models require
 billions of parameters for comparable task performance. This echoes
 recent work on byte-pair encoding for symbolic music [@bpe_music_2023]
-showing that music token sequences compress 2–5× more than text,
+showing that music token sequences compress 2--5× more than text,
 and TinyMU [@tinymu_2025] demonstrating that 229 M-parameter models
 can match much larger audio-language models.
+
+**Distinction from prior Tonnetz-based work.** The Tonnetz lattice has
+been used in deep learning for music before, but always for
+recognition (Humphrey et al. [-@humphrey_tonnetz_2012] project audio
+into Tonnetz space for chord classification) or for prediction with
+continuous embeddings (Aminian et al. [-@aminian_tonnetz_2020] use MDS
+over Tonnetz distances to embed chords as R^20 vectors). Our
+contribution is the first use of discrete Tonnetz coordinates as a
+flat integer token vocabulary for autoregressive generation with a
+Transformer. The three-part linearisation `token = F·80 + C·16 + Q`
+preserves the lattice geometry without any post-hoc embedding step:
+F-index captures the cycle-of-fifths position, C-index the cycle-of-
+thirds position, and Q the chord quality. This is why the experimental
+gap is so large — the embedding layer alone can exploit harmonic
+proximity, and the Transformer's attention heads build on that
+foundation.
 
 # Quality Assurance
 
