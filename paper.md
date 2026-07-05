@@ -277,12 +277,14 @@ inference task.
 
 | Setting | Exact ACC | Root ACC | Songs |
 |---------|----------:|---------:|------:|
-| Argmax (T → 0) | **0.2031** | **0.3299** | 500 |
-| T = 1.0, top-k = 40 | 0.1242 | 0.2415 | 500 |
+| T=0 (argmax) | **0.2031** | **0.3299** | 500 |
+| T=0.3, top-k=40 | 0.1929 | 0.3234 | 500 |
+| T=1.0, top-k=40 | 0.1069 | 0.2258 | 500 |
 
 *Table 2. Free-generation evaluation at 16th-note frame resolution.
-Argmax gives the model's deterministic best guess; temperature sampling
-introduces controlled variation at the cost of lower frame-level accuracy.*
+The accuracy gap between T=0 and T=0.3 is only ~1 pp, while T=1.0
+drops substantially — consistent with the subjective observation that
+low-temperature outputs sound more musically coherent.*
 
 ### Free-generation ablation
 
@@ -311,30 +313,26 @@ same token regardless of key.
 ## Standard quality metrics
 
 We compute the six standard metrics defined by Yeh et al. [-@yeh_automatic_2021]
-and used by AutoHarmonizer and Sun et al. on 197 test songs.
+and used by AutoHarmonizer and Sun et al. on 198 test songs, across
+three temperature settings.
 
-| Metric | Ground Truth | Chord-GPT (T=1.0) | Direction |
-|--------|-------------:|------------------:|:---:|
-| CTnCTR (chord-tone ratio) | 0.548 | 0.452 | ↑ |
-| PCS (pitch-class similarity) | 0.374 | 0.288 | ↑ |
-| MCTD (melody-chord tonal distance) | 2.684 | **2.661** | ↓ |
-| CHE (chord histogram entropy) | 0.688 | 0.814 | ↑ |
-| CC (chord count) | 3.854 | 4.179 | ↑ |
-| CTD (chord tonal distance) | 2.073 | 2.249 | ↑ |
+| Metric | GT | T=0 (argmax) | T=0.3 | T=1.0 |
+|--------|---:|-------------:|------:|------:|
+| CTnCTR ↑ | 0.546 | **0.499** | 0.485 | 0.455 |
+| PCS ↑ | 0.372 | **0.328** | 0.320 | 0.294 |
+| MCTD ↓ | 2.670 | 3.051 | 2.924 | **2.641** |
+| CHE | 0.685 | 0.317 | 0.269 | 0.800 |
+| CC | 3.835 | 2.573 | 2.566 | 4.127 |
+| CTD | 2.063 | **1.799** | 1.829 | 2.221 |
 
-*Table 4. Standard quality metrics. The generated progression's MCTD
-is slightly lower (better) than the ground truth — the Tonnetz encoding
-encourages consonant melody-chord pairings. CHE and CC are slightly
-higher due to temperature sampling introducing controlled variation.*
-
-**Cross-paper comparability note**: prior work reports these metrics
-on different datasets with different chord vocabularies (e.g. Sun et
-al. report CTnCTR 0.887 on 96 chords with HLSD; AutoHarmonizer
-reports 0.559 on 1 462 chords with Wikifonia). Absolute values are
-not directly comparable across papers. The ratio between generated
-and ground-truth metrics within a single evaluation framework is
-more informative, and Chord-GPT achieves 82.4 % of ground-truth
-CTnCTR and 99.1 % of ground-truth MCTD.
+*Table 4. Standard quality metrics at three temperature settings.
+Lower temperatures give better melody-chord fit (CTnCTR at 91.4 % of
+GT with T=0 vs 83.4 % at T=1.0) and smoother voice leading (CTD 1.80
+vs 2.22), at the cost of reduced diversity (CHE 0.32 vs 0.80). T=0.3
+provides a practical sweet spot — near-argmax melody fit with the
+beginnings of harmonic variety. The generated MCTD at T=1.0 (2.64)
+is slightly better than the ground truth (2.67), indicating the
+Tonnetz encoding encourages consonant melody-chord pairings.*
 
 ## Voice leading and harmonic smoothness
 

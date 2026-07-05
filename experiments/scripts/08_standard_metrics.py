@@ -53,7 +53,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--n-songs", type=int, default=200,
                    help="Number of test songs")
     p.add_argument("--block-size", type=int, default=256)
-    p.add_argument("--temperature", type=float, default=1.0)
+    p.add_argument("--temperatures", default="0.0,0.3,1.0",
+                   help="Comma-separated temperatures to evaluate")
     p.add_argument("--top-k", type=int, default=40)
     p.add_argument("--device", default="mps")
     p.add_argument("--seed", type=int, default=42)
@@ -406,22 +407,25 @@ def main() -> None:
     device = pick_device(args.device)
     torch.manual_seed(args.seed)
 
+    temperatures = [float(t.strip()) for t in args.temperatures.split(",")]
+    print(f"[std-metrics] temperatures: {temperatures}")
+
     print("[std-metrics] loading test annotations...")
     all_songs = load_test_annotations()
     songs = list(all_songs.items())[:args.n_songs]
     print(f"[std-metrics] {len(songs)} songs")
 
-    # Load model
+    # Load model once
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     config = GPTConfig(**ckpt["config"])
     model = ChordGPT(config).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()
 
-    # Accumulators
+    # Ground truth metrics — compute once
     gt_metrics = {k: 0.0 for k in ("ctnctr", "pcs", "mctd", "che", "cc", "ctd")}
-    gen_metrics = {k: 0.0 for k in ("ctnctr", "pcs", "mctd", "che", "cc", "ctd")}
-    n_ok = 0
+    all_results = {}
+    n_gt = 0
 
     for song_id, song in songs:
         tonic = song["tonic"]
@@ -429,82 +433,94 @@ def main() -> None:
         harmony_list = song["harmony"]
         num_beats = song["num_beats"]
 
-        # ---- Ground truth ----
         try:
             gt_seq = song_to_unrolled_sequence(
-                melody, harmony_list, num_beats,
-                tonic_pitch_class=tonic,
-            )
+                melody, harmony_list, num_beats, tonic_pitch_class=tonic)
         except Exception:
             continue
-
         gt_segments = extract_chord_segments(gt_seq, num_beats)
         if len(gt_segments) < 2:
             continue
-
         gt_metrics["ctnctr"] += compute_ctnctr(melody, gt_segments, tonic)
         gt_metrics["pcs"]   += compute_pcs(melody, gt_segments, tonic)
         gt_metrics["mctd"]  += compute_mctd(melody, gt_segments)
         gt_metrics["che"]   += compute_che(gt_segments)
         gt_metrics["cc"]    += compute_cc(gt_segments)
         gt_metrics["ctd"]   += compute_ctd(gt_segments)
+        n_gt += 1
 
-        # ---- Generated ----
-        # Build input with dummy chord and generate
-        melody_notes = []
-        for note in melody:
-            melody_notes.append({
-                "onset": note["onset"],
-                "offset": note["offset"],
-                "octave": note.get("octave", 0),
-                "pitch_class": note.get("pitch_class", 0),
-            })
-        dummy_harmony = [{
-            "onset": 0.0, "offset": float(num_beats),
-            "root_pitch_class": tonic,
-            "root_position_intervals": [4, 3], "inversion": 0,
-        }]
-        try:
-            input_seq = song_to_unrolled_sequence(
-                melody_notes, dummy_harmony, num_beats,
-                tonic_pitch_class=tonic,
-            )
-        except Exception:
-            continue
-
-        try:
-            gen_seq = _harm.generate_melody_conditioned(
-                model, input_seq, device=device,
-                temperature=args.temperature, top_k=args.top_k,
-            )
-        except Exception:
-            continue
-
-        gen_segments = extract_chord_segments(gen_seq, num_beats)
-        if len(gen_segments) < 2:
-            continue
-
-        gen_metrics["ctnctr"] += compute_ctnctr(melody, gen_segments, tonic)
-        gen_metrics["pcs"]   += compute_pcs(melody, gen_segments, tonic)
-        gen_metrics["mctd"]  += compute_mctd(melody, gen_segments)
-        gen_metrics["che"]   += compute_che(gen_segments)
-        gen_metrics["cc"]    += compute_cc(gen_segments)
-        gen_metrics["ctd"]   += compute_ctd(gen_segments)
-
-        n_ok += 1
-        if n_ok % 20 == 0:
-            print(f"  {n_ok}/{len(songs)} songs done...")
-
-    # Average
     for k in gt_metrics:
-        gt_metrics[k] /= max(n_ok, 1)
-        gen_metrics[k] /= max(n_ok, 1)
+        gt_metrics[k] /= max(n_gt, 1)
 
-    print(f"\n[std-metrics] === Results ({n_ok} songs) ===")
-    print(f"  {'Metric':<8} {'Ground Truth':>12} {'Generated':>12}")
-    print(f"  {'-'*8} {'-'*12} {'-'*12}")
+    print(f"[std-metrics] ground truth computed ({n_gt} songs)")
+
+    # Generated metrics — per temperature
+    for T in temperatures:
+        top_k = args.top_k if T > 0.01 else None
+        label = f"T={T:.1f}" if T >= 0.01 else "T=0 (argmax)"
+        print(f"\n[std-metrics] === {label} ===")
+
+        gen_metrics = {k: 0.0 for k in ("ctnctr", "pcs", "mctd", "che", "cc", "ctd")}
+        n_ok = 0
+
+        for song_id, song in songs:
+            tonic = song["tonic"]
+            melody = song["melody"]
+            num_beats = song["num_beats"]
+
+            melody_notes = [{
+                "onset": n["onset"], "offset": n["offset"],
+                "octave": n.get("octave", 0),
+                "pitch_class": n.get("pitch_class", 0),
+            } for n in melody]
+            dummy_harmony = [{
+                "onset": 0.0, "offset": float(num_beats),
+                "root_pitch_class": tonic,
+                "root_position_intervals": [4, 3], "inversion": 0,
+            }]
+            try:
+                input_seq = song_to_unrolled_sequence(
+                    melody_notes, dummy_harmony, num_beats,
+                    tonic_pitch_class=tonic)
+            except Exception:
+                continue
+            try:
+                gen_seq = _harm.generate_melody_conditioned(
+                    model, input_seq, device=device,
+                    temperature=max(T, 1e-5), top_k=top_k)
+            except Exception:
+                continue
+            gen_segments = extract_chord_segments(gen_seq, num_beats)
+            if len(gen_segments) < 2:
+                continue
+            gen_metrics["ctnctr"] += compute_ctnctr(melody, gen_segments, tonic)
+            gen_metrics["pcs"]   += compute_pcs(melody, gen_segments, tonic)
+            gen_metrics["mctd"]  += compute_mctd(melody, gen_segments)
+            gen_metrics["che"]   += compute_che(gen_segments)
+            gen_metrics["cc"]    += compute_cc(gen_segments)
+            gen_metrics["ctd"]   += compute_ctd(gen_segments)
+            n_ok += 1
+            if n_ok % 30 == 0:
+                print(f"  {n_ok}/{len(songs)} songs done...")
+
+        for k in gen_metrics:
+            gen_metrics[k] /= max(n_ok, 1)
+        all_results[label] = gen_metrics
+
+        print(f"  CTnCTR={gen_metrics['ctnctr']:.4f} PCS={gen_metrics['pcs']:.4f} "
+              f"MCTD={gen_metrics['mctd']:.4f} CHE={gen_metrics['che']:.4f} "
+              f"CC={gen_metrics['cc']:.4f} CTD={gen_metrics['ctd']:.4f}")
+
+    # Final report
+    print(f"\n[std-metrics] === Results ({n_gt} songs) ===")
+    header = f"  {'Metric':<8} {'GT':>10}" + "".join(f" {l:>10}" for l in all_results)
+    print(header)
+    print(f"  {'-'*8} {'-'*10}" + " " + " ".join("-"*10 for _ in all_results))
     for k in ("ctnctr", "pcs", "mctd", "che", "cc", "ctd"):
-        print(f"  {k.upper():<8} {gt_metrics[k]:>12.4f} {gen_metrics[k]:>12.4f}")
+        row = f"  {k.upper():<8} {gt_metrics[k]:>10.4f}"
+        for l in all_results:
+            row += f" {all_results[l][k]:>10.4f}"
+        print(row)
 
     # Save
     out_path = Path(args.output)
@@ -512,13 +528,9 @@ def main() -> None:
     with out_path.open("w") as f:
         json.dump({
             "checkpoint": args.checkpoint,
-            "n_songs": n_ok,
-            "settings": {
-                "temperature": args.temperature,
-                "top_k": args.top_k,
-            },
+            "n_songs": n_gt,
             "ground_truth": gt_metrics,
-            "generated": gen_metrics,
+            "generated": all_results,
         }, f, indent=2)
     print(f"\n[std-metrics] saved to {out_path}")
 

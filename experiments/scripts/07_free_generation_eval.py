@@ -48,6 +48,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--checkpoint", default="checkpoints/best_unified.pt")
     p.add_argument("--n-songs", type=int, default=500,
                    help="Number of test songs to evaluate (0 = all)")
+    p.add_argument("--temperatures", default="0.0,0.3,1.0",
+                   help="Comma-separated temperatures (0.0 = argmax)")
     p.add_argument("--block-size", type=int, default=256)
     p.add_argument("--device", default="mps")
     p.add_argument("--seed", type=int, default=42)
@@ -230,11 +232,14 @@ def main() -> None:
     model.load_state_dict(ckpt["model"])
     model.eval()
 
-    # Eval at two temperature settings
-    settings = [
-        {"name": "argmax", "temperature": 1e-5, "top_k": None},
-        {"name": "t1.0_k40", "temperature": 1.0, "top_k": 40},
-    ]
+    # Eval at requested temperatures
+    temperatures = [float(t.strip()) for t in args.temperatures.split(",")]
+    settings = []
+    for T in temperatures:
+        if T < 0.01:
+            settings.append({"name": f"T=0.0", "temperature": 1e-5, "top_k": None})
+        else:
+            settings.append({"name": f"T={T:.1f}_k40", "temperature": T, "top_k": 40})
 
     results = {}
     for setting in settings:
