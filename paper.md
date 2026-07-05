@@ -31,12 +31,12 @@ reproducible paper-ready evaluation suite (full test set, ablation
 against a chromatic-pitch baseline, voice-leading metrics, diversity
 metrics, melody-only key detection accuracy), 145 unit tests, and a
 worked end-to-end demo. On the full Hooktheory test split the
-Tonnetz model reaches 93.91 % exact chord-token accuracy and 94.49 %
+Tonnetz model reaches 94.03 % exact chord-token accuracy and 94.79 %
 root-only accuracy; an ablation against the chromatic-pitch baseline
 trained on identical data and identical hyperparameters shows a
-+1.46 pp exact / +1.30 pp root improvement with a 0.083 lower
++0.97 pp exact / +1.00 pp root improvement with a 0.063 lower
 validation cross-entropy, while the generated chord transitions are
-smoother in Tonnetz space than the training data (mean 2.55 vs 2.73).
+smoother in Tonnetz space than the training data (mean 2.66 vs 2.73).
 
 # Statement of Need
 
@@ -224,18 +224,18 @@ Six evaluation scripts under `experiments/scripts/`:
 
 1. `01_full_test_eval.py` — full Hooktheory test split (2 723 songs,
    4 windows/song = 9 740 windows, 1.16 M chord positions).
-   Result: **exact ACC 0.9391, root ACC 0.9449**.
+   Result: **exact ACC 0.9403, root ACC 0.9479**.
 2. `02_train_absolute_baseline.py` — re-trains a chromatic-pitch
    baseline with identical architecture and hyperparameters.
 3. `03_ablation_eval.py` — head-to-head Tonnetz vs absolute.
-   Result: **Δ exact +1.46 pp, Δ root +1.30 pp**.
+   Result: **Δ exact +0.97 pp, Δ root +1.00 pp**.
 4. `04_voice_leading.py` — Tonnetz and semitone distance between
    consecutive chord frames; reports all-pair and chord-change
    statistics. Result: model-generated transitions are **smoother in
-   Tonnetz space** (mean 2.55) than the ground-truth data (mean 2.73).
+   Tonnetz space** (mean 2.66) than the ground-truth data (mean 2.73).
 5. `05_diversity.py` — distinct-n and self-BLEU-n across 10
-   independent samples per song. Result: **distinct-1 = 0.054,
-   self-BLEU-2 = 0.32** — coherent but non-degenerate outputs.
+   independent samples per song. Result: **distinct-1 = 0.059,
+   self-BLEU-2 = 0.30** — coherent but non-degenerate outputs.
 6. `06_key_detection_eval.py` — K-S melody-only key detector vs
    Hooktheory annotation on 2 518 test songs.
    Result: **exact tonic ACC 0.483**, **±3 semitone ACC 0.600**;
@@ -257,9 +257,9 @@ write MIDI) in under a minute on a single CPU.
   (MIT-licensed, see [`LICENSE`](LICENSE))
 - **Pre-trained checkpoints** (tracked via Git LFS):
   - `checkpoints/best_unified.pt` — Tonnetz model (vocab 1105,
-    val_loss 0.2692)
+    val_loss 0.2610)
   - `checkpoints/best_absolute_unified.pt` — chromatic-pitch baseline
-    (vocab 1205, val_loss 0.3524)
+    (vocab 1205, val_loss 0.3242)
 - **Citation metadata**: [`CITATION.cff`](CITATION.cff)
 - **Python dependencies**: `torch >= 2`, `musicpy`, `mido`. Optional:
   `rich`, `pytest` (see `requirements.txt`).

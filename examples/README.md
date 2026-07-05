@@ -9,23 +9,27 @@ End-to-end demos for **Chord-GPT**.
 | `reproduce.py` | A self-contained Python script that loads `checkpoints/best_unified.pt`, runs `scripts/harmonize_midi` logic on `input_melody.mid`, and writes `output_harmonized.mid`. | See below. |
 | `reproduce.sh` | One-shot shell wrapper. Runs `reproduce.py` and reports track lengths. | `bash reproduce.sh` |
 
-## Generated chord progression (default sampling)
+## Generated chord progression (default sampling, temp=1.0, top-k=40)
 
-| Bar | Chord root | Quality |
-|----:|-----------|---------|
-| 1 | C | major |
-| 2 | Bb | major |
-| 3 | Bb | major |
-| 4 | Bb | major |
-| 5 | Bb | maj7 |
-| 6 | Bb | major |
-| 7 | Bb | major |
-| 8 | Bb | major |
+For each bar, the most common chord token is reported. The full
+per-frame output is in the MIDI file.
 
-In F major this is **V → IV → IV → IV → IVmaj7 → IV → IV → IV** — i.e. a
-plausible but somewhat modal colouring (the heavy IV-bias is an artefact
-of the small test melody). Lower temperatures yield a more typical
-I–V–I cadence (see the temperature-sweep MIDIs in `data/`).
+| Bar | Chord roots present | Most common |
+|----:|--------------------|------------|
+| 1 | C major, F major | F major (V ↔ I) |
+| 2 | C major, F major | F major |
+| 3 | Bb major, F major | F major |
+| 4 | C major, F major, G major | F major |
+| 5 | C major, F major | F major |
+| 6 | Bb major, C major, F major | F major |
+| 7 | Bb major, C major | C major |
+| 8 | C major, F major, G major | F major |
+
+The progression stays entirely inside the F-major diatonic palette:
+I (F), V (C), IV (Bb), with occasional G as a secondary dominant. This
+is consistent with typical pop-music harmonisation of an F-major
+melody. Lower temperatures yield a more typical I–V–I cadence (see the
+temperature-sweep MIDIs in `data/`).
 
 ## Reproducing locally
 

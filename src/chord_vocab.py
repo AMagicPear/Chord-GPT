@@ -160,7 +160,11 @@ def _canonical_chord_for_quality(quality_id: int) -> musicpy.chord:
     if name == "maj9":
         return musicpy.get_chord("C", "maj9")
     if name == "min9":
-        return musicpy.get_chord("C", "min9")
+        # musicpy has no "min9" alias; build C-Eb-G-Bb-D manually
+        return musicpy.chord([
+            musicpy.N("C"), musicpy.N("Eb"), musicpy.N("G"),
+            musicpy.N("Bb"), musicpy.N("D"),
+        ])
     if name == "dom9":
         return musicpy.get_chord("C", "9")
     if name == "add9":

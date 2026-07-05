@@ -80,15 +80,15 @@ commands in that file).
 
 | Metric                              | Value     |
 |:------------------------------------|----------:|
-| Full test exact chord ACC           | **0.9391** |
-| Full test root ACC                  | **0.9449** |
-| Ablation: Tonnetz vs absolute exact | **+1.46 pp** |
-| Ablation: Tonnetz vs absolute root  | **+1.30 pp** |
-| Voice leading: model Tonnetz Δ (mean) | **2.55** (vs ground truth 2.73) |
-| Diversity: distinct-1 / self-BLEU-2 | 0.054 / 0.32 |
+| Full test exact chord ACC           | **0.9403** |
+| Full test root ACC                  | **0.9479** |
+| Ablation: Tonnetz vs absolute exact | **+0.97 pp** |
+| Ablation: Tonnetz vs absolute root  | **+1.00 pp** |
+| Voice leading: model Tonnetz Δ (mean) | **2.66** (vs ground truth 2.73) |
+| Diversity: distinct-1 / self-BLEU-2 | 0.059 / 0.30 |
 | Melody-only key detection ACC       | 0.483 (exact) / 0.600 (±3 semitone) |
-| Best val loss (Tonnetz model)       | 0.2692 (8K steps) |
-| Best val loss (absolute baseline)   | 0.3524 (8K steps) |
+| Best val loss (Tonnetz model)       | 0.2610 (8K steps) |
+| Best val loss (absolute baseline)   | 0.3242 (8K steps) |
 
 ## Repo layout
 
@@ -131,8 +131,8 @@ examples/
   reproduce.py         CLI wrapper that re-runs the demo
   reproduce.sh         One-shot `bash examples/reproduce.sh`
 checkpoints/
-  best_unified.pt          Tonnetz model, val_loss 0.2692 (LFS-tracked)
-  best_absolute_unified.pt Absolute baseline, val_loss 0.3524 (LFS-tracked)
+  best_unified.pt          Tonnetz model, val_loss 0.2610 (LFS-tracked)
+  best_absolute_unified.pt Absolute baseline, val_loss 0.3242 (LFS-tracked)
 ```
 
 ## What's different from `main`
@@ -143,8 +143,8 @@ checkpoints/
 | Chord token              | `root_pitch * 95 + quality` (1140) | Tonnetz (F, C, Q) (1040)          |
 | Key detection            | none                  | Krumhansl-Schmuckler at inference |
 | Output key               | arbitrary / wrong     | user's actual key                 |
-| Best val loss (8K steps) | 0.374                 | **0.2692**                        |
-| Test root ACC (full)     | 0.932                 | **0.945**                         |
+| Best val loss (8K steps) | 0.374                 | **0.2610**                        |
+| Test root ACC (full)     | 0.932                 | **0.948**                         |
 
 ## Limitations
 

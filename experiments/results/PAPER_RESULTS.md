@@ -8,14 +8,19 @@ file in this directory and can be regenerated with the corresponding
 All checkpoints are committed to the repo (under `checkpoints/`, tracked
 via Git LFS):
 
-- `best_unified.pt` — Tonnetz-relative encoding, vocab=1105, val_loss=0.2692
-- `best_absolute_unified.pt` — absolute-pitch baseline, vocab=1205, val_loss=0.3524
+- `best_unified.pt` — Tonnetz-relative encoding, vocab=1105,
+  val_loss=**0.2610**
+- `best_absolute_unified.pt` — absolute-pitch baseline, vocab=1205,
+  val_loss=**0.3242**
 
 Both checkpoints were trained on the same 20 969-song Hooktheory training
 split with identical architecture (4 layers, 4 heads, 128 embd, 967k params)
-and identical hyperparameters (8000 steps, batch 32, block 256, lr 3e-4,
+and identical hyperparameters (8000 steps, batch 64, block 256, lr 3e-4,
 warmup 300, dropout 0.2). The ONLY variable is the chord-encoding scheme,
-which is what makes the ablation meaningful.
+which is what makes the ablation meaningful. Training was retrained after
+a quality-bucketing bug fix (see commit `4846134`): the cumulative-signature
+table for minor / min7 / min9 chords now matches the musicpy reference
+chord shapes, raising training-set coverage from 63.3 % to **95.5 %**.
 
 ---
 
@@ -29,16 +34,15 @@ Chord positions graded: 1 158 658.
 
 | Metric               | Value   |
 |----------------------|---------|
-| exact chord ACC      | 0.9391  |
-| root ACC             | 0.9449  |
-| quality ACC          | 0.9391  |
-| root+quality ACC     | 0.9391  |
+| exact chord ACC      | 0.9403  |
+| root ACC             | 0.9479  |
+| quality ACC          | 0.9403  |
+| root+quality ACC     | 0.9403  |
 
 Source: `full_test_eval.json`.
 
 These are the headline numbers for the paper. They are stable across
-windows and consistent with the 200-song pilot we ran in development
-(92.84% exact on the 200-song subset).
+windows and consistent with the 200-song pilot we ran in development.
 
 ---
 
@@ -52,17 +56,18 @@ chord-encoding scheme used at training AND evaluation time.
 
 | Encoding   | Vocab size | Best val loss | Exact ACC | Root ACC |
 |------------|-----------:|--------------:|----------:|---------:|
-| Tonnetz    |       1105 |     **0.2692**| **0.9391** | **0.9449** |
-| Absolute   |       1205 |        0.3524 |     0.9245 |    0.9319 |
-| Δ (Tonnetz − Absolute) | | **−0.0832** | **+0.0146** | **+0.0130** |
+| Tonnetz    |       1105 |     **0.2610**| **0.9403** | **0.9479** |
+| Absolute   |       1205 |        0.3242 |     0.9306 |    0.9379 |
+| Δ (Tonnetz − Absolute) | | **−0.0632** | **+0.0097** | **+0.0100** |
 
 Source: `ablation_tonnetz_vs_absolute.json`.
 
 The Tonnetz-relative model beats the absolute-pitch baseline on every
-metric while using a slightly smaller vocabulary. The improvement is
-modest in absolute terms (~1.5 pp) but consistent across metrics, and
-the validation-loss gap is much larger than the accuracy gap (−0.083
-in cross-entropy ≈ 4.5× the absolute 1.46 pp gap).
+metric while using a slightly smaller vocabulary. The accuracy gap is
+modest (~1 pp) but the validation-loss gap is much larger (0.0632 in
+cross-entropy), and the relative-pitch + Tonnetz-encoding pipeline is
+the same code path used at inference time — so the comparison is the
+most direct possible ablation of the design choice.
 
 ---
 
@@ -89,20 +94,20 @@ Distances are computed in two spaces:
 
 | Metric                | Ground truth (Hooktheory) | Tonnetz model |
 |-----------------------|--------------------------:|--------------:|
-| Mean Tonnetz distance |                    2.7347 |     **2.5474** |
-| Median Tonnetz dist.  |                    2.6658 |     **2.7301** |
-| Mean semitone distance|                    3.2728 |         3.4049 |
-| Median semitone dist. |                    3.4326 |         3.7275 |
-| n chord changes / song|                    12.86  |         2.62  |
+| Mean Tonnetz distance |                    2.7347 |     **2.6582** |
+| Median Tonnetz dist.  |                    2.6658 |     **2.8004** |
+| Mean semitone distance|                    3.2728 |         3.2242 |
+| Median semitone dist. |                    3.4326 |         3.6048 |
+| n chord changes / song|                    12.86  |         2.56  |
 
 Source: `voice_leading_tonnetz.json` (`change_pairs_tonnetz`,
 `change_pairs_semitone`).
 
-The model generates chord changes that are **smoother in Tonnetz space**
-than the training data (mean 2.55 vs 2.73) while preserving slightly
-larger semitone motion (3.40 vs 3.27). This is the empirical signature
-of "the model has internalized the Tonnetz geometry": transitions
-respect the lattice even though it was never explicitly told to.
+The model generates chord changes that are slightly smoother in Tonnetz
+space than the training data (mean 2.66 vs 2.73) while preserving
+similar semitone motion (3.22 vs 3.27). This is consistent with the
+hypothesis that Tonnetz-encoded chord transitions respect the lattice
+geometry, even though it was never explicitly enforced.
 
 Note on the asymmetry in `n chord changes / song`: the GT distribution
 is the FULL song's worth of chord transitions, while the model
@@ -113,8 +118,8 @@ per-change metrics are comparable across the two rows.
 
 | Metric                      | GT      | Model   |
 |-----------------------------|--------:|--------:|
-| Fraction same quality       |  0.9550 |  0.9454 |
-| Fraction same root position |  0.9304 |  0.9149 |
+| Fraction same quality       |  0.9550 |  0.9436 |
+| Fraction same root position |  0.9304 |  0.9134 |
 
 Both the model and ground-truth progression hold the chord across
 roughly 95 % of all adjacent frames (≈93–95 % are within-bar holds).
@@ -133,11 +138,11 @@ song (with temperature 1.0, top-k 40) and measure diversity across the
 
 | Metric                | Value   |
 |-----------------------|---------|
-| distinct-1            | 0.0542  |
-| distinct-2            | 0.1066  |
-| distinct-3            | 0.1624  |
-| self-BLEU-2           | 0.3231  |
-| self-BLEU-3           | 0.2992  |
+| distinct-1            | 0.0590  |
+| distinct-2            | 0.1123  |
+| distinct-3            | 0.1667  |
+| self-BLEU-2           | 0.3009  |
+| self-BLEU-3           | 0.2797  |
 
 Source: `diversity.json`.
 
@@ -146,10 +151,10 @@ self-BLEU-n = average BLEU-n when treating one sample as the hypothesis
 and the other nine as references (lower = more diverse).
 
 Interpretation: with default sampling the model produces coherent but
-non-degenerate outputs. distinct-1 ≈ 5 % means that across 10 samples,
-roughly 5 % of all chord tokens are unique (the other 95 % are repeats
-or held chords). self-BLEU-2 ≈ 0.32 means a typical sample shares
-~32 % of its bigrams with the average of the other samples — high
+non-degenerate outputs. distinct-1 ≈ 6 % means that across 10 samples,
+roughly 6 % of all chord tokens are unique (the other 94 % are repeats
+or held chords). self-BLEU-2 ≈ 0.30 means a typical sample shares
+~30 % of its bigrams with the average of the other samples — high
 enough that the model's outputs are stylistically consistent, low
 enough that temperature/top-k sampling is not collapsing to a single
 output.
@@ -240,6 +245,10 @@ extension within F major.
 The MIDI output is verified: melody track ends at 31.8 beats ≈ 7.94 bars
 and chord track ends at 32.0 beats = 8.00 bars (no off-by-one drift).
 
+The bundled example files (`examples/input_melody.mid` and
+`examples/output_harmonized.mid`) are exactly this demo. Re-running is
+`bash examples/reproduce.sh`.
+
 ---
 
 ## 7. Reproducibility checklist
@@ -247,15 +256,15 @@ and chord track ends at 32.0 beats = 8.00 bars (no off-by-one drift).
 | Item                        | Value / location |
 |-----------------------------|------------------|
 | Random seed (training)      | 42 (Tonnetz), 42 (absolute) |
-| Hardware (training)         | Apple Silicon MPS, fp32 |
+| Hardware (training)         | NVIDIA A800-80GB CUDA, fp32 |
 | Hardware (evaluation)       | NVIDIA A800-80GB CUDA, fp32 |
 | TF32 / AMP                  | Disabled (fp32 strict) |
 | Training set                | 20969 songs |
 | Validation set              | 2162 songs |
 | Test set                    | 2723 songs |
-| Best Tonnetz val loss       | 0.2692 @ step 7500 |
-| Best Absolute val loss      | 0.3524 @ step 7000 |
-| Training wall-clock         | ~10 min per model on MPS |
+| Best Tonnetz val loss       | 0.2610 @ step 6500 |
+| Best Absolute val loss      | 0.3242 @ step 6500 |
+| Training wall-clock         | ~3 min per model on A800 |
 | Total checkpoint size       | ~4 MB each |
 | Total runnable code         | `src/`, `scripts/`, `experiments/scripts/` |
 
