@@ -73,8 +73,13 @@ I (F), V (C), IV (Bb), with occasional G as a secondary dominant.
 
 ### Example 2: Greensleeves in A minor (temp = 0.7, top-k = 40)
 
-| Bar | Chord roots present | Most common | Function |
-|----:|--------------------|------------|----------|
+The output uses a **half-bar resolution** (two chord symbols per
+bar, one for beats 1-2 and one for beats 3-4). At temp = 0.7
+the implied bassline i–VII–VI–V is realigned to i–V–iv–VI
+chord roots:
+
+| Bar | Beat 1–2 | Beat 3–4 | Function |
+|----:|---------|---------|----------|
 | 1 | E minor | E minor | V |
 | 2 | E minor | E minor | V |
 | 3 | D major | D major | iv |
@@ -87,10 +92,16 @@ I (F), V (C), IV (Bb), with occasional G as a secondary dominant.
 This is a textbook **i – V – iv – VI** progression in A minor,
 following the descending **A – G – F – E** implied bass line of
 the melody. The model correctly produces a half-cadential iv
-(D major) at the end of bar 8, completing the i-V-iv-VI-i
-plagal-phrase arc that the melody implies. This is a
-substantially richer chord palette than the (unhelpfully
-narrow) I-V pedal that the Ode-to-Joy example produced.
+(D major) at the end of bar 8. At higher temperatures the
+half-bar boundary becomes more active (the model produces
+different chords in the two halves of the same bar); at temp =
+0.7 the melody is plain enough that the two halves are still
+the same in 7 of 8 bars, so the visible structure is a
+plagal-phrase i–V–iv–VI arc.
+
+The MIDI in `examples/second_harmonized.mid` carries 48
+chord note-ons (8 bars × 2 half-bars × 3 notes per triad),
+one for each row of the table above.
 
 ## Reproducing locally
 

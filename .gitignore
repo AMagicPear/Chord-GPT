@@ -41,3 +41,6 @@ checkpoints/*.legacy.pt
 
 # Training logs are reproducible from training scripts; not committed
 checkpoints/train_log*.jsonl
+
+# Local manual copies of bundled examples (user side files)
+examples/*_副本.mid

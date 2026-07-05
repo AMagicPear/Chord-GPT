@@ -324,37 +324,46 @@ def write_harmonized_midi(
     out.tracks.append(chord_track)
 
     prev_time = 0
+    # Half-bar resolution: each bar emits two chord symbols (one for
+    # the first half, one for the second half), giving 2 chords per
+    # bar instead of 1. The 16 frames per bar are split at index 8
+    # (beat 3 in 4/4); each half's first chord token wins.
+    half_frames = 8
     for bar_idx in range(len(chord_tokens) // 16):
-        # Pick the most-common chord in this bar's frames (16 frames/bar)
-        from collections import Counter
-        bar_labels = Counter(
-            chord_label(t, scale_pitch=tonic_pitch_class)
-            for t in chord_tokens[bar_idx * 16:(bar_idx + 1) * 16]
-        )
-        # Pick the first chord token from the bar (they're usually all the same)
-        chord_id = None
-        for t in chord_tokens[bar_idx * 16:(bar_idx + 1) * 16]:
-            chord_id = t - CHORD_TOKEN_OFFSET
-            break
-        if chord_id is None:
-            continue
-
-        # Decode: get the musicpy.chord object with absolute pitches.
-        _, _, ch_object = decode_chord(chord_id, scale_pitch=tonic_pitch_class)
-        notes_midi = [n.degree for n in ch_object.notes]
-
         bar_start_tick = bar_idx * beats_per_bar * tpb
+        bar_mid_tick = bar_start_tick + (half_frames * tpb // 4)
         bar_end_tick = (bar_idx + 1) * beats_per_bar * tpb
-        for num in notes_midi:
-            on = mido.Message('note_on', note=num, velocity=64,
-                              time=bar_start_tick - prev_time)
-            prev_time = bar_start_tick
-            chord_track.append(on)
-        for num in notes_midi:
-            off = mido.Message('note_off', note=num, velocity=64,
-                               time=bar_end_tick - prev_time)
-            prev_time = bar_end_tick
-            chord_track.append(off)
+
+        for half_start in (0, half_frames):
+            chord_id = None
+            for t in chord_tokens[
+                bar_idx * 16 + half_start
+                : bar_idx * 16 + half_start + half_frames
+            ]:
+                chord_id = t - CHORD_TOKEN_OFFSET
+                break
+            if chord_id is None:
+                continue
+
+            # Decode: get the musicpy.chord object with absolute pitches.
+            _, _, ch_object = decode_chord(
+                chord_id, scale_pitch=tonic_pitch_class,
+            )
+            notes_midi = [n.degree for n in ch_object.notes]
+
+            segment_start = bar_start_tick if half_start == 0 else bar_mid_tick
+            segment_end = bar_mid_tick if half_start == 0 else bar_end_tick
+
+            for num in notes_midi:
+                on = mido.Message('note_on', note=num, velocity=64,
+                                  time=segment_start - prev_time)
+                prev_time = segment_start
+                chord_track.append(on)
+            for num in notes_midi:
+                off = mido.Message('note_off', note=num, velocity=64,
+                                   time=segment_end - prev_time)
+                prev_time = segment_end
+                chord_track.append(off)
 
     out.save(out_path)
 

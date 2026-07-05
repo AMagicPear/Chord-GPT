@@ -1,9 +1,8 @@
 """Reproduce the bundled example MIDIs.
 
-This is a thin wrapper around scripts.harmonize_midi.main() and (for
-example 2) scripts.generate_ode_to_joy_midi.py. It can either
-process a single (input, output) pair, or run all bundled examples
-in sequence.
+This is a thin wrapper around scripts.harmonize_midi.main(). It can
+either process a single (input, output) pair, or run all bundled
+examples in sequence.
 
 Usage:
     # Single MIDI (defaults match examples/input_melody.mid)
@@ -20,13 +19,6 @@ Usage:
 This script is the canonical 30-second tour of Chord-GPT for the
 JOSS submission. It depends on mido (for MIDI I/O) and the package's
 own src/ and scripts/ modules.
-
-Note: example 2 (Ode to Joy) is a public-domain melody generated
-on-the-fly by scripts/generate_ode_to_joy_midi.py. K-S key detection
-on a melody that starts and ends on the dominant (E) is known to
-fool the detector into E minor, so we pass --no-key-detect and
-explicitly assume C major. See examples/README.md and the paper for
-the K-S failure-mode discussion.
 """
 
 from __future__ import annotations
@@ -74,11 +66,6 @@ def parse_args():
     p.add_argument("--top-k", type=int, default=40)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--force-regenerate-ode-to-joy", action="store_true",
-                   help="Re-run scripts/generate_greensleeves_midi.py even if "
-                        "examples/second_melody.mid already exists. "
-                        "Default: leave the file alone if present (so "
-                        "user-supplied edits are not overwritten).")
     return p.parse_args()
 
 
@@ -111,33 +98,9 @@ def run_one(checkpoint, input_path, output_path, *,
         sys.argv = backup_argv
 
 
-def regenerate_greensleeves(force: bool = False):
-    """Regenerate examples/second_melody.mid from the script.
-
-    By default, this is a no-op if the file already exists — the script
-    would silently overwrite a user-supplied MIDI. Pass force=True to
-    overwrite regardless.
-    """
-    target = ROOT / "examples" / "second_melody.mid"
-    if target.exists() and not force:
-        print(f"[reproduce] {target} already exists; skipping "
-              "regenerate_greensleeves() (pass --force-regenerate-ode-to-joy "
-              "to overwrite).")
-        return
-    from scripts.generate_greensleeves_midi import main as gen_main
-    backup_argv = sys.argv
-    sys.argv = ["generate_greensleeves_midi.py"]
-    try:
-        gen_main()
-    finally:
-        sys.argv = backup_argv
-
-
 def main():
     args = parse_args()
     if args.all:
-        # Make sure example 2's input MIDI exists (but respect user edits).
-        regenerate_greensleeves(force=args.force_regenerate_ode_to_joy)
         for inp, outp, kw in BUNDLED_EXAMPLES:
             print(f"\n{'=' * 60}\n[reproduce] {inp} -> {outp}\n{'=' * 60}")
             # Use per-example temperature unless user overrode
@@ -151,8 +114,6 @@ def main():
                     seed=args.seed,
                     no_key_detect=kw.get("no_key_detect", False))
     else:
-        if args.input == BUNDLED_EXAMPLES[1][0]:
-            regenerate_greensleeves(force=args.force_regenerate_ode_to_joy)
         # Single mode: use example 1's defaults unless user overrode
         temp = args.temperature if args.temperature is not None else 1.0
         run_one(args.checkpoint, args.input, args.output,
