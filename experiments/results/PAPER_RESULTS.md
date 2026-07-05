@@ -231,16 +231,17 @@ and four temperature variants.
 
 | Temperature | Sample progression (chord roots per bar) |
 |-------------|----------------------------------------|
-| 0.3 | F maj → C maj → F maj → F maj → C maj → F maj → F maj → F maj |
-| 0.5 | F maj → C maj → F maj → F maj → F maj → F maj → F maj → F maj |
-| 0.7 | F maj → C maj → F maj → F maj → C maj → F maj → F maj → F maj |
-| 1.0 | C maj → Bb maj → Bb maj → Bb maj → Bb maj7 → Bb maj → Bb maj → Bb maj |
-| 1.3 | C maj → Bb maj → Bb maj7 → Bb maj → Bb maj → Bb maj → Bb maj → Bb maj |
+| 0.3 | C maj → C maj → C maj → C maj → C maj → C maj → C maj → C maj |
+| 0.5 | C maj → C maj → Bb maj → C maj → C maj → C maj → C maj → C maj |
+| 0.7 | C/F → C/F → C/F → C/F → C/F → C/F → C/F → C/F (V↔I oscillation) |
+| 1.0 | C/F → C/F → Bb/F → C/F/G → C/F → Bb/C/F → Bb/C → C/F/G (full palette) |
+| 1.3 | C/F → C/F → Bb/D → many → C/F → Bb/C/F → Bb/C/G7 → B dim/Bb/C/D (max diversity) |
 
 The generated progressions stay inside the F-major diatonic palette:
-I (F), V (C), and IV (Bb). At higher temperatures the model occasionally
-reaches for Bbmaj7 as a colour chord, which is a stylistically reasonable
-extension within F major.
+I (F), V (C), and IV (Bb). At low temperatures the model collapses to a
+V-pedal (C major, the dominant) under default top-k=40. As temperature
+rises the palette widens to include all three primary triads plus
+secondary dominants (G major → D major → B dim).
 
 The MIDI output is verified: melody track ends at 31.8 beats ≈ 7.94 bars
 and chord track ends at 32.0 beats = 8.00 bars (no off-by-one drift).
