@@ -39,7 +39,11 @@ def parse_args() -> argparse.Namespace:
         description="Generate chord progression from a MIDI melody."
     )
     p.add_argument("--midi", required=True, help="Path to .mid file")
-    p.add_argument("--checkpoint", default="checkpoints/best.pt")
+    p.add_argument("--checkpoint", default="checkpoints/best_unified.pt",
+                   help="Pre-trained model checkpoint. Default is the "
+                        "Tonnetz-relative model on the tonnetz-embedding "
+                        "branch. On the main branch, the equivalent is "
+                        "checkpoints/best.pt.")
     p.add_argument("--time-signature", default="auto",
                    help="'auto' uses the first time_signature meta in the MIDI file. "
                         "Alternatively specify as 'num/den', e.g. '4/4' or '3/4'.")
