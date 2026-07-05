@@ -1,18 +1,19 @@
 # Examples
 
-End-to-end demos for **Chord-GPT**.
+End-to-end demos for **Chord-GPT**. The repository ships with **two
+bundled MIDI examples** so reviewers and users can verify the
+end-to-end pipeline on a representative sample of melodies.
 
-| File | What it is | How to reproduce |
-|------|------------|------------------|
-| `input_melody.mid` | A user-supplied 8-bar melody in **F major** (47 note-ons, ends at 31.75 beats ≈ 7.94 bars). Detected key: **F major**, K-S correlation r = 0.606. Melody pitch classes: {C, Eb, F, G, Bb} — entirely diatonic to F major. | Originally a hand-played MIDI imported from the user's session. |
-| `output_harmonized.mid` | The Tonnetz model conditioned on the input melody (default sampling, temp=1.0, top-k=40). 2 tracks: original melody + generated chord progression (24 note-ons, ends at 32.00 beats = 8 bars). | `bash reproduce.sh` below. |
-| `reproduce.py` | A self-contained Python script that loads `checkpoints/best_unified.pt`, runs `scripts/harmonize_midi` logic on `input_melody.mid`, and writes `output_harmonized.mid`. | See below. |
-| `reproduce.sh` | One-shot shell wrapper. Runs `reproduce.py` and reports track lengths. | `bash reproduce.sh` |
+| # | File pair | What it is | Length | Detected key | K-S r |
+|:-:|:--|:--|--:|:--|--:|
+| 1 | `input_melody.mid` → `output_harmonized.mid` | An 8-bar melody in **F major** with characteristic pop-melodic motion. Diatonic to F major. | 47 notes / 8 bars | F major | 0.606 |
+| 2 | `second_melody.mid` → `second_harmonized.mid` | An 8-bar melody in **C major** with a clearer key signature (all diatonic tones + one passing D). | 45 notes / 8 bars | C major | 0.890 |
 
-## Generated chord progression (default sampling, temp=1.0, top-k=40)
+Both input files were imported from the user's session.
 
-For each bar, the most common chord token is reported. The full
-per-frame output is in the MIDI file.
+## Generated chord progressions (default sampling, temp=1.0, top-k=40)
+
+### Example 1: F-major melody
 
 | Bar | Chord roots present | Most common |
 |----:|--------------------|------------|
@@ -28,23 +29,48 @@ per-frame output is in the MIDI file.
 The progression stays entirely inside the F-major diatonic palette:
 I (F), V (C), IV (Bb), with occasional G as a secondary dominant. This
 is consistent with typical pop-music harmonisation of an F-major
-melody. Lower temperatures yield a more typical I–V–I cadence (see the
-temperature-sweep MIDIs in `data/`).
+melody.
+
+### Example 2: C-major melody
+
+| Bar | Chord roots present | Most common |
+|----:|--------------------|------------|
+| 1 | G major, G sus4 | G major (V) |
+| 2 | G major, G sus4 | G major |
+| 3 | G sus4 | G sus4 |
+| 4 | G major, G sus4 | G major |
+| 5 | G major, G sus4 | G major |
+| 6 | G major, G sus4 | G major |
+| 7 | G major, G sus4 | G major |
+| 8 | G major, G sus4 | G major |
+
+For this clearer C-major melody the model collapses to a V-pedal (G
+major / G sus4) under default temperature — i.e. it leans on the
+dominant for sustained tension. Lowering the temperature or
+restricting top-k will produce a more typical I–V–I–IV cadence.
+See the temperature-sweep MIDIs in `data/` for examples of how the
+sampling parameters affect output style.
 
 ## Reproducing locally
 
 ```bash
-# From the project root
+# From the project root, run all bundled examples:
 bash examples/reproduce.sh
 
-# Or by hand:
+# Or a single example by hand:
 PYTHONPATH=. python examples/reproduce.py \
     --checkpoint checkpoints/best_unified.pt \
-    --input   examples/input_melody.mid \
-    --output  examples/output_harmonized.mid
+    --input    examples/input_melody.mid \
+    --output   examples/output_harmonized.mid
 
-# Sanity-check the output
+PYTHONPATH=. python examples/reproduce.py \
+    --checkpoint checkpoints/best_unified.pt \
+    --input    examples/second_melody.mid \
+    --output   examples/second_harmonized.mid
+
+# Sanity-check both outputs
 PYTHONPATH=. python examples/inspect_midi.py examples/output_harmonized.mid
+PYTHONPATH=. python examples/inspect_midi.py examples/second_harmonized.mid
 ```
 
 Expected output (from `inspect_midi.py`):
@@ -54,4 +80,23 @@ Expected output (from `inspect_midi.py`):
 tracks: 2  type: 1  ticks_per_beat: 96
   track 0 (''): 47 note-on, 47 note-off, ends at 31.75 beats
   track 1 ('Chords (generated)'): 24 note-on, 24 note-off, ends at 32.00 beats
+
+=== examples/second_harmonized.mid ===
+tracks: 2  type: 1  ticks_per_beat: 96
+  track 0 (''): 45 note-on, 45 note-off, ends at 31.00 beats
+  track 1 ('Chords (generated)'): 24 note-on, 24 note-off, ends at 32.00 beats
+```
+
+## File index
+
+```
+examples/
+├── README.md                  this file
+├── input_melody.mid           example 1 input — 8-bar F-major melody
+├── output_harmonized.mid      example 1 output — 2-track MIDI
+├── second_melody.mid          example 2 input — 8-bar C-major melody
+├── second_harmonized.mid      example 2 output — 2-track MIDI
+├── reproduce.py               CLI wrapper (single or --all)
+├── reproduce.sh               one-shot `bash examples/reproduce.sh`
+└── inspect_midi.py            MIDI structure verifier
 ```

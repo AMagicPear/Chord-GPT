@@ -1,14 +1,20 @@
-"""Reproduce examples/output_harmonized.mid from examples/input_melody.mid.
+"""Reproduce the bundled example MIDIs.
 
-Standalone wrapper around scripts.harmonize_midi.main(): loads the
-Tonnetz checkpoint and runs the canonical melody→chord inference
-pipeline on a user MIDI, writing a 2-track MIDI.
+This is a thin wrapper around scripts.harmonize_midi.main(). It can
+either process a single (input, output) pair, or run all bundled
+examples in sequence.
 
 Usage:
+    # Single MIDI (defaults match examples/input_melody.mid)
+    PYTHONPATH=. python examples/reproduce.py
+
+    # Different MIDI
     PYTHONPATH=. python examples/reproduce.py \\
-        --checkpoint checkpoints/best_unified.pt \\
-        --input    examples/input_melody.mid \\
-        --output   examples/output_harmonized.mid
+        --input  examples/second_melody.mid \\
+        --output examples/second_harmonized.mid
+
+    # All bundled examples
+    PYTHONPATH=. python examples/reproduce.py --all
 
 This script is the canonical 30-second tour of Chord-GPT for the
 JOSS submission. It depends on mido (for MIDI I/O) and the package's
@@ -26,11 +32,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 
+# All bundled (input, output) MIDI pairs in examples/. The harmoniser
+# is invoked once per pair.
+BUNDLED_EXAMPLES: list[tuple[str, str]] = [
+    ("examples/input_melody.mid", "examples/output_harmonized.mid"),
+    ("examples/second_melody.mid", "examples/second_harmonized.mid"),
+]
+
+
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--checkpoint", default="checkpoints/best_unified.pt")
-    p.add_argument("--input", default="examples/input_melody.mid")
-    p.add_argument("--output", default="examples/output_harmonized.mid")
+    p.add_argument("--input", default=BUNDLED_EXAMPLES[0][0])
+    p.add_argument("--output", default=BUNDLED_EXAMPLES[0][1])
+    p.add_argument("--all", action="store_true",
+                   help="Run every bundled example in sequence.")
     p.add_argument("--time-signature", default="auto",
                    help="Time signature; 'auto' reads from MIDI meta, "
                         "fallback 4/4.")
@@ -44,34 +60,52 @@ def parse_args():
     return p.parse_args()
 
 
-def main():
-    args = parse_args()
-
-    # Delegate to the canonical CLI in scripts.harmonize_midi. This keeps
-    # the JOSS demo in lock-step with the project's main user-facing tool.
+def run_one(checkpoint, input_path, output_path, *,
+            time_signature, num_bars, temperature, top_k, device, seed):
+    """Invoke scripts.harmonize_midi.main() on one (input, output) pair."""
     from scripts.harmonize_midi import main as hm_main
 
-    # The CLI parses its own args; replicate that behaviour by feeding it
-    # a fresh argv.
     backup_argv = sys.argv
     sys.argv = [
         "harmonize_midi.py",
-        "--midi", args.input,
-        "--out", args.output,
-        "--num-bars", str(args.num_bars),
-        "--temperature", str(args.temperature),
-        "--top-k", str(args.top_k),
-        "--device", args.device,
-        "--seed", str(args.seed),
-        "--checkpoint", args.checkpoint,
+        "--midi", input_path,
+        "--out", output_path,
+        "--num-bars", str(num_bars),
+        "--temperature", str(temperature),
+        "--top-k", str(top_k),
+        "--device", device,
+        "--seed", str(seed),
+        "--checkpoint", checkpoint,
     ]
-    if args.time_signature and args.time_signature != "auto":
-        sys.argv += ["--time-signature", args.time_signature]
+    if time_signature and time_signature != "auto":
+        sys.argv += ["--time-signature", time_signature]
 
     try:
         hm_main()
     finally:
         sys.argv = backup_argv
+
+
+def main():
+    args = parse_args()
+    if args.all:
+        for inp, outp in BUNDLED_EXAMPLES:
+            print(f"\n{'=' * 60}\n[reproduce] {inp} -> {outp}\n{'=' * 60}")
+            run_one(args.checkpoint, inp, outp,
+                    time_signature=args.time_signature,
+                    num_bars=args.num_bars,
+                    temperature=args.temperature,
+                    top_k=args.top_k,
+                    device=args.device,
+                    seed=args.seed)
+    else:
+        run_one(args.checkpoint, args.input, args.output,
+                time_signature=args.time_signature,
+                num_bars=args.num_bars,
+                temperature=args.temperature,
+                top_k=args.top_k,
+                device=args.device,
+                seed=args.seed)
 
 
 if __name__ == "__main__":

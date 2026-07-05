@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproduce examples/output_harmonized.mid from examples/input_melody.mid.
+# Reproduce all bundled example MIDIs from their input melodies.
 #
 # Run from the project root:
 #     bash examples/reproduce.sh
@@ -10,9 +10,10 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$HERE"
 
-PYTHONPATH=. python examples/reproduce.py \
-    --checkpoint checkpoints/best_unified.pt \
-    --input    examples/input_melody.mid \
-    --output   examples/output_harmonized.mid
+PYTHONPATH=. python examples/reproduce.py --all
 
+echo
+echo "=== Inspection of all outputs ==="
 PYTHONPATH=. python examples/inspect_midi.py examples/output_harmonized.mid
+echo
+PYTHONPATH=. python examples/inspect_midi.py examples/second_harmonized.mid

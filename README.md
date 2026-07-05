@@ -125,9 +125,11 @@ experiments/
   results/             Per-experiment JSON outputs
   PAPER_RESULTS.md     Aggregated tables for the JOSS submission
 examples/
-  README.md            End-to-end demo walkthrough
-  input_melody.mid     Bundled 8-bar melody in F major
-  output_harmonized.mid   Generated 2-track MIDI (melody + chords)
+  README.md            End-to-end demo walkthrough (two bundled examples)
+  input_melody.mid     Example 1 input — 8-bar F-major melody
+  output_harmonized.mid   Example 1 output — 2-track MIDI (melody + chords)
+  second_melody.mid    Example 2 input — 8-bar C-major melody
+  second_harmonized.mid   Example 2 output — 2-track MIDI (melody + chords)
   reproduce.py         CLI wrapper that re-runs the demo
   reproduce.sh         One-shot `bash examples/reproduce.sh`
 checkpoints/
