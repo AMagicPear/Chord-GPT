@@ -44,6 +44,9 @@ sys.path.insert(0, str(ROOT))
 # is invoked once per pair.
 #
 # Each entry is (input_path, output_path, kwargs_for_harmonize_midi).
+# Example 2 (Greensleeves) is run at temperature 0.7 so the
+# progression shows the i-VII-VI implied harmony rather than a
+# collapsed V-pedal.
 BUNDLED_EXAMPLES: list[tuple[str, str, dict]] = [
     ("examples/input_melody.mid",   "examples/output_harmonized.mid",
      {"temperature": 1.0}),
@@ -72,7 +75,7 @@ def parse_args():
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--force-regenerate-ode-to-joy", action="store_true",
-                   help="Re-run scripts/generate_ode_to_joy_midi.py even if "
+                   help="Re-run scripts/generate_greensleeves_midi.py even if "
                         "examples/second_melody.mid already exists. "
                         "Default: leave the file alone if present (so "
                         "user-supplied edits are not overwritten).")
@@ -108,7 +111,7 @@ def run_one(checkpoint, input_path, output_path, *,
         sys.argv = backup_argv
 
 
-def regenerate_ode_to_joy(force: bool = False):
+def regenerate_greensleeves(force: bool = False):
     """Regenerate examples/second_melody.mid from the script.
 
     By default, this is a no-op if the file already exists — the script
@@ -118,12 +121,12 @@ def regenerate_ode_to_joy(force: bool = False):
     target = ROOT / "examples" / "second_melody.mid"
     if target.exists() and not force:
         print(f"[reproduce] {target} already exists; skipping "
-              "regenerate_ode_to_joy() (pass --force-regenerate-ode-to-joy "
+              "regenerate_greensleeves() (pass --force-regenerate-ode-to-joy "
               "to overwrite).")
         return
-    from scripts.generate_ode_to_joy_midi import main as gen_main
+    from scripts.generate_greensleeves_midi import main as gen_main
     backup_argv = sys.argv
-    sys.argv = ["generate_ode_to_joy_midi.py"]
+    sys.argv = ["generate_greensleeves_midi.py"]
     try:
         gen_main()
     finally:
@@ -134,7 +137,7 @@ def main():
     args = parse_args()
     if args.all:
         # Make sure example 2's input MIDI exists (but respect user edits).
-        regenerate_ode_to_joy(force=args.force_regenerate_ode_to_joy)
+        regenerate_greensleeves(force=args.force_regenerate_ode_to_joy)
         for inp, outp, kw in BUNDLED_EXAMPLES:
             print(f"\n{'=' * 60}\n[reproduce] {inp} -> {outp}\n{'=' * 60}")
             # Use per-example temperature unless user overrode
@@ -149,7 +152,7 @@ def main():
                     no_key_detect=kw.get("no_key_detect", False))
     else:
         if args.input == BUNDLED_EXAMPLES[1][0]:
-            regenerate_ode_to_joy(force=args.force_regenerate_ode_to_joy)
+            regenerate_greensleeves(force=args.force_regenerate_ode_to_joy)
         # Single mode: use example 1's defaults unless user overrode
         temp = args.temperature if args.temperature is not None else 1.0
         run_one(args.checkpoint, args.input, args.output,
