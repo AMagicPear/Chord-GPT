@@ -76,10 +76,20 @@ def parse_time_signature(s: str) -> tuple[int, int]:
 def load_melody_mido(
     path: Path,
     track_index: int,
-) -> tuple[list[int], int]:
-    """Read a MIDI file with mido. Return (pitches_per_beat, total_beats).
+) -> tuple[list[int], int, list[float], list[int], list[float]]:
+    """Read a MIDI file with mido.
 
-    pitches_per_beat[i] == -1 marks a rest.
+    Returns (pitches_per_beat, total_beats, durations_per_beat,
+             raw_pitches, raw_durations).
+
+    pitches_per_beat[i] == -1 marks a rest; used to build the
+    frame-aligned input sequence for the model (one entry per beat).
+
+    raw_pitches / raw_durations give each note-on a duration-weighted
+    entry (sum of durations == total_beats in the file). Used by K-S
+    key detection so a sustained note contributes its full duration to
+    the pitch-class histogram instead of being split into 1-beat
+    slices.
     """
     mid = mido.MidiFile(str(path))
     if track_index >= len(mid.tracks):
@@ -115,20 +125,36 @@ def load_melody_mido(
 
     # For each beat, pick the latest-starting note covering the beat start.
     pitches: list[int] = []
+    durations: list[float] = []
     for beat in range(total_beats):
         b_start = beat * tpb
+        b_end = b_start + tpb
         active_at = [
-            (pitch, start_t) for (start_t, end_t, pitch) in note_spans
+            (pitch, start_t, end_t) for (start_t, end_t, pitch) in note_spans
             if start_t <= b_start < end_t
         ]
         if not active_at:
             pitches.append(-1)
+            durations.append(0.0)  # rest contributes no weight
         else:
             # Latest-starting note, highest pitch as tiebreaker
             active_at.sort(key=lambda ps: (ps[1], -ps[0]))
-            pitches.append(active_at[0][0])
+            pitch, start_t, end_t = active_at[0]
+            pitches.append(pitch)
+            # Duration clipped to the beat; ensures durations[i] <= 1.0
+            # for each beat. This gives a proper per-beat weight.
+            durations.append((min(end_t, b_end) - b_start) / tpb)
 
-    return pitches, total_beats
+    # Raw (note-on centric) pitches and durations for K-S key detection.
+    # A sustained note contributes its full duration to the histogram,
+    # not 1 beat per active beat.
+    raw_pitches: list[int] = []
+    raw_durations: list[float] = []
+    for start_t, end_t, pitch in note_spans:
+        raw_pitches.append(pitch)
+        raw_durations.append((end_t - start_t) / tpb)
+
+    return pitches, total_beats, durations, raw_pitches, raw_durations
 
 
 def _read_time_signature(path: Path) -> tuple[int | None, int | None]:
@@ -162,7 +188,7 @@ def main() -> None:
     if beat_unit not in (4, 8):
         print(f"warning: beat-unit {beat_unit} unusual; assuming 16th-note grid")
 
-    pitches, total_beats = load_melody_mido(
+    pitches, total_beats, durations, raw_pitches, raw_durations = load_melody_mido(
         midi_path, track_index=args.track_index
     )
     full_bars = max(1, (total_beats + beats_per_bar - 1) // beats_per_bar)
@@ -174,8 +200,10 @@ def main() -> None:
 
     if len(pitches) < target_beats:
         pitches = pitches + [-1] * (target_beats - len(pitches))
+        durations = durations + [0.0] * (target_beats - len(durations))
     elif len(pitches) > target_beats:
         pitches = pitches[:target_beats]
+        durations = durations[:target_beats]
 
     print(f"[harmonize-midi] {midi_path}")
     print(f"[harmonize-midi] time signature {beats_per_bar}/{beat_unit}")
@@ -184,12 +212,15 @@ def main() -> None:
         f"= {len(pitches) // beats_per_bar} bars"
     )
 
-    # Detect key from the user's melody.
+    # Detect key from the user's melody. We pass the raw note-on
+    # pitches + durations (one entry per note-on, weighted by its full
+    # duration) rather than the per-beat slices, so a sustained note
+    # contributes its full duration to the K-S histogram.
     if args.no_key_detect:
         tonic, mode = 0, "major"
         print(f"[harmonize-midi] --no-key-detect set; assuming C major")
     else:
-        tonic, mode, corr = detect_key(pitches)
+        tonic, mode, corr = detect_key(raw_pitches, raw_durations)
         print(f"[harmonize-midi] detected key: {key_to_str(tonic, mode)} "
               f"(correlation {corr:.3f})")
 
