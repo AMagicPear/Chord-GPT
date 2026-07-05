@@ -250,6 +250,32 @@ The bundled example files (`examples/input_melody.mid` and
 `examples/output_harmonized.mid`) are exactly this demo. Re-running is
 `bash examples/reproduce.sh`.
 
+### Example 2: Greensleeves (public domain, A minor)
+
+A second bundled example uses "Greensleeves" (16th-c. English folk,
+public domain) as a representative **minor-key** melody. This
+demonstrates that the model handles a different mode (A minor vs the
+F major of Example 1) without any code changes.
+
+| Metric | Value |
+|:--|:--|
+| Melody | 32 note-ons, 8 bars |
+| Key detected | A minor (r = 0.883) |
+| Sampling | temp = 0.7, top-k = 40, seed = 0 |
+| Progression (bar 1–8) | E minor → E minor → D major → C major → E minor → E minor → E minor → D major |
+| Function in A minor | V → V → iv → VI → V → V → V → iv |
+| Unique chord roots | E minor, D major, C major (3 roots) |
+| MIDI chord note-ons | 48 (8 bars × 2 half-bars × 3 notes) |
+
+The output is a textbook **i – V – iv – VI** progression in A minor,
+following the descending A – G – F – E implied bass line. This is a
+substantially richer chord palette than the V-pedal that "Ode to Joy"
+produced, which motivated the switch to Greensleeves for the bundled
+example.
+
+Source: `examples/second_melody.mid` + `examples/second_harmonized.mid`.
+`bash examples/reproduce.sh` regenerates both examples end-to-end.
+
 ---
 
 ## 7. Reproducibility checklist

@@ -250,8 +250,8 @@ tables are in `experiments/results/PAPER_RESULTS.md`.
 
 1. `input_melody.mid` — 8-bar melody in **F major**, 47 notes,
    K-S-detected with r = 0.606.
-2. `second_melody.mid` — 8-bar melody in **C major**, 45 notes,
-   K-S-detected with r = 0.890 (clearer key signature).
+2. `second_melody.mid` — 8-bar melody "Greensleeves" in **A minor**,
+   32 notes, K-S-detected with r = 0.883 (clearer key signature).
 
 For each, `bash examples/reproduce.sh` re-runs the full pipeline (load
 checkpoint, detect key, generate, write MIDI) in well under a minute
