@@ -47,8 +47,6 @@ key detection. See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md).
 
 ### Open
 
-- [ ] Compare Tonnetz vs chromatic on identical training data
-      (ablation study — to be done after main merge)
 - [ ] Decide whether to merge Tonnetz branch into main
 - [ ] Quality bucketing: should we expand to 25-30 quality codes?
       Current 15 + "other" covers >95% but loses info on rarer shapes.

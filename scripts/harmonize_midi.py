@@ -25,10 +25,11 @@ import mido
 import torch
 
 import scripts.harmonize as _harmonize_mod
-from src.chord_vocab import chord_label, decode_chord
+from src.chord_vocab import CHORD_VOCAB_SIZE, chord_label, decode_chord
 from src.key_detector import detect_key, key_to_str
 from src.melody_parser import (
     CHORD_TOKEN_OFFSET,
+    frames_per_bar_for_meter,
     is_chord_token,
 )
 from src.model import ChordGPT, GPTConfig
@@ -242,8 +243,9 @@ def main() -> None:
         temperature=args.temperature, top_k=args.top_k,
     )
 
+    frames_per_bar = frames_per_bar_for_meter(beats_per_bar, beat_unit)
     chord_tokens = [t for t in output_seq if is_chord_token(t)]
-    bar_count = len(chord_tokens) // 16
+    bar_count = max(1, len(chord_tokens) // frames_per_bar)
 
     print()
     print("=== Melody (first 32 beats shown) ===")
@@ -254,9 +256,16 @@ def main() -> None:
     )
     print()
     print(f"=== Generated chords ({bar_count} bars) ===")
-    by_bar = [chord_tokens[i * 16:(i + 1) * 16] for i in range(bar_count)]
+    by_bar = [chord_tokens[i * frames_per_bar:(i + 1) * frames_per_bar]
+              for i in range(bar_count)]
     for bar_idx, bar_tokens in enumerate(by_bar, 1):
-        labels = [chord_label(t, scale_pitch=tonic) for t in bar_tokens]
+        labels = []
+        for t in bar_tokens:
+            token_id = t - CHORD_TOKEN_OFFSET
+            if 0 <= token_id < CHORD_VOCAB_SIZE:
+                labels.append(chord_label(token_id, scale_pitch=tonic))
+            else:
+                labels.append(f"<bad:{token_id}>")
         unique = sorted(set(labels))
         if len(unique) <= 4:
             print(f"  bar {bar_idx:>2}: {unique}")
@@ -278,6 +287,7 @@ def main() -> None:
             pitches=pitches,
             chord_tokens=chord_tokens,
             beats_per_bar=beats_per_bar,
+            frames_per_bar=frames_per_bar,
             tonic_pitch_class=tonic,
         )
         print(f"\n[harmonize-midi] wrote {out_path} "
@@ -290,6 +300,7 @@ def write_harmonized_midi(
     pitches: list[int],
     chord_tokens: list[int],
     beats_per_bar: int,
+    frames_per_bar: int,
     tonic_pitch_class: int,
 ) -> None:
     """Render a 2-track MIDI: user's melody + generated chord progression.
@@ -325,13 +336,13 @@ def write_harmonized_midi(
 
     prev_time = 0
     # Half-bar resolution: each bar emits two chord symbols (one for
-    # the first half, one for the second half), giving 2 chords per
-    # bar instead of 1. The 16 frames per bar are split at index 8
-    # (beat 3 in 4/4); each half's first chord token wins.
-    half_frames = 8
-    for bar_idx in range(len(chord_tokens) // 16):
+    # the first half, one for the second half). Each half's first
+    # chord token wins.
+    half_frames = frames_per_bar // 2
+    num_bars = max(1, len(chord_tokens) // frames_per_bar)
+    for bar_idx in range(num_bars):
         bar_start_tick = bar_idx * beats_per_bar * tpb
-        bar_mid_tick = bar_start_tick + (half_frames * tpb // 4)
+        bar_mid_tick = bar_start_tick + (beats_per_bar * tpb // 2)
         bar_end_tick = (bar_idx + 1) * beats_per_bar * tpb
 
         for half_start in (0, half_frames):
@@ -343,6 +354,8 @@ def write_harmonized_midi(
                 chord_id = t - CHORD_TOKEN_OFFSET
                 break
             if chord_id is None:
+                continue
+            if not (0 <= chord_id < CHORD_VOCAB_SIZE):
                 continue
 
             # Decode: get the musicpy.chord object with absolute pitches.

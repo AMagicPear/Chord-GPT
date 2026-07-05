@@ -107,16 +107,17 @@ def build_input_sequence(
         if p < 0:
             continue
         onset = i
-        # Convert ABSOLUTE pitch to RELATIVE (offset from tonic).
+        # Store ABSOLUTE pitch class here; align_song_to_frames will
+        # convert to relative (offset from tonic) via a single
+        # subtraction.  Pre-converting would double-shift the melody.
         absolute_pc = int(p) % 12
-        relative_pc = (absolute_pc - tonic_pitch_class) % 12
         # Octave 0 for all notes — the model uses a small octave range
         # relative to the tonic, and inference rarely spans > 1 octave.
         melody_notes.append({
             "onset": float(onset),
             "offset": float(onset + 1),
             "octave": 0,
-            "pitch_class": relative_pc,
+            "pitch_class": absolute_pc,
         })
     # Whole-song placeholder chord so the parser keeps a uniform frame grid.
     # Use tonic-relative root_pitch = 0 (i.e. I chord relative).
@@ -173,6 +174,12 @@ def generate_melody_conditioned(
 
         probs = F.softmax(logits, dim=-1)
         sampled = int(torch.multinomial(probs, num_samples=1).item())
+        # Defensive: if multinomial sampled an illegal token (e.g. PAD)
+        # due to a numerical edge case on some backends, fall back to
+        # the mode (highest-probability legal chord token).
+        if not is_chord_token(sampled):
+            mask_id = torch.argmax(logits[:, CHORD_TOKEN_OFFSET:CHORD_VOCAB_END], dim=-1)
+            sampled = int((CHORD_TOKEN_OFFSET + mask_id).item())
         out[pos] = sampled
     return out
 
@@ -226,7 +233,11 @@ def main() -> None:
     by_bar: list[list[str]] = [[] for _ in range(bar_count)]
     for i, t in enumerate(chord_tokens):
         # chord_label renders with scale_pitch so labels are in detected key
-        by_bar[i // 16].append(chord_label(t, scale_pitch=tonic))
+        token_id = t - CHORD_TOKEN_OFFSET
+        if 0 <= token_id < CHORD_VOCAB_SIZE:
+            by_bar[i // 16].append(chord_label(token_id, scale_pitch=tonic))
+        else:
+            by_bar[i // 16].append(f"<bad:{token_id}>")
     for bar_idx, bar_labels in enumerate(by_bar, 1):
         unique = sorted(set(bar_labels))
         if len(unique) <= 4:

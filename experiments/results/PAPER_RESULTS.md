@@ -195,7 +195,7 @@ Source: `key_detection_eval.json` (`distance_hist_any`).
 The error distribution has two peaks: a small bump at distance 3
 (relative major / minor ambiguity, a well-known K-S weakness) and a
 much larger peak at distance 5 (a perfect-fourth rotation, i.e. the
-"subdominic-as-tonic" hallucination). Together they account for
+"subdominant-as-tonic" hallucination). Together they account for
 roughly a third of all errors. This is a known limitation of
 correlation-based K-S on melody-only input and motivates future work
 on neural key finders (e.g. chroma-CNN) — but it's not a blocker for
@@ -223,7 +223,7 @@ For paper reporting we recommend:
 
 ## 6. End-to-end user MIDI demo
 
-Script: `scripts/harmonize_midi.py data/我去看看南三装修得怎么样了.mid`
+Script: `examples/reproduce.py --all` (see `examples/input_melody.mid`)
 
 Input: 8-bar MIDI melody in F major (detected by K-S with correlation 0.672).
 Output: 2-track MIDI in `data/我去看看南三装修得怎么样了_harmonized.mid`

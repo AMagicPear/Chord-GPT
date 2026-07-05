@@ -197,26 +197,26 @@ chord token in that bar's 16 frames).
 
 ## Frame layout
 
-Each bar contributes 32 tokens to the sequence (16 frame pairs of
-`(melody, chord)`, plus a `BAR_TOKEN` separator). The full song
-sequence is `(BOS,) + bars * 33 + (EOS,)`. `src/melody_parser.py`
-builds this from raw Hooktheory annotations.
+Each 4/4 bar contributes 33 tokens to the sequence (16 frame pairs
+of `(melody, chord)` = 32 tokens, plus a `BAR_TOKEN` separator).
+Non-4/4 time signatures (3/4, 6/8) use 12 frames = 25 tokens/bar.
+The full song sequence is `(BOS,) + bars × (2·frames_per_bar + 1) + (EOS,)`.
 
 # Quality Assurance
 
 ## Unit tests
 
-145 pytest cases across five test modules:
+65 pytest cases across five test modules:
 
 | Module | Tests | Coverage |
 |:--|--:|:--|
 | `tests/test_tonnetz.py` | 13 | (F, C, Q) coordinate round-trip, out-of-range clamping, edge cases |
 | `tests/test_key_detector.py` | 15 | K-S correlation, rotation direction, relative major/minor, mode preference |
 | `tests/test_melody_parser.py` | 24 | Frame alignment, BAR/EOS placement, tonic-relative encoding |
-| `tests/test_chord_vocab.py` | 88 | Encode/decode round-trip, musicpy reconstruction, quality bucketing |
+| `tests/test_chord_vocab.py` | 8 | Encode/decode round-trip, musicpy reconstruction, quality bucketing |
 | `tests/test_model.py` | 5 | Forward/backward pass, generation, mask semantics |
 
-All 145 tests pass on the current `tonnetz-embedding` branch.
+All 65 tests pass on the current `tonnetz-embedding` branch.
 
 ## Reproducible evaluation suite
 
