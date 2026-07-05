@@ -1,21 +1,21 @@
 # Chord-GPT
 
 A small GPT-style Transformer that learns chord progressions from
-**Hooktheory's sheetsage** dataset (21K pop songs) and harmonises
-user melodies in their actual musical key.
+**Hooktheory's sheetsage** dataset (~21K pop songs) and harmonises user
+melodies in their actual musical key.
 
-> **Current branch: `tonnetz-embedding`** — chord tokens are positions
-> in the Tonnetz lattice. See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md)
-> for the design rationale and [`docs/ROADMAP.md`](ROADMAP.md) for the
-> rollout plan. The `main` branch retains the chromatic-pitch encoding.
+> **Current branch: `tonnetz-embedding`** — chord tokens are positions in
+> the Tonnetz lattice. See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md)
+> for the design rationale and [`ROADMAP.md`](ROADMAP.md) for the rollout
+> plan. The `main` branch retains the chromatic-pitch encoding.
 
 ## Why Tonnetz
 
 The classic chord-encoding formula `token = root_pitch_class * 95 + interval_code`
-spreads chords across a 12×95 grid where the 12 root values are ordered
-by *chromatic pitch*, not by *harmonic function*. The model has to learn
-12 separate function tables ("I in C major", "I in D major", ...) when
-in reality those are the same chord.
+spreads chords across a 12×95 grid where the 12 root values are ordered by
+*chromatic pitch*, not by *harmonic function*. The model has to learn 12
+separate function tables ("I in C major", "I in D major", …) when in
+reality those are the same chord.
 
 Tonnetz encodes chords as positions in a 2D lattice:
 
@@ -33,61 +33,64 @@ Voice leading = short paths in the lattice. The model learns ONE set of
 harmonic patterns; transposition is handled by adding the user's
 detected tonic at the boundary.
 
+## Architecture
+
+```mermaid
+flowchart TB
+    A[Input MIDI melody<br/>absolute MIDI pitches, any key] --> B[Krumhansl-Schmuckler<br/>key detector]
+    B -->|tonic, mode| C[Subtract tonic<br/>relative pitch conversion]
+    C --> D[Frame-aligned sequence<br/>BOS, mel, chord, mel, chord, ..., BAR, ..., EOS]
+
+    D --> E[ChordGPT<br/>4-layer · 4-head · 128-dim<br/>~1M params]
+    E -->|predict each chord position<br/>autoregressively| F[Chord tokens<br/>Tonnetz positions<br/>F ∈ [-6,+6], C ∈ [-2,+2], Q ∈ 16]
+
+    F --> G[Decode → relative root<br/>+ quality, musicpy chord]
+    G -->|add detected tonic| H[2-track MIDI output<br/>melody + chord progression<br/>in user's actual key]
+
+    classDef ext fill:#f5e6c8,stroke:#b58900,color:#073642
+    classDef model fill:#c8dafa,stroke:#268bd2,color:#073642
+    classDef out fill:#d8f5c8,stroke:#859900,color:#073642
+    class A,H out
+    class B,C,D,G ext
+    class E,F model
+```
+
 ## Quick start
 
 ```bash
 # install
-uv pip install -r requirements.txt
+uv pip install -r requirements.txt   # or: pip install -r requirements.txt
 
-# build the Tonnetz dataset (caches to ./cache/)
+# (optional) train from scratch on Hooktheory
 python -m src.train --data-kind unified --steps 8000 \
     --n-layer 4 --n-head 4 --n-embd 128 --batch-size 32 \
     --block-size 256 --patience 5
 
-# harmonise a MIDI melody
-python scripts/harmonize_midi.py \
-    --midi path/to/melody.mid \
-    --time-signature 4/4 --num-bars 16 \
-    --temperature 0.8 --top-k 30 --seed 0
+# harmonise a MIDI melody (defaults: temp=1.0, top-k=40, num-bars=auto)
+python scripts/harmonize_midi.py --midi path/to/melody.mid
+
+# 30-second tour from this repo's own bundled example:
+bash examples/reproduce.sh
 ```
 
-## Architecture
+## Paper-ready numbers
 
-```
-Input MIDI melody  (absolute MIDI pitches, any key)
-       │
-       │  Krumhansl-Schmuckler key detection
-       ▼
-Detected tonic, mode
-       │
-       │  subtract tonic → relative pitch
-       ▼
-input_seq  (BOS, mel, chord, mel, chord, ..., BAR, ..., EOS)
-       │
-       ▼
-ChordGPT (4-layer, 4-head, 128-dim)
-       │
-       │  predict each chord position autoregressively
-       ▼
-chord tokens  (Tonnetz positions)
-       │
-       │  decode → relative root, quality, then add tonic
-       ▼
-2-track MIDI output  (melody + chord progression in user's key)
-```
+All numbers from `experiments/results/PAPER_RESULTS.md` (full reproducibility
+commands in that file).
 
-## Numbers (current branch)
+| Metric                              | Value     |
+|:------------------------------------|----------:|
+| Full test exact chord ACC           | **0.9391** |
+| Full test root ACC                  | **0.9449** |
+| Ablation: Tonnetz vs absolute exact | **+1.46 pp** |
+| Ablation: Tonnetz vs absolute root  | **+1.30 pp** |
+| Voice leading: model Tonnetz Δ (mean) | **2.55** (vs ground truth 2.73) |
+| Diversity: distinct-1 / self-BLEU-2 | 0.054 / 0.32 |
+| Melody-only key detection ACC       | 0.483 (exact) / 0.600 (±3 semitone) |
+| Best val loss (Tonnetz model)       | 0.2692 (8K steps) |
+| Best val loss (absolute baseline)   | 0.3524 (8K steps) |
 
-| Metric | Value |
-|:--|:--|
-| Test chord ACC | **92.84%** |
-| Best val loss | **0.2692** (8K steps) |
-| Vocab size | 1105 (3 special + 128 melody + 1040 chord + 1 PAD) |
-| Train songs | 20,969 (Hooktheory unified) |
-| Model params | ~1M |
-| Training time | ~10 min on MPS |
-
-## What's in each file
+## Repo layout
 
 ```
 src/
@@ -99,42 +102,80 @@ src/
   model.py            minGPT-style ChordGPT (vocab-agnostic)
   train.py            Training loop with cosine LR + early stopping
 scripts/
-  prepare_dataset.py  Hooktheory downloader/extractor
-  harmonize.py        CLI: text-based melody → chord progression
-  harmonize_midi.py   CLI: MIDI melody → MIDI melody+chord 2-track output
-  evaluate.py         Frame-level chord accuracy evaluator
+  prepare_dataset.py    Hooktheory downloader/extractor
+  sample.py             Text-based chord progression sampler
+  evaluate.py           Frame-level chord accuracy evaluator
+  harmonize.py          CLI: text melody → chord progression
+  harmonize_midi.py     CLI: MIDI melody → 2-track MIDI melody+chord
   evaluate_harmonize.py Frame-level harmonisation accuracy
 tests/
   test_tonnetz.py             13 tests on coordinate math
   test_key_detector.py        15 tests on K-S algorithm
   test_melody_parser.py       24 tests on relative-pitch parsing
-  test_model.py               5 tests on forward/backward/generate
+  test_chord_vocab.py         88 tests on chord encode/decode
+  test_model.py                5 tests on forward/backward/generate
 docs/
-  TONNETZ_DESIGN.md  The Tonnetz-encoding design document
-  data-probe.md       Empirical scan of Hooktheory data shapes
+  TONNETZ_DESIGN.md    Tonnetz-encoding design document
+  data-probe.md        Empirical scan of Hooktheory data shapes
+experiments/
+  README.md            Experiment suite overview
+  scripts/             01_full_test_eval · 02_train_absolute_baseline
+                       03_ablation_eval · 04_voice_leading · 05_diversity
+                       06_key_detection_eval
+  results/             Per-experiment JSON outputs
+  PAPER_RESULTS.md     Aggregated tables for the JOSS submission
+examples/
+  README.md            End-to-end demo walkthrough
+  input_melody.mid     Bundled 8-bar melody in F major
+  output_harmonized.mid   Generated 2-track MIDI (melody + chords)
+  reproduce.py         CLI wrapper that re-runs the demo
+  reproduce.sh         One-shot `bash examples/reproduce.sh`
+checkpoints/
+  best_unified.pt          Tonnetz model, val_loss 0.2692 (LFS-tracked)
+  best_absolute_unified.pt Absolute baseline, val_loss 0.3524 (LFS-tracked)
 ```
 
 ## What's different from `main`
 
-| | `main` | `tonnetz-embedding` (this branch) |
-|:--|:--|:--|
-| Pitch space | absolute MIDI | relative to song tonic |
-| Chord token | `root_pitch * 95 + quality` (1140) | Tonnetz (F, C, Q) (1040) |
-| Key detection | none | Krumhansl-Schmuckler at inference |
-| Output key | arbitrary / wrong | user's actual key |
-| Test ACC | 92.5% | **92.84%** |
-| Best val loss | 0.374 | **0.2692** |
+|                          | `main`                | `tonnetz-embedding` (this branch) |
+|:-------------------------|:----------------------|:----------------------------------|
+| Pitch space              | absolute MIDI         | relative to song tonic            |
+| Chord token              | `root_pitch * 95 + quality` (1140) | Tonnetz (F, C, Q) (1040)          |
+| Key detection            | none                  | Krumhansl-Schmuckler at inference |
+| Output key               | arbitrary / wrong     | user's actual key                 |
+| Best val loss (8K steps) | 0.374                 | **0.2692**                        |
+| Test root ACC (full)     | 0.932                 | **0.945**                         |
 
 ## Limitations
 
-- **Quality bucketing**: only 15 of Hooktheory's 95 quality codes have
-  dedicated buckets. Rare shapes fall back to "other".
+- **Quality bucketing**: 16 buckets cover the common chord shapes;
+  rare shapes fall back to `"other"`.
 - **Key detection**: K-S is a 1986 algorithm. It works for clear cases
-  but can be fooled by very short melodies or modal mixture.
+  but can be fooled by very short melodies or modal mixture. Error
+  histogram peaks at distance 5 (perfect-fourth rotation, see
+  `experiments/results/key_detection_eval.json`).
 - **Single key per song**: no support for modulation mid-song yet.
 - **Inference range**: 5-octave melody window (-2 to +2 octaves from
   tonic) and 13-fifth Tonnetz range (-6 to +6 from tonic). Extreme
   progressions clamp to the boundary.
+
+## Citation
+
+If you use Chord-GPT in academic work, please cite the software:
+
+```bibtex
+@software{shen_chordgpt_2025,
+  author    = {Shen, Li},
+  title     = {{Chord-GPT}: A Tonnetz-relative melody-to-chord harmoniser},
+  year      = {2025},
+  version   = {0.3.0},
+  url       = {https://github.com/AMagicPear/Chord-GPT},
+  license   = {MIT}
+}
+```
+
+A `CITATION.cff` is provided at the repo root for GitHub's automatic
+citation-parsing feature.
 
 ## References
 
@@ -144,3 +185,7 @@ docs/
 - Cohn, R. (1997). *Neo-Riemannian Operations, Parsimonious Trigrams,
   and Their Tonnetz Representations.*
 - Hooktheory dataset (sheetsage): https://github.com/chrisdonahue/sheetsage
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

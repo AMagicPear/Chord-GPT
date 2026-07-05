@@ -83,10 +83,10 @@ INTERVAL_TO_QUALITY_BUCKET: dict[int, int] = {
 #   add9    → [4, 7, 14]
 _SIGNATURE_TO_QUALITY: dict[tuple[int, ...], int] = {
     (4, 7):    QUALITY_NAME_TO_ID["major"],
-    (4, 3):    QUALITY_NAME_TO_ID["minor"],
+    (3, 7):    QUALITY_NAME_TO_ID["minor"],
     (4, 7, 10):QUALITY_NAME_TO_ID["dom7"],
     (4, 7, 11):QUALITY_NAME_TO_ID["maj7"],
-    (4, 3, 10):QUALITY_NAME_TO_ID["min7"],
+    (3, 7, 10):QUALITY_NAME_TO_ID["min7"],
     (3, 6):    QUALITY_NAME_TO_ID["dim"],
     (3, 6, 9): QUALITY_NAME_TO_ID["dim7"],
     (4, 8):    QUALITY_NAME_TO_ID["aug"],
@@ -94,8 +94,8 @@ _SIGNATURE_TO_QUALITY: dict[tuple[int, ...], int] = {
     (5, 7):    QUALITY_NAME_TO_ID["sus4"],
     (3, 6, 10):QUALITY_NAME_TO_ID["m7b5"],
     (4, 7, 11, 14): QUALITY_NAME_TO_ID["maj9"],
-    (4, 3, 10, 14): QUALITY_NAME_TO_ID["min9"],
-    (4, 7, 10, 14): QUALITY_NAME_TO_ID["dom9"],
+    (3, 7, 10, 14): QUALITY_NAME_TO_ID["min9"],
+    (4, 7, 10, 14):QUALITY_NAME_TO_ID["dom9"],
     (4, 7, 14):QUALITY_NAME_TO_ID["add9"],
 }
 

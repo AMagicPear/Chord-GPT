@@ -66,12 +66,18 @@ def make_chord(raw_chord: dict) -> musicpy.chord:
 # Hooktheory chord dict → (relative_root, interval_signature, quality_id)
 # ---------------------------------------------------------------------------
 def _intervals_to_root_offsets(intervals: list[int]) -> tuple[int, ...]:
-    """Convert gaps (Hooktheory's format) to cumulative semitone offsets.
+    """Hooktheory stores `root_position_intervals` as gaps between
+    consecutive chord notes (not as cumulative offsets). For example:
 
-    Hooktheory stores chord intervals as gaps between consecutive notes,
-    e.g. [4, 3] for a major triad (root → M3 → P5, gaps 4 + 3 = 7 total).
-    We convert to cumulative offsets [4, 7] so they match musicpy's
-    chordTypes values.
+        [4, 3]    → root + 4 + (4+3) = root + 4 + 7 = major triad
+        [3, 4]    → root + 3 + (3+4) = root + 3 + 7 = minor triad
+        [4, 3, 3] → root + 4 + 7 + 10 = dominant 7th
+        [3, 6]    → root + 3 + (3+6) = root + 3 + 9  = ?
+
+    We accumulate the gaps into cumulative semitone offsets from the
+    chord root, so the result matches musicpy's chordTypes values
+    (which are cumulative). The cumulative signature is then used to
+    look up the chord quality in `_SIGNATURE_TO_QUALITY` in tonnetz.py.
     """
     offsets = []
     running = 0

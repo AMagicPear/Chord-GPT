@@ -35,12 +35,16 @@ from src.tonnetz import (
 # Quality bucketing
 # ---------------------------------------------------------------------------
 def test_quality_buckets_known_shapes():
-    """Common chord shapes should map to their canonical buckets."""
+    """Common chord shapes should map to their canonical buckets.
+
+    Signatures are cumulative semitone offsets from the chord root,
+    sorted ascending. See _SIGNATURE_TO_QUALITY in src/tonnetz.py.
+    """
     assert bucket_quality([4, 7]) == QUALITY_NAME_TO_ID["major"]
-    assert bucket_quality([4, 3]) == QUALITY_NAME_TO_ID["minor"]
+    assert bucket_quality([3, 7]) == QUALITY_NAME_TO_ID["minor"]
     assert bucket_quality([4, 7, 10]) == QUALITY_NAME_TO_ID["dom7"]
     assert bucket_quality([4, 7, 11]) == QUALITY_NAME_TO_ID["maj7"]
-    assert bucket_quality([4, 3, 10]) == QUALITY_NAME_TO_ID["min7"]
+    assert bucket_quality([3, 7, 10]) == QUALITY_NAME_TO_ID["min7"]
     assert bucket_quality([3, 6]) == QUALITY_NAME_TO_ID["dim"]
     assert bucket_quality([3, 6, 9]) == QUALITY_NAME_TO_ID["dim7"]
     assert bucket_quality([4, 8]) == QUALITY_NAME_TO_ID["aug"]
@@ -48,7 +52,7 @@ def test_quality_buckets_known_shapes():
     assert bucket_quality([5, 7]) == QUALITY_NAME_TO_ID["sus4"]
     assert bucket_quality([3, 6, 10]) == QUALITY_NAME_TO_ID["m7b5"]
     assert bucket_quality([4, 7, 11, 14]) == QUALITY_NAME_TO_ID["maj9"]
-    assert bucket_quality([4, 3, 10, 14]) == QUALITY_NAME_TO_ID["min9"]
+    assert bucket_quality([3, 7, 10, 14]) == QUALITY_NAME_TO_ID["min9"]
     assert bucket_quality([4, 7, 10, 14]) == QUALITY_NAME_TO_ID["dom9"]
     assert bucket_quality([4, 7, 14]) == QUALITY_NAME_TO_ID["add9"]
 
