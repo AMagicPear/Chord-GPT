@@ -1,0 +1,14 @@
+{
+  "checkpoint": "checkpoints/best_unified.pt",
+  "n_songs_attempted": 100,
+  "n_songs_evaluated": 100,
+  "n_songs_skipped": 0,
+  "n_samples_per_song": 10,
+  "temperature": 1.0,
+  "top_k": 40,
+  "distinct_1": 0.05421666666666667,
+  "distinct_2": 0.1065952380952381,
+  "distinct_3": 0.16242490842490842,
+  "self_bleu_2": 0.3231005291005291,
+  "self_bleu_3": 0.2992197802197802
+}

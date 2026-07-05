@@ -1,0 +1,17 @@
+{
+  "tonnetz_checkpoint": "checkpoints/best_unified.pt",
+  "absolute_checkpoint": "checkpoints/best_absolute_unified.pt",
+  "n_test_songs": 2723,
+  "tonnetz": {
+    "exact_chord_acc": 0.939063123026812,
+    "root_acc": 0.9449069526987256,
+    "n_chord_positions": 1158658
+  },
+  "absolute": {
+    "exact_chord_acc": 0.9244885030785616,
+    "root_acc": 0.9319074308380902,
+    "n_chord_positions": 1158658
+  },
+  "delta_exact_acc": 0.014574619948250489,
+  "delta_root_acc": 0.012999521860635355
+}

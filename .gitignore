@@ -33,3 +33,8 @@ conversation.jsonl
 # Local test artefacts
 test_*.mid
 test_*.csv
+
+# Transient / cross-platform checkpoint copies
+checkpoints/*.cpu.pt
+checkpoints/*.cpu2.pt
+checkpoints/*.legacy.pt
