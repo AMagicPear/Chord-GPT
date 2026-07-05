@@ -1,0 +1,20 @@
+{
+  "checkpoint": "checkpoints/best_unified.pt",
+  "n_songs_total": 500,
+  "results": {
+    "argmax": {
+      "exact_chord_acc": 0.2030849560489569,
+      "root_acc": 0.32992024143134296,
+      "n_chord_positions": 83502,
+      "n_songs": 500,
+      "n_skip": 0
+    },
+    "t1.0_k40": {
+      "exact_chord_acc": 0.12416469066609183,
+      "root_acc": 0.2414912217671433,
+      "n_chord_positions": 83502,
+      "n_songs": 500,
+      "n_skip": 0
+    }
+  }
+}

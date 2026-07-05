@@ -29,14 +29,36 @@ pipeline (Hooktheory loader, key detection, frame-aligned sequence
 builder), a MIDI melody→harmonised-2-track-MIDI inference CLI, a
 reproducible paper-ready evaluation suite (full test set, ablation
 against a chromatic-pitch baseline, voice-leading metrics, diversity
-metrics, melody-only key detection accuracy), 145 unit tests, and a
-worked end-to-end demo. On the full Hooktheory test split the
-Tonnetz model reaches 94.03 % exact chord-token accuracy and 94.79 %
-root-only accuracy; an ablation against the chromatic-pitch baseline
-trained on identical data and identical hyperparameters shows a
-+0.97 pp exact / +1.00 pp root improvement with a 0.063 lower
-validation cross-entropy, while the generated chord transitions are
-smoother in Tonnetz space than the training data (mean 2.66 vs 2.73).
+metrics, melody-only key detection accuracy, free-generation evaluation,
+and standard quality metrics), 65 unit tests, and a
+worked end-to-end demo.
+
+Two central design choices distinguish `Chord-GPT`. First, chords are
+encoded by their position on the Tonnetz lattice rather than by
+chromatic pitch class, so that harmonically related chords (relative
+minor, dominant, subdominant) occupy adjacent positions in embedding
+space. Second, a decoder-only Transformer is used under the hypothesis
+that music, like language, has a sequential structure but with
+substantially lower information density — harmonic relationships are
+geometrically constrained by the circle of fifths and the Tonnetz
+lattice — so a compact model (~1 M parameters) suffices where language
+models require billions.
+
+On the full Hooktheory test split the Tonnetz model reaches 94.03 %
+exact chord-token accuracy under teacher forcing. Under the more
+realistic free-generation protocol (melody only, no ground-truth
+history), it achieves 20.31 % exact and 32.99 % root accuracy at
+16th-note frame resolution. An ablation against the chromatic-pitch
+baseline reveals a striking asymmetry: the teacher-forcing gap is a
+modest +0.97 pp exact / +1.00 pp root, but the free-generation gap
+grows to **+23.71 pp root accuracy** — the Tonnetz encoding's benefit
+is amplified under realistic inference because the relative-pitch
+representation generalises across keys while the absolute-pitch
+baseline collapses. The generated chord transitions are smoother in
+Tonnetz space than the training data (mean 2.66 vs 2.73), and the
+melody-chord tonal distance (MCTD) is near-identical to human
+annotations (2.66 vs 2.68), indicating that the model has internalised
+the harmonic constraints of the lattice.
 
 # Statement of Need
 
@@ -74,29 +96,42 @@ adjacent lattice positions, so their embeddings are naturally close.
 
 # State of the Field
 
-A handful of public neural systems target melody-to-chord
-harmonisation. **AutoHarmonizer** [@wu_autoharmonizer_2023] is the
-closest prior art: a Transformer trained on Hooktheory with
-conditioning on a manually specified key and a custom
-`<KEY_CHANGE>` token. It is published as research code without a
-clean CLI or end-to-end MIDI pipeline. **PopMAG** [@ren_popmag_2020]
-and **SongMASS** [@sheng_songmass_2021] target melody-to-melody or
-lyrics-to-melody rather than melody-to-chord. **BachDuet** and
-**Music Transformer** [@huang_music_transformer_2018] are general
-music-generation systems without a melody-conditioning interface. The
-Hooktheory dataset itself ships with a baseline under `sheetsage/`
-[@donahue_sheetsage_2023] that demonstrates training but does not
-provide a harmonisation CLI.
+Melody-to-chord harmonisation has been approached with both
+statistical and neural methods. **MTHarmonizer** [@yeh_automatic_2021]
+established a benchmark using a Bi-LSTM with 48 triad chord types on
+a 9 226-song dataset, achieving 38 % exact chord accuracy. **Sun et
+al.** [@sun_melody_2021] used orderless NADE with blocked Gibbs
+sampling on the Hooktheory Lead Sheet Dataset (HLSD, 17 505 training
+songs) with 96 chord types; they report the six standard quality
+metrics (CTnCTR, PCS, MCTD, CHE, CC, CTD) but no direct chord
+accuracy. **AutoHarmonizer** [@wu_autoharmonizer_2023] is the closest
+prior art: a Bi-LSTM encoder-decoder with 1 462 chord types trained on
+Wikifonia (4 689 songs), achieving 31.4 % frame-level chord accuracy
+under free generation with controllable harmonic density. It is
+published as research code without an end-to-end MIDI pipeline.
+**STHarm** and **VTHarm** [@rhyu_translating_2022] apply Transformer
+encoder-decoder architectures but are restricted to 4/4 time
+signatures.
 
-`Chord-GPT` differentiates itself on three points: (1) the
-Tonnetz-relative chord encoding, which we show empirically is
-consistently better than a chromatic-pitch baseline with identical
-architecture and training budget; (2) inference-time melody-only key
-detection via the Krumhansl-Schmuckler algorithm
-[@krumhansl_1986], which lets a user supply a melody in any key and
-receive a harmonisation in that key without manual setup; (3) a
-self-contained MIDI pipeline that writes a 2-track MIDI (original
-melody + generated chord progression) and verifies track alignment.
+A parallel line of work studies chord encoding granularity.
+**HarmonyTok** [@harmonytok_2025] compared four tokenisation strategies
+and found that decomposed (root + quality) encodings outperform flat
+encodings. **The Chordinator** [@chordinator_2023] reduced a 5 202-token
+flat vocabulary to 59 structural tokens and reported lower validation
+loss. **Lahnala et al.** [@lahnala_chord_2021] showed that word2vec-style
+chord embeddings spontaneously learn the circle of fifths — suggesting
+that geometric priors (like the Tonnetz lattice) can accelerate
+learning. However, no prior work has used Tonnetz-space coordinates as
+a chord encoding for Transformer-based generation.
+
+`Chord-GPT` differentiates itself on four points: (1) the
+Tonnetz-relative chord encoding, which we show empirically yields a
+**+23.7 pp** root accuracy improvement over chromatic encoding under
+free generation; (2) the hypothesis that music's harmonic structure is
+geometrically constrained enough that a ~1 M-parameter Transformer
+suffices; (3) inference-time melody-only key detection via the
+Krumhansl-Schmuckler algorithm [@krumhansl_1986]; and (4) a
+self-contained MIDI pipeline with half-bar chord resolution.
 
 # Software Description
 
@@ -119,9 +154,9 @@ chord_gpt/                       # repo root
 │   ├── harmonize.py              text melody → chord progression
 │   ├── harmonize_midi.py         MIDI melody → 2-track MIDI
 │   └── evaluate_harmonize.py     frame-level harmonisation accuracy
-├── tests/                        145 unit tests (pytest)
+├── tests/                        65 unit tests (pytest)
 ├── experiments/                  paper-ready evaluation suite
-│   ├── scripts/                  six numbered analysis scripts
+│   ├── scripts/                  nine numbered analysis scripts
 │   └── results/                  per-experiment JSON + PAPER_RESULTS.md
 ├── docs/                         TONNETZ_DESIGN.md, data-probe.md
 ├── examples/                     end-to-end demo (input_melody.mid, etc.)
@@ -192,8 +227,8 @@ message is used if present; otherwise the time signature is taken
 from a CLI flag with a `4/4` default. Melodies are aligned to a
 16th-note grid (`frames_per_beat = 4`). Output MIDI is written as a
 type-1 MIDI file with two tracks: track 1 is a verbatim copy of the
-input melody; track 2 carries one chord symbol per bar (most-common
-chord token in that bar's 16 frames).
+input melody; track 2 carries two chord symbols per bar (half-bar
+resolution — the first chord token in each half of the bar is used).
 
 ## Frame layout
 
@@ -201,6 +236,202 @@ Each 4/4 bar contributes 33 tokens to the sequence (16 frame pairs
 of `(melody, chord)` = 32 tokens, plus a `BAR_TOKEN` separator).
 Non-4/4 time signatures (3/4, 6/8) use 12 frames = 25 tokens/bar.
 The full song sequence is `(BOS,) + bars × (2·frames_per_bar + 1) + (EOS,)`.
+
+# Experimental Results
+
+We evaluate Chord-GPT under two protocols and across multiple
+metric families. All experiments use the Hooktheory test split
+(2 723 songs) unless otherwise noted.
+
+## Protocol 1: Teacher-forcing accuracy
+
+The model receives the full input sequence — melody tokens AND
+ground-truth chord history — and predicts each next chord token.
+This measures the model's ability to model the conditional
+distribution P(chord | melody, previous chords).
+
+| Model | Chord vocab | Exact ACC | Root ACC | Val loss |
+|-------|-----------:|----------:|---------:|---------:|
+| Tonnetz | 1 040 | **0.9403** | **0.9479** | **0.2610** |
+| Absolute (chromatic) | 1 140 | 0.9306 | 0.9379 | 0.3242 |
+| Δ (Tonnetz − Absolute) | | **+0.0097** | **+0.0100** | **−0.0632** |
+
+*Table 1. Teacher-forcing evaluation on 1 158 658 chord positions
+(2 723 songs × 4 windows × 256 tokens). Both models share identical
+architecture (4 layers, 4 heads, 128-dim) and training budget (8 000
+steps, batch 64, lr 3e-4). The only variable is the chord encoding.*
+
+The Tonnetz model achieves a modest ~1 pp advantage under teacher
+forcing. This gap is consistent but small because teacher forcing
+gives both models access to the correct chord history — the absolute
+model can memorise per-key chord patterns rather than learning a
+generalised harmonic function.
+
+## Protocol 2: Free-generation accuracy
+
+The model receives ONLY the melody (with dummy I-chord placeholders
+at chord positions) and must generate the entire chord progression
+autoregressively. This is the protocol used by all prior work
+(AutoHarmonizer, MTHarmonizer, Sun et al.) and represents the true
+inference task.
+
+| Setting | Exact ACC | Root ACC | Songs |
+|---------|----------:|---------:|------:|
+| Argmax (T → 0) | **0.2031** | **0.3299** | 500 |
+| T = 1.0, top-k = 40 | 0.1242 | 0.2415 | 500 |
+
+*Table 2. Free-generation evaluation at 16th-note frame resolution.
+Argmax gives the model's deterministic best guess; temperature sampling
+introduces controlled variation at the cost of lower frame-level accuracy.*
+
+### Free-generation ablation
+
+The most revealing comparison evaluates both the Tonnetz and absolute
+models under identical free-generation conditions (argmax, 300 songs).
+| Encoding | Root ACC |
+|----------|---------:|
+| Tonnetz | **0.3303** |
+| Absolute | 0.0933 |
+| Δ | **+0.2371** |
+
+*Table 3. Free-generation ablation. The gap grows from ~1 pp
+(teacher forcing) to **+23.7 pp** (free generation), a 23×
+amplification. The absolute model collapses because it never learned
+a transposition-invariant chord-melody mapping; the Tonnetz model's
+relative-pitch representation generalises across keys.*
+
+This asymmetry is the paper's central empirical finding. Under teacher
+forcing the absolute model can "cheat" by memorising key-specific
+patterns. Under free generation it must infer which key it is in
+from melody context alone, and its 12 independent per-key function
+tables fail to transfer. The Tonnetz encoding side-steps this problem
+entirely — the same chord function (e.g. I, V, vi) produces the
+same token regardless of key.
+
+## Standard quality metrics
+
+We compute the six standard metrics defined by Yeh et al. [-@yeh_automatic_2021]
+and used by AutoHarmonizer and Sun et al. on 197 test songs.
+
+| Metric | Ground Truth | Chord-GPT (T=1.0) | Direction |
+|--------|-------------:|------------------:|:---:|
+| CTnCTR (chord-tone ratio) | 0.548 | 0.452 | ↑ |
+| PCS (pitch-class similarity) | 0.374 | 0.288 | ↑ |
+| MCTD (melody-chord tonal distance) | 2.684 | **2.661** | ↓ |
+| CHE (chord histogram entropy) | 0.688 | 0.814 | ↑ |
+| CC (chord count) | 3.854 | 4.179 | ↑ |
+| CTD (chord tonal distance) | 2.073 | 2.249 | ↑ |
+
+*Table 4. Standard quality metrics. The generated progression's MCTD
+is slightly lower (better) than the ground truth — the Tonnetz encoding
+encourages consonant melody-chord pairings. CHE and CC are slightly
+higher due to temperature sampling introducing controlled variation.*
+
+**Cross-paper comparability note**: prior work reports these metrics
+on different datasets with different chord vocabularies (e.g. Sun et
+al. report CTnCTR 0.887 on 96 chords with HLSD; AutoHarmonizer
+reports 0.559 on 1 462 chords with Wikifonia). Absolute values are
+not directly comparable across papers. The ratio between generated
+and ground-truth metrics within a single evaluation framework is
+more informative, and Chord-GPT achieves 82.4 % of ground-truth
+CTnCTR and 99.1 % of ground-truth MCTD.
+
+## Voice leading and harmonic smoothness
+
+We measure harmonic distance between consecutive chord-change frames
+in two spaces: Tonnetz Euclidean distance and circular semitone
+distance between chord roots.
+
+| Metric | Ground Truth | Tonnetz Model |
+|--------|------------:|-------------:|
+| Mean Tonnetz distance (change pairs) | 2.735 | **2.658** |
+| Mean semitone distance (change pairs) | 3.273 | 3.224 |
+| Fraction same chord quality | 0.951 | 0.944 |
+| Fraction same root position | 0.928 | 0.913 |
+
+*Table 5. Voice-leading statistics. The model-generated chord
+transitions are smoother in Tonnetz space than the training data
+(2.66 vs 2.73), consistent with the hypothesis that the Tonnetz
+lattice encoding induces an implicit smoothness prior — adjacent
+lattice positions correspond to Neo-Riemannian P/L/R transformations
+that preserve common tones.*
+
+## Output diversity
+
+For 100 random test songs we sample 10 independent harmonisations
+(with T = 1.0, top-k = 40) and measure distinct-n and self-BLEU-n
+across samples.
+
+| Metric | Value |
+|--------|------:|
+| distinct-1 | 0.059 |
+| distinct-2 | 0.112 |
+| distinct-3 | 0.167 |
+| self-BLEU-2 | 0.301 |
+| self-BLEU-3 | 0.280 |
+
+*Table 6. Diversity metrics. distinct-1 ≈ 6 % means roughly 6 % of
+all chord tokens are unique across 10 samples; self-BLEU-2 ≈ 0.30
+means a typical sample shares ~30 % of its bigrams with the other
+nine. The outputs are stylistically consistent without collapsing
+to a single solution.*
+
+## Key detection
+
+The Krumhansl-Schmuckler melody-only key detector achieves 48.3 %
+exact tonic accuracy and 60.0 % relative major/minor tolerance on
+2 518 test songs. The error distribution peaks at distance 5
+(perfect-fourth rotation, the well-known K-S subdominant-as-tonic
+hallucination) and distance 3 (relative major/minor ambiguity).
+
+## Comparison with prior work
+
+| System | Vocab | Data (train) | Free-gen ACC | Architecture | Params |
+|--------|------:|-------------|-------------:|-------------|-------:|
+| MTHarmonizer | 48 | 8 300 | 38.0 % | Bi-LSTM | — |
+| AutoHarmonizer | 1 462 | 4 689 | 31.4 % | Bi-LSTM enc-dec | — |
+| Sun et al. BGS | 96 | 17 505 | — | Bi-LSTM+NADE | — |
+| **Chord-GPT (argmax)** | 1 040 | 20 969 | **20.3 %** exact / **33.0 %** root | GPT 4L/4H/128d | **~1 M** |
+
+*Table 7. Cross-system comparison. Direct accuracy comparison is
+limited by different datasets, chord vocabularies, and evaluation
+protocols. Chord-GPT's 1 040-token vocabulary is in the same order
+of magnitude as AutoHarmonizer's 1 462, but the datasets differ
+(Hooktheory vs Wikifonia). The key differentiators are (a) the
+Tonnetz encoding's large free-generation advantage over its own
+absolute baseline, and (b) the ~1 M parameter count — at least an
+order of magnitude smaller than typical Transformer models.*
+
+# Design Rationale
+
+Two insights motivate the architecture.
+
+**Insight 1: Music theory as a geometric prior.** The Tonnetz lattice
+is not just a visualisation tool — it encodes genuine harmonic
+structure. Chords separated by a Neo-Riemannian P (parallel),
+L (leading-tone exchange), or R (relative) transformation are
+adjacent on the lattice and share two common tones. By mapping chords
+to lattice coordinates, we give the model a geometry-aware
+representation where harmonic proximity equals embedding proximity.
+The free-generation ablation (+23.7 pp root accuracy over absolute
+encoding) validates this choice: the absolute model fails to
+generalise across keys, while the Tonnetz model's relative-pitch
+representation transfers seamlessly.
+
+**Insight 2: Music is a compact language.** A musical piece encodes
+dense harmonic, rhythmic, and melodic information simultaneously,
+but within a much smaller vocabulary than natural language
+(~1 100 tokens vs 50 000+). Harmonic relationships are constrained
+by the circle of fifths and the Tonnetz lattice — the space of
+possible chord transitions is vastly smaller than the space of
+possible word transitions. A decoder-only Transformer with ~1 M
+parameters suffices to achieve 94 % teacher-forcing accuracy and
+33 % free-generation root accuracy, whereas language models require
+billions of parameters for comparable task performance. This echoes
+recent work on byte-pair encoding for symbolic music [@bpe_music_2023]
+showing that music token sequences compress 2–5× more than text,
+and TinyMU [@tinymu_2025] demonstrating that 229 M-parameter models
+can match much larger audio-language models.
 
 # Quality Assurance
 
@@ -220,7 +451,7 @@ All 65 tests pass on the current `tonnetz-embedding` branch.
 
 ## Reproducible evaluation suite
 
-Six evaluation scripts under `experiments/scripts/`:
+Nine evaluation scripts under `experiments/scripts/`:
 
 1. `01_full_test_eval.py` — full Hooktheory test split (2 723 songs,
    4 windows/song = 9 740 windows, 1.16 M chord positions).
@@ -230,16 +461,21 @@ Six evaluation scripts under `experiments/scripts/`:
 3. `03_ablation_eval.py` — head-to-head Tonnetz vs absolute.
    Result: **Δ exact +0.97 pp, Δ root +1.00 pp**.
 4. `04_voice_leading.py` — Tonnetz and semitone distance between
-   consecutive chord frames; reports all-pair and chord-change
-   statistics. Result: model-generated transitions are **smoother in
-   Tonnetz space** (mean 2.66) than the ground-truth data (mean 2.73).
+   consecutive chord frames. Result: model-generated transitions are
+   **smoother in Tonnetz space** (mean 2.66) than the ground-truth
+   data (mean 2.73).
 5. `05_diversity.py` — distinct-n and self-BLEU-n across 10
    independent samples per song. Result: **distinct-1 = 0.059,
    self-BLEU-2 = 0.30** — coherent but non-degenerate outputs.
 6. `06_key_detection_eval.py` — K-S melody-only key detector vs
    Hooktheory annotation on 2 518 test songs.
-   Result: **exact tonic ACC 0.483**, **±3 semitone ACC 0.600**;
-   error histogram peaks at distance 5 (perfect-fourth rotation).
+   Result: **exact tonic ACC 0.483**, **±3 semitone ACC 0.600**.
+7. `07_free_generation_eval.py` — autoregressive chord generation
+   from melody only (500 songs). Result: **argmax root ACC 0.3299**.
+8. `08_standard_metrics.py` — CTnCTR, PCS, MCTD, CHE, CC, CTD on
+   197 test songs. Result: **MCTD 2.66 vs GT 2.68**.
+9. `09_free_gen_ablation.py` — Tonnetz vs Absolute under free
+   generation (300 songs). Result: **Δ root +23.7 pp**.
 
 Every script writes a JSON to `experiments/results/`. The aggregated
 tables are in `experiments/results/PAPER_RESULTS.md`.
