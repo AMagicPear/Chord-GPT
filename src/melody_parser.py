@@ -250,6 +250,30 @@ def song_has_required_annotations(song: dict, min_frames: int) -> bool:
     return frames_in_melody >= min_frames
 
 
+def primary_meter_from_song(song: dict) -> tuple[int, int]:
+    """Extract the song's (beats_per_bar, beat_unit) from its meters annotation.
+
+    Hooktheory stores time signatures per song in `annotations.meters`
+    as a list of {beat, beats_per_bar, beat_unit} dicts — one entry per
+    meter change, with `beat` = num_beats position where the change
+    happens. Most songs have a single meter starting at beat 0.
+
+    Multi-meter songs (e.g. 4/4 → 2/4 → 4/4) return the FIRST meter,
+    matching the convention used elsewhere in the codebase that treats
+    the first segment as the song's "primary" meter.
+
+    Songs missing the meters field fall back to 4/4 (the dominant
+    case in Hooktheory, ~90% of songs).
+
+    Returns: (beats_per_bar, beat_unit)
+    """
+    meters = (song.get("annotations") or {}).get("meters") or []
+    if not meters:
+        return 4, 4
+    first = meters[0]
+    return int(first.get("beats_per_bar", 4)), int(first.get("beat_unit", 4))
+
+
 __all__ = [
     "BAR_TOKEN",
     "BOS_TOKEN",
@@ -271,6 +295,7 @@ __all__ = [
     "is_chord_token",
     "is_melody_token",
     "melody_token",
+    "primary_meter_from_song",
     "song_has_required_annotations",
     "song_to_unrolled_sequence",
 ]

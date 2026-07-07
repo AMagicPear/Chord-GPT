@@ -17,6 +17,7 @@ from src.key_detector import (
     build_pitch_class_histogram,
     detect_key,
     key_to_str,
+    note_name_to_pitch_class,
 )
 
 
@@ -166,6 +167,40 @@ def test_key_to_str():
 
 
 # ---------------------------------------------------------------------------
+# Note-name parser
+# ---------------------------------------------------------------------------
+def test_note_name_basic_sharps_and_flats():
+    # Round-trip through key_to_str's default spellings
+    for pc, name in enumerate(PC_NAMES):
+        assert note_name_to_pitch_class(name) == pc
+
+
+def test_note_name_flat_equivalents():
+    # The flat spellings for the enharmonic black keys
+    assert note_name_to_pitch_class("Db") == 1   # = C#
+    assert note_name_to_pitch_class("Gb") == 6   # = F#
+    # Already-shared names map identically
+    assert note_name_to_pitch_class("Eb") == 3
+    assert note_name_to_pitch_class("Bb") == 10
+
+
+def test_note_name_case_insensitive():
+    assert note_name_to_pitch_class("c") == 0
+    assert note_name_to_pitch_class("bb") == 10
+    assert note_name_to_pitch_class("F#") == 6
+    assert note_name_to_pitch_class(" d ") == 2
+
+
+def test_note_name_invalid_raises():
+    for bad in ["", "  ", "H", "Cb", "B#", "Xy"]:
+        try:
+            note_name_to_pitch_class(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"expected ValueError for {bad!r}")
+
+
+# ---------------------------------------------------------------------------
 # Run as script
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
@@ -186,6 +221,10 @@ if __name__ == "__main__":
         test_detect_prefer_minor,
         test_detect_empty_melody_returns_fallback,
         test_key_to_str,
+        test_note_name_basic_sharps_and_flats,
+        test_note_name_flat_equivalents,
+        test_note_name_case_insensitive,
+        test_note_name_invalid_raises,
     ]
     failed = 0
     for fn in fns:

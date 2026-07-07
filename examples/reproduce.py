@@ -71,7 +71,7 @@ def parse_args():
 
 def run_one(checkpoint, input_path, output_path, *,
             time_signature, num_bars, temperature, top_k, device, seed,
-            no_key_detect=False):
+            key=None, mod="major"):
     """Invoke scripts.harmonize_midi.main() on one (input, output) pair."""
     from scripts.harmonize_midi import main as hm_main
 
@@ -89,8 +89,8 @@ def run_one(checkpoint, input_path, output_path, *,
     ]
     if time_signature and time_signature != "auto":
         sys.argv += ["--time-signature", time_signature]
-    if no_key_detect:
-        sys.argv += ["--no-key-detect"]
+    if key is not None:
+        sys.argv += ["--key", key, "--mod", mod]
 
     try:
         hm_main()
@@ -112,7 +112,8 @@ def main():
                     top_k=args.top_k,
                     device=args.device,
                     seed=args.seed,
-                    no_key_detect=kw.get("no_key_detect", False))
+                    key=kw.get("key"),
+                    mod=kw.get("mod", "major"))
     else:
         # Single mode: use example 1's defaults unless user overrode
         temp = args.temperature if args.temperature is not None else 1.0

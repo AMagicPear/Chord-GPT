@@ -23,6 +23,7 @@ import torch
 
 from .melody_parser import (
     PAD_TOKEN,
+    frames_per_bar_for_meter,
     is_melody_token,
     song_has_required_annotations,
     song_to_unrolled_sequence,
@@ -103,12 +104,26 @@ def load_full_annotations(
             continue
         tonic = int(keys[0].get("tonic_pitch_class", 0)) % 12
         scale = keys[0].get("scale_degree_intervals") or []
+        # Time signature per song. Hooktheory stores `annotations.meters`
+        # as a list of {beat, beats_per_bar, beat_unit} dicts. We only
+        # keep the first entry (the primary meter); multi-meter songs
+        # are processed using their opening meter. Songs with no meter
+        # annotation fall back to 4/4.
+        meters = annot.get("meters") or []
+        if meters:
+            m0 = meters[0]
+            beats_per_bar = int(m0.get("beats_per_bar", 4))
+            beat_unit = int(m0.get("beat_unit", 4))
+        else:
+            beats_per_bar, beat_unit = 4, 4
         out[song_id] = {
             "melody": melody,
             "harmony": harmony,
             "num_beats": num_beats,
             "tonic_pitch_class": tonic,
             "scale_degree_intervals": list(scale),
+            "beats_per_bar": beats_per_bar,
+            "beat_unit": beat_unit,
         }
 
     with cache_path.open("wb") as fh:
@@ -253,6 +268,7 @@ def build_melody_sequences(
         cache_name_suffix=("_unified" if include_chord_only else ""),
     )
     out: dict[str, list[int]] = {}
+    n_meter_dist: dict[tuple[int, int], int] = {}
     for song_id, annot in annots.items():
         melody = annot["melody"]
         harmony = annot["harmony"]
@@ -260,12 +276,32 @@ def build_melody_sequences(
             continue
         if not melody and not include_chord_only:
             continue
-        seq = song_to_unrolled_sequence(
-            melody, harmony, annot["num_beats"],
-            tonic_pitch_class=annot["tonic_pitch_class"],
+        beats_per_bar = annot.get("beats_per_bar", 4)
+        beat_unit = annot.get("beat_unit", 4)
+        n_meter_dist[(beats_per_bar, beat_unit)] = (
+            n_meter_dist.get((beats_per_bar, beat_unit), 0) + 1
         )
+        # Pass dynamic frames_per_bar so non-4/4 songs (6/8, 3/4, etc.)
+        # get the right number of frames per bar. Default 4/4 keeps
+        # frames_per_bar=16 to match historical behaviour for ~90% of
+        # Hooktheory songs.
+        if (beats_per_bar, beat_unit) == (4, 4):
+            seq = song_to_unrolled_sequence(
+                melody, harmony, annot["num_beats"],
+                tonic_pitch_class=annot["tonic_pitch_class"],
+            )
+        else:
+            frames_per_bar = frames_per_bar_for_meter(beats_per_bar, beat_unit)
+            seq = song_to_unrolled_sequence(
+                melody, harmony, annot["num_beats"],
+                tonic_pitch_class=annot["tonic_pitch_class"],
+                frames_per_bar=frames_per_bar,
+            )
         if len(seq) > 16:
             out[song_id] = seq
+    # Surface the per-meter split via a module-level cache so callers
+    # can inspect it without changing the public return type.
+    build_melody_sequences._last_meter_dist = dict(n_meter_dist)
     return out
 
 

@@ -159,6 +159,32 @@ def key_to_str(tonic: int, mode: str, use_flats: bool = False) -> str:
     return f"{names[tonic]} {mode}"
 
 
+def note_name_to_pitch_class(name: str) -> int:
+    """Parse a note name like 'C', 'C#', 'Db', 'eb' to its pitch class (0-11).
+
+    Accepts both the sharp-spelled names from PC_NAMES (C, C#, D, Eb,
+    E, F, F#, G, Ab, A, Bb, B) and the flat-spelled names from
+    PC_NAMES_FLAT (C, Db, D, Eb, E, F, Gb, G, Ab, A, Bb, B).
+    Case-insensitive. The two tables overlap on enharmonic pairs (e.g.
+    both spell Eb and Bb), so the union covers all 12 pitch classes.
+    """
+    s = (name or "").strip()
+    if not s:
+        raise ValueError("note name is empty")
+    upper = s.upper()
+    name_to_pc: dict[str, int] = {}
+    for pc, n in enumerate(PC_NAMES):
+        name_to_pc.setdefault(n.upper(), pc)
+    for pc, n in enumerate(PC_NAMES_FLAT):
+        name_to_pc.setdefault(n.upper(), pc)
+    if upper not in name_to_pc:
+        valid = sorted(name_to_pc.keys())
+        raise ValueError(
+            f"unknown note name {name!r}; expected one of {valid}"
+        )
+    return name_to_pc[upper]
+
+
 __all__ = [
     "KS_MAJOR_PROFILE",
     "KS_MINOR_PROFILE",
@@ -167,4 +193,5 @@ __all__ = [
     "build_pitch_class_histogram",
     "detect_key",
     "key_to_str",
+    "note_name_to_pitch_class",
 ]

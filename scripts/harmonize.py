@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import torch
 import torch.nn.functional as F
 
-from src.key_detector import detect_key, key_to_str
+from src.key_detector import detect_key, key_to_str, note_name_to_pitch_class
 from src.melody_parser import (
     CHORD_TOKEN_OFFSET,
     CHORD_VOCAB_END,
@@ -51,10 +51,15 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--top-k", type=int, default=20)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--no-key-detect", action="store_true",
-                   help="Skip key detection; assume C major. "
-                        "Useful for testing what the model learns without "
-                        "the explicit key conditioning.")
+    p.add_argument("--key", default=None,
+                   help="Manual tonic note name (e.g. 'C', 'C#', 'Db', 'Bb'). "
+                        "Combine with --mod to set the mode. If omitted, "
+                        "Krumhansl-Schmuckler auto-detection runs on the "
+                        "melody. Case-insensitive; both sharp and flat "
+                        "spelling accepted.")
+    p.add_argument("--mod", default="major", choices=("major", "minor"),
+                   help="Mode for --key (default 'major'). Ignored when "
+                        "--key is not provided.")
     return p.parse_args()
 
 
@@ -99,14 +104,23 @@ def build_input_sequence(
 ) -> list[int]:
     """Build the unrolled token sequence with melody in RELATIVE pitch.
 
-    pitches_per_beat: absolute MIDI pitches (one per beat).
+    pitches_per_beat: absolute MIDI pitches (one per beat, where a
+        "beat" follows the MIDI time-signature convention: beat_unit=4
+        → quarter, beat_unit=8 → eighth).
     tonic_pitch_class: the song's tonic (used to convert to relative).
     """
     melody_notes = []
+    # Convert MIDI beats → quarter-note beats so the model's frame grid
+    # (16th-note resolution, 4 frames per quarter) is consistent across
+    # all beat_units. Without this, 6/8 melodies would expand into
+    # twice as many "bars" of chord tokens (one 6/8 bar = 3 quarters
+    # = 12 frames, but beats_per_bar * num_bars yields 6 eighths/bar
+    # = 24 frames at the wrong rate).
+    beats_to_quarters = 4 / beat_unit
     for i, p in enumerate(pitches_per_beat):
         if p < 0:
             continue
-        onset = i
+        onset = i * beats_to_quarters
         # Store ABSOLUTE pitch class here; align_song_to_frames will
         # convert to relative (offset from tonic) via a single
         # subtraction.  Pre-converting would double-shift the melody.
@@ -115,23 +129,23 @@ def build_input_sequence(
         # relative to the tonic, and inference rarely spans > 1 octave.
         melody_notes.append({
             "onset": float(onset),
-            "offset": float(onset + 1),
+            "offset": float(onset + beats_to_quarters),
             "octave": 0,
             "pitch_class": absolute_pc,
         })
     # Whole-song placeholder chord so the parser keeps a uniform frame grid.
     # Use tonic-relative root_pitch = 0 (i.e. I chord relative).
+    total_beats_quarter = beats_per_bar * num_bars * beats_to_quarters
     harmony = [{
         "onset": 0,
-        "offset": beats_per_bar * num_bars,
+        "offset": float(total_beats_quarter),
         "root_pitch_class": tonic_pitch_class,    # I chord in absolute
         "root_position_intervals": [4, 3],         # major triad
         "inversion": 0,
     }]
-    total_beats = beats_per_bar * num_bars
     frames_per_bar = frames_per_bar_for_meter(beats_per_bar, beat_unit)
     return song_to_unrolled_sequence(
-        melody_notes, harmony, total_beats,
+        melody_notes, harmony, total_beats_quarter,
         tonic_pitch_class=tonic_pitch_class,
         frames_per_bar=frames_per_bar,
     )
@@ -193,9 +207,10 @@ def main() -> None:
     )
 
     # Detect the key from the user's melody.
-    if args.no_key_detect:
-        tonic, mode = 0, "major"
-        print(f"[harmonize] --no-key-detect set; assuming C major")
+    if args.key is not None:
+        tonic = note_name_to_pitch_class(args.key)
+        mode = args.mod
+        print(f"[harmonize] using manual key: {key_to_str(tonic, mode)}")
     else:
         tonic, mode, corr = detect_key(pitches)
         print(f"[harmonize] detected key: {key_to_str(tonic, mode)} "
