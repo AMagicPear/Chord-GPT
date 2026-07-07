@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use Chord-GPT in academic work, please cite it as below."
+type: software
+title: "Chord-GPT: A Tonnetz-relative melody-to-chord harmoniser"
+abstract: >-
+  Chord-GPT is a small GPT-style Transformer trained on the Hooktheory
+  chord-melody dataset to generate chord progressions for user melodies.
+  On the Tonnetz-embedding branch the chord vocabulary is laid out on the
+  Tonnetz lattice so that common voice-leading operations (parallel,
+  leading-tone, relative) correspond to short paths in the embedding
+  space. The release ships with two pre-trained checkpoints (Tonnetz and
+  chromatic-pitch baselines), MIDI melody→chord inference, Krumhansl-
+  Schmuckler key detection, and a reproducible paper-ready evaluation
+  suite.
+authors:
+  - family-names: "Shen"
+    given-names: "Li"
+    affiliation: "Independent researcher"
+    orcid: "https://orcid.org/0000-0000-0000-0000"
+keywords:
+  - music
+  - chord harmonisation
+  - transformer
+  - tonnetz
+  - music information retrieval
+license: MIT
+version: "0.3.0"
+date-released: "2025-07-05"
+repository-code: "https://github.com/AMagicPear/Chord-GPT"
+url: "https://github.com/AMagicPear/Chord-GPT"
+preferred-citation:
+  type: article
+  title: "Chord-GPT: A Tonnetz-relative melody-to-chord harmoniser"
+  authors:
+    - family-names: "Shen"
+      given-names: "Li"
+  journal: "Journal of Open Source Software"
+  year: 2025

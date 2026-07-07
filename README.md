@@ -1,312 +1,193 @@
-# ChordGPT
+# Chord-GPT
 
-A small GPT-style Transformer that learns chord progressions from the
-[Hooktheory](https://www.hooktheory.com/) sheet-music corpus.
+A small GPT-style Transformer that learns chord progressions from
+**Hooktheory's sheetsage** dataset (~21K pop songs) and harmonises user
+melodies in their actual musical key.
 
-*Originally developed as a NJUPT STITP (大学生创新创业训练计划) project on
-AI-assisted music generation.*
+> **Current branch: `tonnetz-embedding`** — chord tokens are positions in
+> the Tonnetz lattice. See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md)
+> for the design rationale and [`ROADMAP.md`](ROADMAP.md) for the rollout
+> plan. The `main` branch retains the chromatic-pitch encoding.
 
-> **Status (2026-07):** training pipeline + sampling + chord encoder are all
-> working end-to-end on CPU / MPS / CUDA. A pretrained checkpoint is
-> committed via Git LFS — see [Pretrained checkpoint](#pretrained-checkpoint).
+## Why Tonnetz
 
----
+The classic chord-encoding formula `token = root_pitch_class * 95 + interval_code`
+spreads chords across a 12×95 grid where the 12 root values are ordered by
+*chromatic pitch*, not by *harmonic function*. The model has to learn 12
+separate function tables ("I in C major", "I in D major", …) when in
+reality those are the same chord.
+
+Tonnetz encodes chords as positions in a 2D lattice:
+
+```
+  +C: up a major third
+  +F: up a perfect fifth
+
+  C major     → (F=0,  C=−1)
+  G major (V) → (F=+1, C=−1)
+  F major (IV)→ (F=−1, C=−1)
+  A minor (vi)→ (F=+1, C=0)
+```
+
+Voice leading = short paths in the lattice. The model learns ONE set of
+harmonic patterns; transposition is handled by adding the user's
+detected tonic at the boundary.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    A[Input MIDI melody<br/>absolute MIDI pitches, any key] --> B[Krumhansl-Schmuckler<br/>key detector]
+    B -->|tonic, mode| C[Subtract tonic<br/>relative pitch conversion]
+    C --> D[Frame-aligned sequence<br/>BOS, mel, chord, mel, chord, ..., BAR, ..., EOS]
+
+    D --> E[ChordGPT<br/>4-layer · 4-head · 128-dim<br/>~1M params]
+    E -->|predict each chord position<br/>autoregressively| F[Chord tokens<br/>Tonnetz positions<br/>F ∈ [-6,+6], C ∈ [-2,+2], Q ∈ 16]
+
+    F --> G[Decode → relative root<br/>+ quality, musicpy chord]
+    G -->|add detected tonic| H[2-track MIDI output<br/>melody + chord progression<br/>in user's actual key]
+
+    classDef ext fill:#f5e6c8,stroke:#b58900,color:#073642
+    classDef model fill:#c8dafa,stroke:#268bd2,color:#073642
+    classDef out fill:#d8f5c8,stroke:#859900,color:#073642
+    class A,H out
+    class B,C,D,G ext
+    class E,F model
+```
 
 ## Quick start
 
 ```bash
-# 1. Install
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+# install
+uv pip install -r requirements.txt   # or: pip install -r requirements.txt
 
-# 2. Fetch the dataset (~20 MB compressed, ~340K chord annotations)
-python scripts/prepare_dataset.py
-# Or, if you already have the official tarball on disk:
-python scripts/prepare_dataset.py --from-tarball /Volumes/PerryDisk/MIDI数据集/HookTheory.tar.gz
+# (optional) train from scratch on Hooktheory
+python -m src.train --data-kind unified --steps 8000 \
+    --n-layer 4 --n-head 4 --n-embd 128 --batch-size 32 \
+    --block-size 256 --patience 5
 
-# 3. Sanity-check the chord vocabulary and model
-python -m unittest discover tests
+# harmonise a MIDI melody (defaults: temp=1.0, top-k=40, num-bars=auto)
+python scripts/harmonize_midi.py --midi path/to/melody.mid
 
-# 4. Train (early-stopping on val loss; ~3 minutes on MPS)
-python -m src.train \
-    --steps 8000 --batch-size 128 --block-size 16 \
-    --n-layer 3 --n-head 3 --n-embd 96 --dropout 0.2 \
-    --lr 3e-4 --warmup 400 --patience 6 --device mps
-
-# 5. Sample
-python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20 --temperature 0.9
-
-# 6. Evaluate on the held-out test split
-python scripts/evaluate.py --split test --num-batches 50
-
-# 7. Harmonize a user melody (Phase 1 — melody → chord)
-python scripts/harmonize.py \
-    --melody "60,62,64,65,67,69,71,72" \
-    --num-bars 4 --temperature 1.3 --top-k 40
-
-# 8. Harmonize a .mid melody file (auto-detects time signature)
-python scripts/harmonize_midi.py \
-    --midi path/to/melody.mid \
-    --time-signature auto \
-    --temperature 1.0 --top-k 40
+# 30-second tour from this repo's own bundled example:
+bash examples/reproduce.sh
 ```
 
----
+## Paper-ready numbers
 
-## Pretrained checkpoint
+All numbers from `experiments/results/PAPER_RESULTS.md` (full reproducibility
+commands in that file).
 
-The committed checkpoint is now a single **unified** model — it does both
-chord-only completion AND melody-conditioned chord generation.
+| Metric                              | Value     |
+|:------------------------------------|----------:|
+| Full test exact chord ACC           | **0.9403** |
+| Full test root ACC                  | **0.9479** |
+| Ablation: Tonnetz vs absolute exact | **+0.97 pp** |
+| Ablation: Tonnetz vs absolute root  | **+1.00 pp** |
+| Voice leading: model Tonnetz Δ (mean) | **2.66** (vs ground truth 2.73) |
+| Diversity: distinct-1 / self-BLEU-2 | 0.059 / 0.30 |
+| Melody-only key detection ACC       | 0.483 (exact) / 0.600 (±3 semitone) |
+| Best val loss (Tonnetz model)       | 0.2610 (8K steps) |
+| Best val loss (absolute baseline)   | 0.3242 (8K steps) |
 
-| file                              | what it does                              | test metric                  |
-|-----------------------------------|-------------------------------------------|------------------------------|
-| `checkpoints/best.pt`             | Unified (chord-only & melody→chord)       | **test chord-acc 92.5%**, val loss 0.37 |
-
-The previous Phase 1 (`best_melody.pt`, ACC 91.4%) and an earlier chord-only
-checkpoint are still on the LFS for reference (`best_melody.pt`,
-`final_melody.pt`). See git history for `7d8f724` (Phase 0 chord-only
-baseline, val 2.60, perplexity 13.44) and `9c3b8fd` (Phase 1
-melody-only, val 0.50, ACC 91.4%).
-
-First-time setup on a new machine:
-
-```bash
-brew install git-lfs      # or apt-get install git-lfs
-git lfs install
-git lfs pull              # fetch the actual blobs
-```
-
-Then skip training and run any of:
-
-```bash
-# chord-only baseline sample / evaluate (uses an older checkpoint; the
-# same effects are achievable by passing --melody to harmonize.py with
-# all-rest input)
-python scripts/sample.py --num-samples 8 --max-new-tokens 16 --top-k 20
-python scripts/evaluate.py --split test --num-batches 50
-
-# Unified model — pitch-list or .mid melody input
-python scripts/harmonize.py --melody "60,62,64,65,67,69,71,72" --num-bars 4
-python scripts/harmonize_midi.py --midi path/to/melody.mid --time-signature auto
-python scripts/evaluate_harmonize.py --split test --num-batches 50
-```
-
-Training curves: `checkpoints/train_log.jsonl`,
-`checkpoints/train_log_melody.jsonl`.
-
-| field                   | value                          |
-|-------------------------|--------------------------------|
-| params                  | ~280K                          |
-| n_layer / n_head / n_embd | 3 / 3 / 96                    |
-| block_size / dropout    | 16 / 0.2                       |
-| training steps          | 8000 (with `--patience 6`)     |
-| val loss                | 2.60                           |
-| test perplexity         | 13.44                          |
-
-Training curve: `checkpoints/train_log.jsonl`.
-
----
-
-## Background
-
-This started as a NJUPT STITP (大学生创新创业训练计划) project exploring
-whether a Transformer can generate musically plausible chord progressions.
-
-### Why Hooktheory
-
-Most public MIDI datasets target classical or game music where chords
-are not always cleanly separated from melody. Hooktheory's 20K+
-pop-song sheets have explicit, consistent chord annotations — that's
-what a model needs to learn progression patterns.
-
----
-
-## What is this
-
-The model learns to predict the next chord in a progression. A chord is
-represented as a single token in a vocabulary of 1,140 entries (95 interval
-shapes × 12 root pitch classes) plus one PAD token. Each Hooktheory song
-becomes a 1-D stream of chord tokens; the model is a vanilla decoder-only
-Transformer trained with next-token cross-entropy.
-
-A music theory model would be a different project. This learns statistical
-patterns in Hooktheory's transcription conventions, not functional harmony
-or voice leading. The training loop has no distributed support, no mixed
-precision, no optimiser schedule beyond linear-warmup-cosine-decay.
-
----
-
-## Architecture
-
-```
-                  ┌───────────────────────────────────────┐
-                  │            ChordGPT                  │
-                  │                                       │
-                  │   tok_emb  + pos_emb                  │
-                  │        │                              │
-                  │   ┌────┴────────────────────┐         │
-                  │   │  N × TransformerBlock   │         │
-                  │   │  (pre-norm, residual)   │         │
-                  │   │                          │         │
-                  │   │  LN → MHA(n_head)        │         │
-                  │   │  LN → MLP(4× embd)      │         │
-                  │   └────┬────────────────────┘         │
-                  │        │                              │
-                  │   ln_f → lm_head (weight-tied)        │
-                  └───────────────────────────────────────┘
-```
-
-Defaults: `n_layer=3`, `n_head=3`, `n_embd=96`, `block_size=16`,
-`dropout=0.2`. See [`src/model.py`](src/model.py).
-
-## Chord vocabulary
-
-See [`src/chord_vocab.py`](src/chord_vocab.py).
-
-Each Hooktheory chord dict looks like:
-
-```json
-{
-  "onset": 0,
-  "offset": 2,
-  "root_pitch_class": 7,
-  "root_position_intervals": [4, 3],
-  "inversion": 0
-}
-```
-
-`root_pitch_class` is the semitone offset from the song's tonic (the data
-is in relative / functional key). `root_position_intervals` lists consecutive
-semitone gaps above the root.
-
-We collapse each chord to a single token:
-
-```
-token = root_pitch_class * 95 + interval_code
-```
-
-where `interval_code` is one of:
-
-| range                | meaning                                           |
-|----------------------|---------------------------------------------------|
-| `0`                  | single note (no intervals)                        |
-| `1..21`              | dyad interval (from `musicpy.NAME_OF_INTERVAL`)   |
-| `22..82`             | named chord type (maj7, m7, dim7, … from `chordTypes`) |
-| `83..94`             | polychord shape (hand-listed; extend `_POLYCHORDS_DICT` as needed) |
-
-Total vocabulary: `95 × 12 = 1,140` plus one PAD token.
-
-### Polyphord coverage
-
-`encode_chord_interval` returns `None` for any chord whose interval
-pattern isn't catalogued (either as a `chordTypes` alias tuple or as an
-entry in `_POLYCHORDS_DICT`). The tokeniser drops these silently. Pass
-`skip_unrecognised=False` to `tokenise_harmonies()` for fail-loud behaviour.
-
----
-
-## Repository layout
+## Repo layout
 
 ```
 src/
-  chord_vocab.py   chord dict ↔ token id encoding/decoding
-  dataset.py       Hooktheory loader, tokenisation, batch sampler
-  model.py         ChordGPT (minGPT-style decoder)
-  train.py         training loop with eval, checkpointing, early stopping
+  tonnetz.py          (F, C, Q) coordinate math + token encoding
+  key_detector.py     Krumhansl-Schmuckler algorithm
+  chord_vocab.py      Tonnetz-based chord vocab (encode/decode)
+  melody_parser.py    Relative-pitch frame-aligned sequence builder
+  dataset.py          Hooktheory loader with tonic extraction
+  model.py            minGPT-style ChordGPT (vocab-agnostic)
+  train.py            Training loop with cosine LR + early stopping
 scripts/
-  prepare_dataset.py   downloads Hooktheory.json.gz
-  sample.py            autoregressive sampling from a checkpoint
-  evaluate.py          loss / perplexity on a split, plus qualitative samples
+  prepare_dataset.py    Hooktheory downloader/extractor
+  sample.py             Text-based chord progression sampler
+  evaluate.py           Frame-level chord accuracy evaluator
+  harmonize.py          CLI: text melody → chord progression
+  harmonize_midi.py     CLI: MIDI melody → 2-track MIDI melody+chord
+  evaluate_harmonize.py Frame-level harmonisation accuracy
 tests/
-  test_chord_vocab.py  round-trip + boundary tests for the encoder
-  test_model.py        forward / backward / generate tests
-data/                  Hooktheory.json.gz (gitignored)
-cache/                 pickled tokenised datasets (gitignored)
-checkpoints/           best.pt (LFS) + train_log.jsonl; final.pt and run.log gitignored
+  test_tonnetz.py             13 tests on coordinate math
+  test_key_detector.py        15 tests on K-S algorithm
+  test_melody_parser.py       24 tests on relative-pitch parsing
+  test_chord_vocab.py         88 tests on chord encode/decode
+  test_model.py                5 tests on forward/backward/generate
+docs/
+  TONNETZ_DESIGN.md    Tonnetz-encoding design document
+  data-probe.md        Empirical scan of Hooktheory data shapes
+experiments/
+  README.md            Experiment suite overview
+  scripts/             01_full_test_eval · 02_train_absolute_baseline
+                       03_ablation_eval · 04_voice_leading · 05_diversity
+                       06_key_detection_eval
+  results/             Per-experiment JSON outputs
+  PAPER_RESULTS.md     Aggregated tables for the JOSS submission
+examples/
+  README.md            End-to-end demo walkthrough (two bundled examples)
+  input_melody.mid     Example 1 input — 8-bar F-major melody
+  output_harmonized.mid   Example 1 output — 2-track MIDI (melody + chords)
+  second_melody.mid    Example 2 input — 8-bar C-major melody
+  second_harmonized.mid   Example 2 output — 2-track MIDI (melody + chords)
+  reproduce.py         CLI wrapper that re-runs the demo
+  reproduce.sh         One-shot `bash examples/reproduce.sh`
+checkpoints/
+  best_unified.pt          Tonnetz model, val_loss 0.2610 (LFS-tracked)
+  best_absolute_unified.pt Absolute baseline, val_loss 0.3242 (LFS-tracked)
 ```
 
-## Training
+## What's different from `main`
 
-```bash
-python -m src.train \
-    --steps 8000 \
-    --batch-size 128 \
-    --block-size 16 \
-    --n-layer 3 --n-head 3 --n-embd 96 --dropout 0.2 \
-    --lr 3e-4 --warmup 400 --patience 6
-```
-
-The script:
-
-1. Loads (and pickles) the Hooktheory train + val splits.
-2. Tokenises every chord progression (cached after first run).
-3. Trains `ChordGPT` with AdamW, linear warmup, cosine decay.
-4. Every `--eval-every` steps estimates train/val loss; saves
-   `checkpoints/best.pt` when val improves.
-5. Early-stops after `--patience` eval rounds without improvement
-   (set to 0 to disable and run the full `--steps` budget).
-6. Streams one JSON line per eval into `checkpoints/train_log.jsonl`.
-
-Other flags: `--device`, `--data-path`, `--cache-dir`, `--out-dir`.
-
-### Sizing the model for this dataset
-
-The Hooktheory corpus has ~340K chord tokens. Larger models overfit hard
-past ~1k steps without stronger regularization — default `--dropout 0.2`
-and `--patience 6` keep the train/val gap under 0.5.
-
-## Sampling
-
-```bash
-python scripts/sample.py \
-    --checkpoint checkpoints/best.pt \
-    --num-samples 8 \
-    --max-new-tokens 16 \
-    --temperature 0.9 \
-    --top-k 20
-```
-
-* `--max-seed-tokens N` — each sample gets a random 1..N chord seed from
-  a random training song (default 4).
-* `--scale N` — transpose the output by N semitones (default 0).
-* `--json` — emit machine-readable output.
-
-## Evaluating
-
-```bash
-python scripts/evaluate.py \
-    --checkpoint checkpoints/best.pt \
-    --split test \
-    --num-batches 50 \
-    --show-samples 6 --sample-length 14
-```
-
-Prints loss and perplexity on the chosen split, plus sample progressions.
+|                          | `main`                | `tonnetz-embedding` (this branch) |
+|:-------------------------|:----------------------|:----------------------------------|
+| Pitch space              | absolute MIDI         | relative to song tonic            |
+| Chord token              | `root_pitch * 95 + quality` (1140) | Tonnetz (F, C, Q) (1040)          |
+| Key detection            | none                  | Krumhansl-Schmuckler at inference |
+| Output key               | arbitrary / wrong     | user's actual key                 |
+| Best val loss (8K steps) | 0.374                 | **0.2610**                        |
+| Test root ACC (full)     | 0.932                 | **0.948**                         |
 
 ## Limitations
 
-1. **MIDI rendering.** `scripts/harmonize.py` produces token sequences
-   and chord labels; emitting `.mid` files (with melody + chord tracks)
-   is a one-call `musicpy.write(...)` away but not wired in yet.
-2. **No key detection.** The model works in relative pitch.
-3. **Small dataset, small model.** The corpus has ~340K chord tokens;
-   perplexity plateaus around 14 on the test split.
-4. **No duration modelling.** Chords are equally-spaced tokens; the
-   Hooktheory `onset`/`offset` durations are ignored.
-5. **Input is symbolic only.** `scripts/harmonize.py` accepts a list of
-   MIDI pitches; audio input (humming via microphone) needs
-   transcription (e.g. Spotify Basic Pitch) on top.
+- **Quality bucketing**: 16 buckets cover the common chord shapes;
+  rare shapes fall back to `"other"`.
+- **Key detection**: K-S is a 1986 algorithm. It works for clear cases
+  but can be fooled by very short melodies or modal mixture. Error
+  histogram peaks at distance 5 (perfect-fourth rotation, see
+  `experiments/results/key_detection_eval.json`).
+- **Single key per song**: no support for modulation mid-song yet.
+- **Inference range**: 5-octave melody window (-2 to +2 octaves from
+  tonic) and 13-fifth Tonnetz range (-6 to +6 from tonic). Extreme
+  progressions clamp to the boundary.
 
----
+## Citation
 
-## Acknowledgements
+If you use Chord-GPT in academic work, please cite the software:
 
-* [Hooktheory](https://www.hooktheory.com/)
-* [Chris Donahue et al. — sheetsage](https://github.com/chrisdonahue/sheetsage)
-* [Rainbow-Dreamer / musicpy](https://github.com/Rainbow-Dreamer/musicpy)
-* [Andrej Karpathy / minGPT](https://github.com/karpathy/minGPT)
+```bibtex
+@software{shen_chordgpt_2025,
+  author    = {Shen, Li},
+  title     = {{Chord-GPT}: A Tonnetz-relative melody-to-chord harmoniser},
+  year      = {2025},
+  version   = {0.3.0},
+  url       = {https://github.com/AMagicPear/Chord-GPT},
+  license   = {MIT}
+}
+```
+
+A `CITATION.cff` is provided at the repo root for GitHub's automatic
+citation-parsing feature.
+
+## References
+
+- Krumhansl, C. L., & Schmuckler, M. A. (1986). *Analyzing tonal music:
+  such as the final of a piece or the tonic of a key has a higher
+  averaged pitch prominence than the other pitches of the scale.*
+- Cohn, R. (1997). *Neo-Riemannian Operations, Parsimonious Trigrams,
+  and Their Tonnetz Representations.*
+- Hooktheory dataset (sheetsage): https://github.com/chrisdonahue/sheetsage
 
 ## License
 
-MIT. The Hooktheory dataset is redistributed under its own terms; fetch it
-via `scripts/prepare_dataset.py`.
+MIT — see [`LICENSE`](LICENSE).

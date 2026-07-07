@@ -1,12 +1,7 @@
 """Harmonise a melody that lives in a .mid file.
 
-Reads the first non-empty track of the given MIDI file, quantises the
-notes to a 16th-note grid, then feeds them through the same
-melody-conditioned generation pipeline as ``scripts/harmonize.py``.
-
-Requires ``mido`` (already in ``requirements.txt``):
-
-    uv pip install mido
+Tonnetz version: detects the melody's key via Krumhansl-Schmuckler,
+runs the model, then renders output chords in the detected key.
 
 Example:
 
@@ -30,9 +25,11 @@ import mido
 import torch
 
 import scripts.harmonize as _harmonize_mod
-from src.chord_vocab import decode_chord
+from src.chord_vocab import CHORD_VOCAB_SIZE, chord_label, decode_chord
+from src.key_detector import detect_key, key_to_str, note_name_to_pitch_class
 from src.melody_parser import (
     CHORD_TOKEN_OFFSET,
+    frames_per_bar_for_meter,
     is_chord_token,
 )
 from src.model import ChordGPT, GPTConfig
@@ -43,23 +40,45 @@ def parse_args() -> argparse.Namespace:
         description="Generate chord progression from a MIDI melody."
     )
     p.add_argument("--midi", required=True, help="Path to .mid file")
-    p.add_argument("--checkpoint", default="checkpoints/best.pt")
+    p.add_argument("--checkpoint", default="checkpoints/best_unified.pt",
+                   help="Pre-trained model checkpoint. Default is the "
+                        "Tonnetz-relative model on the tonnetz-embedding "
+                        "branch. On the main branch, the equivalent is "
+                        "checkpoints/best.pt.")
     p.add_argument("--time-signature", default="auto",
                    help="'auto' uses the first time_signature meta in the MIDI file. "
-                        "Alternatively specify as 'num/den', e.g. '4/4' or '3/4'. "
-                        "Note: the released checkpoint is 4/4-only; non-4/4 "
-                        "inference will work but quality may suffer.")
+                        "Alternatively specify as 'num/den', e.g. '4/4' or '3/4'.")
     p.add_argument("--num-bars", type=int, default=0,
                    help="0 = auto from melody length (rounded down)")
+    p.add_argument("--chords-per-bar", type=int, default=2, choices=(1, 2, 3, 4),
+                   help="How many chord symbols to emit per bar. "
+                        "1 = one chord per bar (whole-bar). "
+                        "2 = two chords per bar (one per half). "
+                        "3 = three per bar (one per third; e.g. 3/4 with "
+                        "1 chord per beat). "
+                        "4 = four per bar (e.g. 4/4 with 1 chord per beat). "
+                        "Default 2. The value must divide the bar's frame "
+                        "count (so each segment covers an equal number of "
+                        "model frames); the script errors out otherwise. "
+                        "The model's frame grid is unaffected; this only "
+                        "changes how chord tokens are grouped when rendering "
+                        "the output MIDI.")
     p.add_argument("--track-index", type=int, default=0,
                    help="Which track to read the melody from (0-indexed)")
     p.add_argument("--temperature", type=float, default=1.0)
     p.add_argument("--top-k", type=int, default=40)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--write-midi", action="store_true", default=True,
-                   help="Write the harmonised progression (melody + chord tracks) "
-                        "as a .mid file next to the input. Use --no-write-midi to skip.")
+    p.add_argument("--key", default=None,
+                   help="Manual tonic note name (e.g. 'C', 'C#', 'Db', 'Bb'). "
+                        "Combine with --mod to set the mode. If omitted, "
+                        "Krumhansl-Schmuckler auto-detection runs on the "
+                        "melody. Case-insensitive; both sharp and flat "
+                        "spelling accepted.")
+    p.add_argument("--mod", default="major", choices=("major", "minor"),
+                   help="Mode for --key (default 'major'). Ignored when "
+                        "--key is not provided.")
+    p.add_argument("--write-midi", action="store_true", default=True)
     p.add_argument("--no-write-midi", dest="write_midi", action="store_false")
     p.add_argument("--output", default=None,
                    help="Output path. Default: <input>_harmonized.mid next to --midi.")
@@ -78,13 +97,20 @@ def parse_time_signature(s: str) -> tuple[int, int]:
 def load_melody_mido(
     path: Path,
     track_index: int,
-) -> tuple[list[int], int]:
-    """Read a MIDI file with mido. Return (pitches_per_beat, total_beats).
+) -> tuple[list[int], int, list[float], list[int], list[float]]:
+    """Read a MIDI file with mido.
 
-    pitches_per_beat[i] == -1 marks a rest.
-    Each note is recorded as the highest currently-sounding note in its
-    active range (a pragmatic monophonic assumption). Overlapping notes
-    of the same pitch that start earlier and continue are ignored.
+    Returns (pitches_per_beat, total_beats, durations_per_beat,
+             raw_pitches, raw_durations).
+
+    pitches_per_beat[i] == -1 marks a rest; used to build the
+    frame-aligned input sequence for the model (one entry per beat).
+
+    raw_pitches / raw_durations give each note-on a duration-weighted
+    entry (sum of durations == total_beats in the file). Used by K-S
+    key detection so a sustained note contributes its full duration to
+    the pitch-class histogram instead of being split into 1-beat
+    slices.
     """
     mid = mido.MidiFile(str(path))
     if track_index >= len(mid.tracks):
@@ -97,67 +123,9 @@ def load_melody_mido(
     if tpb <= 0:
         raise SystemExit(f"MIDI has invalid ticks_per_beat: {tpb}")
 
-    # Walk track converting delta-time -> absolute-time; collect note-ons
+    # Walk track collecting (start, end, pitch) tuples per note.
     abs_t = 0
-    active: dict[int, int] = {}        # pitch -> abs_start_time (ticks)
-    note_events: list[tuple[int, int]] = []   # (abs_end_ticks, pitch)
-
-    for msg in track:
-        abs_t += msg.time
-        if msg.type == "note_on" and msg.velocity > 0:
-            # If same pitch already active, close it first
-            if msg.note in active:
-                note_events.append((abs_t, msg.note))
-            active[msg.note] = abs_t
-        elif msg.type == "note_off" or (msg.type == "note_on" and msg.velocity == 0):
-            if msg.note in active:
-                note_events.append((abs_t, msg.note))
-                del active[msg.note]
-
-    # Close any still-active notes at the track end
-    for pitch, start in active.items():
-        note_events.append((abs_t, pitch))
-
-    if not note_events:
-        raise SystemExit(f"track {track_index} has no notes")
-
-    total_ticks = max(end for end, _ in note_events)
-    total_beats = max(1, (total_ticks + tpb - 1) // tpb)
-
-    # For each beat, pick the note that started last (or is still sounding)
-    pitches: list[int] = []
-    for beat in range(total_beats):
-        beat_start = beat * tpb
-        beat_end = (beat + 1) * tpb
-        # Find notes whose [start, end) covers beat_start
-        # We'll iterate over the events list to find start times
-        matching = []
-        for end_t, pitch in note_events:
-            # Find the matching start time for this pitch's note
-            # We need to find the note that ends at end_t
-            # Use a separate start map
-            pass
-        pitches.append(_pick_pitch_at(beat_start, beat_end))
-
-    # Compute start times for each note for accurate picking
-    pitch_by_pitch_at_beat: dict[tuple[int, int], int] = {}
-    # Process again: track active notes per beat
-    active_start: dict[int, int] = {}   # pitch -> abs_start
-    pitch_at_beat: dict[int, int] = {}  # beat -> current highest pitch
-    abs_t = 0
-    for msg in track:
-        abs_t += msg.time
-        if msg.type == "note_on" and msg.velocity > 0:
-            active_start[msg.note] = abs_t
-        elif msg.type == "note_off" or (msg.type == "note_on" and msg.velocity == 0):
-            if msg.note in active_start:
-                del active_start[msg.note]
-
-    # Simpler: for each beat, scan and pick the note whose start <= beat < end
-    # We have end times in note_events; rebuild full list of (start, end, pitch)
-    # Re-iterate:
-    abs_t = 0
-    active_notes: dict[int, int] = {}   # pitch -> abs_start_ticks
+    active_notes: dict[int, int] = {}    # pitch -> abs_start_ticks
     note_spans: list[tuple[int, int, int]] = []   # (start_ticks, end_ticks, pitch)
     for msg in track:
         abs_t += msg.time
@@ -170,28 +138,44 @@ def load_melody_mido(
     for pitch, start in active_notes.items():
         note_spans.append((start, abs_t, pitch))
 
-    # Now for each beat, pick the highest-pitched note covering beat_start
-    pitches = []
+    if not note_spans:
+        raise SystemExit(f"track {track_index} has no notes")
+
+    total_ticks = max(end for end, _, _ in note_spans)
+    total_beats = max(1, (total_ticks + tpb - 1) // tpb)
+
+    # For each beat, pick the latest-starting note covering the beat start.
+    pitches: list[int] = []
+    durations: list[float] = []
     for beat in range(total_beats):
         b_start = beat * tpb
-        # A note covers beat b if start <= b_start and end > b_start
+        b_end = b_start + tpb
         active_at = [
-            (pitch, start_t) for (start_t, end_t, pitch) in note_spans
+            (pitch, start_t, end_t) for (start_t, end_t, pitch) in note_spans
             if start_t <= b_start < end_t
         ]
         if not active_at:
             pitches.append(-1)
+            durations.append(0.0)  # rest contributes no weight
         else:
-            # Pick the latest-starting note (most recently struck note)
-            active_at.sort(key=lambda ps: (ps[1], -ps[0]))  # later start, higher pitch tiebreak
-            pitches.append(active_at[0][0])
+            # Latest-starting note, highest pitch as tiebreaker
+            active_at.sort(key=lambda ps: (ps[1], -ps[0]))
+            pitch, start_t, end_t = active_at[0]
+            pitches.append(pitch)
+            # Duration clipped to the beat; ensures durations[i] <= 1.0
+            # for each beat. This gives a proper per-beat weight.
+            durations.append((min(end_t, b_end) - b_start) / tpb)
 
-    return pitches, total_beats
+    # Raw (note-on centric) pitches and durations for K-S key detection.
+    # A sustained note contributes its full duration to the histogram,
+    # not 1 beat per active beat.
+    raw_pitches: list[int] = []
+    raw_durations: list[float] = []
+    for start_t, end_t, pitch in note_spans:
+        raw_pitches.append(pitch)
+        raw_durations.append((end_t - start_t) / tpb)
 
-
-def _pick_pitch_at(start_ticks: int, end_ticks: int) -> int:
-    """Placeholder; real picking happens in load_melody_mido above."""
-    return -1
+    return pitches, total_beats, durations, raw_pitches, raw_durations
 
 
 def _read_time_signature(path: Path) -> tuple[int | None, int | None]:
@@ -212,9 +196,6 @@ def main() -> None:
     if not midi_path.exists():
         raise SystemExit(f"--midi {midi_path} not found")
 
-    # If time-signature=auto, read it from the MIDI meta. Track-level meta
-    # sometimes lags behind track data in delta time, so iterate the whole
-    # file once.
     if args.time_signature.lower() == "auto":
         bp, bu = _read_time_signature(midi_path)
         if bp is None:
@@ -228,24 +209,7 @@ def main() -> None:
     if beat_unit not in (4, 8):
         print(f"warning: beat-unit {beat_unit} unusual; assuming 16th-note grid")
 
-    midi_path = Path(args.midi)
-    if not midi_path.exists():
-        raise SystemExit(f"--midi {midi_path} not found")
-
-    # If time-signature=auto, read it from the MIDI meta. Track-level meta
-    # sometimes lags behind track data in delta time, so iterate the whole
-    # file once.
-    if args.time_signature.lower() == "auto":
-        bp, bu = _read_time_signature(midi_path)
-        if bp is None:
-            bp, bu = 4, 4
-            print("[harmonize-midi] no time_signature meta in MIDI; "
-                  f"defaulting to {bp}/{bu}")
-        beats_per_bar, beat_unit = bp, bu
-    else:
-        beats_per_bar, beat_unit = parse_time_signature(args.time_signature)
-
-    pitches, total_beats = load_melody_mido(
+    pitches, total_beats, durations, raw_pitches, raw_durations = load_melody_mido(
         midi_path, track_index=args.track_index
     )
     full_bars = max(1, (total_beats + beats_per_bar - 1) // beats_per_bar)
@@ -256,9 +220,19 @@ def main() -> None:
         target_beats = full_bars * beats_per_bar
 
     if len(pitches) < target_beats:
+        if args.num_bars > full_bars:
+            print(
+                f"[harmonize-midi] note: --num-bars {args.num_bars} extends "
+                f"past the melody's natural {full_bars} bars; the trailing "
+                f"{args.num_bars - full_bars} bars will be padded with rests, "
+                f"and the generated chord track will cover all {args.num_bars} "
+                f"bars (not just the original melody)."
+            )
         pitches = pitches + [-1] * (target_beats - len(pitches))
+        durations = durations + [0.0] * (target_beats - len(durations))
     elif len(pitches) > target_beats:
         pitches = pitches[:target_beats]
+        durations = durations[:target_beats]
 
     print(f"[harmonize-midi] {midi_path}")
     print(f"[harmonize-midi] time signature {beats_per_bar}/{beat_unit}")
@@ -267,9 +241,22 @@ def main() -> None:
         f"= {len(pitches) // beats_per_bar} bars"
     )
 
+    # Detect key from the user's melody. We pass the raw note-on
+    # pitches + durations (one entry per note-on, weighted by its full
+    # duration) rather than the per-beat slices, so a sustained note
+    # contributes its full duration to the K-S histogram.
+    if args.key is not None:
+        tonic = note_name_to_pitch_class(args.key)
+        mode = args.mod
+        print(f"[harmonize-midi] using manual key: {key_to_str(tonic, mode)}")
+    else:
+        tonic, mode, corr = detect_key(raw_pitches, raw_durations)
+        print(f"[harmonize-midi] detected key: {key_to_str(tonic, mode)} "
+              f"(correlation {corr:.3f})")
+
     input_seq = _harmonize_mod.build_input_sequence(
-        pitches, beats_per_bar=beats_per_bar, beat_unit=beat_unit,
-        num_bars=len(pitches) // beats_per_bar,
+        pitches, beats_per_bar=beats_per_bar, num_bars=len(pitches) // beats_per_bar,
+        tonic_pitch_class=tonic,
     )
 
     device = _harmonize_mod.pick_device(args.device)
@@ -285,8 +272,13 @@ def main() -> None:
         temperature=args.temperature, top_k=args.top_k,
     )
 
+    frames_per_bar = frames_per_bar_for_meter(beats_per_bar, beat_unit)
     chord_tokens = [t for t in output_seq if is_chord_token(t)]
-    bar_count = len(chord_tokens) // 16
+    # Display count should mirror what we'll write to MIDI: capped at
+    # the melody's natural bar count, otherwise 6/8 input would show
+    # 2× the bars because the model's frame grid expands the sequence.
+    melody_bars = max(1, len(pitches) // beats_per_bar)
+    bar_count = max(1, min(len(chord_tokens) // frames_per_bar, melody_bars))
 
     print()
     print("=== Melody (first 32 beats shown) ===")
@@ -297,9 +289,16 @@ def main() -> None:
     )
     print()
     print(f"=== Generated chords ({bar_count} bars) ===")
-    by_bar = [chord_tokens[i * 16:(i + 1) * 16] for i in range(bar_count)]
+    by_bar = [chord_tokens[i * frames_per_bar:(i + 1) * frames_per_bar]
+              for i in range(bar_count)]
     for bar_idx, bar_tokens in enumerate(by_bar, 1):
-        labels = [_harmonize_mod.chord_token_label(t) for t in bar_tokens]
+        labels = []
+        for t in bar_tokens:
+            token_id = t - CHORD_TOKEN_OFFSET
+            if 0 <= token_id < CHORD_VOCAB_SIZE:
+                labels.append(chord_label(token_id, scale_pitch=tonic))
+            else:
+                labels.append(f"<bad:{token_id}>")
         unique = sorted(set(labels))
         if len(unique) <= 4:
             print(f"  bar {bar_idx:>2}: {unique}")
@@ -321,9 +320,13 @@ def main() -> None:
             pitches=pitches,
             chord_tokens=chord_tokens,
             beats_per_bar=beats_per_bar,
+            frames_per_bar=frames_per_bar,
+            num_melody_bars=len(pitches) // beats_per_bar,
+            chords_per_bar=args.chords_per_bar,
+            tonic_pitch_class=tonic,
         )
         print(f"\n[harmonize-midi] wrote {out_path} "
-              f"(2 tracks: melody + generated chords)")
+              f"(2 tracks: melody + generated chords in {key_to_str(tonic, mode)})")
 
 
 def write_harmonized_midi(
@@ -332,17 +335,40 @@ def write_harmonized_midi(
     pitches: list[int],
     chord_tokens: list[int],
     beats_per_bar: int,
+    frames_per_bar: int,
+    *,
+    num_melody_bars: int,
+    chords_per_bar: int = 2,
+    tonic_pitch_class: int,
 ) -> None:
     """Render a 2-track MIDI: user's melody + generated chord progression.
 
-    Pitch transforms are in *relative* key (Hooktheory uses relative pitch),
-    so we choose an arbitrary tonic of C4 and translate pitch_class offsets.
-    The chord track inserts chord events at each bar boundary using the
-    1140-class decode logic.
+    `tonic_pitch_class` is added to each chord's relative root to give
+    the absolute pitch class in the user's detected key.
+
+    `num_melody_bars` caps the rendered chord bars to the melody's bar
+    count. The model's frame grid (which can be wider than the melody
+    in 6/8 because of how `frames_per_beat` is applied) still emits
+    extra trailing chord tokens, but we discard them so the chord
+    track matches the melody's length beat-for-beat.
+
+    `chords_per_bar` controls the resolution of the rendered chord
+    track. Must divide `frames_per_bar` so each segment covers an equal
+    number of model frames, and divide `beats_per_bar * tpb` so MIDI
+    ticks line up cleanly. Typical values: 1 (whole-bar), 2 (half),
+    3 (one per beat in 3/4), 4 (one per beat in 4/4).
     """
-    import mido
+    if chords_per_bar < 1:
+        raise ValueError(f"chords_per_bar must be >= 1, got {chords_per_bar}")
+    if frames_per_bar % chords_per_bar != 0:
+        raise ValueError(
+            f"chords_per_bar={chords_per_bar} must divide "
+            f"frames_per_bar={frames_per_bar} for the current time "
+            f"signature (allowed divisors: "
+            f"{[d for d in (1,2,3,4,6,8,12,16) if frames_per_bar % d == 0]})"
+        )
+
     import musicpy
-    import musicpy.algorithms as algs
 
     src = mido.MidiFile(midi_in)
     tpb = src.ticks_per_beat
@@ -354,65 +380,86 @@ def write_harmonized_midi(
     # ---- Track 1: melody, copied verbatim from input -----------------------
     melody_track = mido.MidiTrack()
     out.tracks.append(melody_track)
-    # Carry over tempo + time signature meta from the source if present
     for src_track in src.tracks:
         for msg in src_track:
             if msg.is_meta and msg.type in ("set_tempo", "time_signature", "key_signature"):
                 melody_track.append(msg.copy(time=0))
-                break  # only first occurrence
-    # Replay the source's first track messages (assume the user has a melody there).
+                break
     if src.tracks:
         for msg in src.tracks[0]:
             melody_track.append(msg.copy())
 
-    # ---- Track 2: chord progression ---------------------------------------
+    # ---- Track 2: chord progression (in detected key) ---------------------
     chord_track = mido.MidiTrack()
     chord_track.name = "Chords (generated)"
     out.tracks.append(chord_track)
 
-    prev_time = 0   # cumulative tick cursor across the chord track
+    # Cap rendered bars to the melody's bar count so the chord track
+    # doesn't outrun the melody (matters in 6/8 where the model's
+    # frame grid is denser than the user's).
+    max_token_bars = max(1, len(chord_tokens) // frames_per_bar)
+    num_bars = max(1, min(max_token_bars, num_melody_bars))
 
-    # Convert each chord token into a musicpy chord, slice to its best voicing,
-    # then emit one chord per bar at the bar boundary.
-    for bar_idx in range(len(chord_tokens) // 16):
-        # Take the most-common chord in this bar's frames (16 frames/bar)
-        from collections import Counter
-        bar_label_counts = Counter(
-            _harmonize_mod.chord_token_label(t)
-            for t in chord_tokens[bar_idx * 16:(bar_idx + 1) * 16]
+    # Per-segment span. Validated above: frames_per_bar is divisible by
+    # chords_per_bar, so segment_frames is exact. ticks_per_segment
+    # also lines up cleanly because beats_per_bar * tpb is the same
+    # total in either unit.
+    segment_frames = frames_per_bar // chords_per_bar
+    ticks_per_segment = beats_per_bar * tpb // chords_per_bar
+    if beats_per_bar * tpb % chords_per_bar != 0:
+        raise ValueError(
+            f"chords_per_bar={chords_per_bar} does not divide "
+            f"beats_per_bar*tpb={beats_per_bar * tpb}; cannot align "
+            f"MIDI tick boundaries."
         )
-        label = bar_label_counts.most_common(1)[0][0]
 
-        # Reconstruct musicpy chord name: e.g. "Gmajor" -> musicpy.chord('G4', 'B4', 'D4', ...)
-        # musicpy uses 'maj' for major. We re-build from chord id:
-        from src.chord_vocab import decode_chord
-        from src.melody_parser import is_chord_token, CHORD_TOKEN_OFFSET
-        chord_id = None
-        for t in chord_tokens[bar_idx * 16:(bar_idx + 1) * 16]:
-            if is_chord_token(t):
-                chord_id = t - CHORD_TOKEN_OFFSET
-                break
-        if chord_id is None:
-            continue
-        # decode_chord returns (root_pitch_class, musicpy.chord) where the chord
-        # is already transposed to the correct relative pitch (built from
-        # synthetic C then up(root_pitch)). Use n.degree for MIDI number.
-        _, ch_object = decode_chord(chord_id)
-        notes_midi = [n.degree for n in ch_object.notes]
-
-        # Emit each note-on at the bar boundary, then note-off at bar end.
+    # Build the (segment_start, segment_end, frame_offset, frame_span)
+    # plan for each bar. segments_per_bar[i] is a list of segments in
+    # bar i; each segment is (start_tick, end_tick, frame_offset, frame_span).
+    segments_per_bar: list[list[tuple[int, int, int, int]]] = []
+    for bar_idx in range(num_bars):
         bar_start_tick = bar_idx * beats_per_bar * tpb
-        bar_end_tick = (bar_idx + 1) * beats_per_bar * tpb
-        for num in notes_midi:
-            on = mido.Message('note_on', note=num, velocity=64,
-                              time=bar_start_tick - prev_time)
-            prev_time = bar_start_tick
-            chord_track.append(on)
-        for num in notes_midi:
-            off = mido.Message('note_off', note=num, velocity=64,
-                               time=bar_end_tick - prev_time)
-            prev_time = bar_end_tick
-            chord_track.append(off)
+        bar_segments = []
+        for s in range(chords_per_bar):
+            seg_start = bar_start_tick + s * ticks_per_segment
+            seg_end = seg_start + ticks_per_segment
+            frame_off = s * segment_frames
+            bar_segments.append((seg_start, seg_end, frame_off, segment_frames))
+        segments_per_bar.append(bar_segments)
+
+    prev_time = 0
+    for bar_idx in range(num_bars):
+        for segment_start, segment_end, frame_off, frame_span in (
+            segments_per_bar[bar_idx]
+        ):
+            chord_id = None
+            for t in chord_tokens[
+                bar_idx * frames_per_bar + frame_off
+                : bar_idx * frames_per_bar + frame_off + frame_span
+            ]:
+                cid = t - CHORD_TOKEN_OFFSET
+                if 0 <= cid < CHORD_VOCAB_SIZE:
+                    chord_id = cid
+                    break
+            if chord_id is None:
+                continue
+
+            # Decode: get the musicpy.chord object with absolute pitches.
+            _, _, ch_object = decode_chord(
+                chord_id, scale_pitch=tonic_pitch_class,
+            )
+            notes_midi = [n.degree for n in ch_object.notes]
+
+            for num in notes_midi:
+                on = mido.Message('note_on', note=num, velocity=64,
+                                  time=segment_start - prev_time)
+                prev_time = segment_start
+                chord_track.append(on)
+            for num in notes_midi:
+                off = mido.Message('note_off', note=num, velocity=64,
+                                   time=segment_end - prev_time)
+                prev_time = segment_end
+                chord_track.append(off)
 
     out.save(out_path)
 

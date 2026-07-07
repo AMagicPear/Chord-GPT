@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+import os
+import sys
 import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
 
-from src.chord_vocab import VOCAB_SIZE, PAD_TOKEN
+from src.melody_parser import VOCAB_SIZE, PAD_TOKEN
 from src.model import GPTConfig, ChordGPT
 
 
 def tiny_config(block_size: int = 16) -> GPTConfig:
     return GPTConfig(
-        vocab_size=VOCAB_SIZE + 1,
+        vocab_size=VOCAB_SIZE,
         block_size=block_size,
         n_layer=2,
         n_head=2,
@@ -27,7 +31,7 @@ class TestChordGPT(unittest.TestCase):
         model = ChordGPT(tiny_config())
         idx = torch.randint(0, VOCAB_SIZE, (2, 8))
         logits, loss = model(idx, targets=idx)
-        self.assertEqual(logits.shape, (2, 8, VOCAB_SIZE + 1))
+        self.assertEqual(logits.shape, (2, 8, VOCAB_SIZE))
         self.assertEqual(loss.shape, ())  # scalar
 
     def test_forward_no_targets(self) -> None:
@@ -35,7 +39,7 @@ class TestChordGPT(unittest.TestCase):
         idx = torch.randint(0, VOCAB_SIZE, (1, 4))
         logits, loss = model(idx)
         self.assertIsNone(loss)
-        self.assertEqual(logits.shape, (1, 4, VOCAB_SIZE + 1))
+        self.assertEqual(logits.shape, (1, 4, VOCAB_SIZE))
 
     def test_overlong_sequence_rejected(self) -> None:
         model = ChordGPT(tiny_config(block_size=8))

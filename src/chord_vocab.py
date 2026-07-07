@@ -1,141 +1,58 @@
-"""Chord vocabulary: encode/decode chord tokens for the Hooktheory dataset.
+"""Chord vocabulary for Chord-GPT (Tonnetz version).
 
-Each chord in the Hooktheory sheetsage corpus is a dict with fields:
-    onset, offset, root_pitch_class, root_position_intervals, inversion
+Each chord is encoded as a single integer in [0, CHORD_VOCAB_SIZE) where
+CHORD_VOCAB_SIZE = NUM_FIFTHS * NUM_THIRDS * NUM_QUALITIES = 13 * 5 * 16 = 1040.
 
-We collapse each chord to a single integer in [0, VOCAB_SIZE), and back.
+The encoding is: token = F_idx * (NUM_C * NUM_Q) + C_idx * NUM_Q + Q
+
+where (F, C, Q) is the chord's Tonnetz coordinates relative to the song's
+tonic. See `tonnetz.py` for the coordinate math.
+
+We use musicpy to:
+- Reconstruct a musicpy.chord object from the relative root + quality
+- Build the actual MIDI note pitches at decode time (in absolute space)
+
+The `_gaps_to_root_offsets` and `_CHORD_TYPE_BY_OFFSETS` machinery from
+the original chord_vocab.py is preserved so we can still classify
+Hooktheory chord shapes into quality buckets.
 """
 
 from __future__ import annotations
 
+from collections import OrderedDict
+from typing import Optional
+
 import musicpy
-from musicpy.algorithms import detect as detect_chord
-from musicpy.database import NAME_OF_INTERVAL, chordTypes
 
-# ---------------------------------------------------------------------------
-# Vocabulary layout
-# ---------------------------------------------------------------------------
-# We split the vocabulary into three "blocks" stacked on top of each other,
-# each shifted by the previous block's size:
-#
-#   [0, NUM_INTERVALS)                          single notes / dyads / dyad intervals
-#   [NUM_INTERVALS, NUM_INTERVALS + NUM_CHORD_TYPES)   named chord types (maj7, m7, dim7, ...)
-#   [NUM_INTERVALS + NUM_CHORD_TYPES, INTERVAL_VOCAB_SIZE)   polychords (hand-listed)
-#
-# All three are then offset by root_pitch_class * INTERVAL_VOCAB_SIZE.
-
-NUM_INTERVALS: int = len(NAME_OF_INTERVAL)            # 22 in stock musicpy
-NUM_CHORD_TYPES: int = len(list(chordTypes.keys()))    # 61 in stock musicpy
-
-# Polyphonic chord shapes observed in the Hooktheory data. The key is the
-# tuple of consecutive semitone intervals from the root; the value is the
-# stable code we assign. Add more entries here as the dataset reveals new
-# shapes; encode_chord_interval() will raise a clear error on unknown ones.
-_POLYCHORDS_DICT: dict[tuple[int, ...], int] = {
-    (1, 4, 1, 4, 11): 0,
-    (2, 3, 2, 4, 9): 1,
-    (3, 3, 1, 4, 10): 2,
-    (3, 4, 7, 4): 3,
-    (3, 3, 3, 8): 4,
-    (2, 3, 2, 4, 7): 5,
-    (5, 1, 8): 6,
-    (4, 3, 4, 4, 5): 7,
-    (4, 3, 8, 3): 8,
-    (4, 4, 3, 2, 6, 2): 9,
-    (4, 3, 6, 4): 10,
-    (4, 3, 3, 8, 2): 11,
-}
-NUM_POLYCHORDS: int = len(_POLYCHORDS_DICT)            # 12
-
-INTERVAL_VOCAB_SIZE: int = NUM_INTERVALS + NUM_CHORD_TYPES + NUM_POLYCHORDS  # 95
-NUM_ROOTS: int = 12                                      # 12 pitch classes
-VOCAB_SIZE: int = INTERVAL_VOCAB_SIZE * NUM_ROOTS       # 1140
-
-PAD_TOKEN: int = VOCAB_SIZE                              # 1140, reserved
-
-# ---------------------------------------------------------------------------
-# Polyphord lookup (and reverse)
-# ---------------------------------------------------------------------------
-_POLYCHORDS_REVERSE: dict[int, tuple[int, ...]] = {v: k for k, v in _POLYCHORDS_DICT.items()}
-
-# ---------------------------------------------------------------------------
-# Chord-type index <-> name
-# ---------------------------------------------------------------------------
-# chordTypes maps a tuple of name aliases (e.g. ('major', 'M', 'maj')) to a
-# tuple of musicpy intervals measured *from the root*. We assign a stable
-# index to every alias tuple so that decoding is lossless within a single
-# musicpy version, and we build a parallel lookup keyed by the cumulative
-# semitone offset from the root (e.g. major -> (4, 7), 7 -> (4, 7, 10)).
-_CHORD_TYPE_INDEX: dict[tuple, int] = {}
-for _idx, _alias_tuple in enumerate(chordTypes.keys()):
-    _CHORD_TYPE_INDEX[_alias_tuple] = _idx
-
-_CHORD_TYPE_REVERSE: dict[int, tuple] = {v: k for k, v in _CHORD_TYPE_INDEX.items()}
-
-
-def _semitones_from_root(chord: musicpy.chord) -> tuple[int, ...]:
-    """Cumulative semitone offsets above the chord's lowest note, excluding the root itself.
-
-    Matches the way chordTypes' values are interpreted: (M3, P5) for major
-    becomes (4, 7), (M3, P5, m7) for dominant 7 becomes (4, 7, 10), and so on.
-    """
-    degrees = [n.degree for n in chord.notes]
-    root = degrees[0]
-    return tuple(d - root for d in degrees[1:])
-
-
-def _gaps_between_notes(chord: musicpy.chord) -> tuple[int, ...]:
-    """Semitone gaps between adjacent chord notes.
-
-    This is the same shape as Hooktheory's `root_position_intervals` field:
-    a list of consecutive intervals up from the root.
-    """
-    degrees = [n.degree for n in chord.notes]
-    return tuple(b - a for a, b in zip(degrees, degrees[1:]))
-
-
-# Build the root-offset signature -> index lookup once at import time.
-# chordTypes values are root-relative intervals (M3=4, P5=7, m7=10) — we use
-# iv.value (semitone count) as the signature. We also build the reverse
-# lookup from gaps (Hooktheory's format) to root-offset signature.
-_CHORD_TYPE_BY_OFFSETS: dict[tuple[int, ...], int] = {}
-for _alias_tuple, _intervals in chordTypes.items():
-    signature = tuple(_iv.value for _iv in _intervals)
-    _CHORD_TYPE_BY_OFFSETS[signature] = _CHORD_TYPE_INDEX[_alias_tuple]
-
-
-def _gaps_to_root_offsets(gaps) -> tuple[int, ...]:
-    """Convert Hooktheory's gap list into cumulative root-relative offsets.
-
-    Example: [4, 3] (C major) -> (4, 7); [4, 3, 3] (C7) -> (4, 7, 10).
-    """
-    cum: list[int] = []
-    pos = 0
-    for g in gaps:
-        pos += g
-        cum.append(pos)
-    return tuple(cum)
-
-
-def chord_type_name(interval_code: int) -> str | None:
-    """Return a human-readable name for a chord-type code, or None."""
-    if interval_code < NUM_INTERVALS:
-        return None  # dyad / single note
-    offset = interval_code - NUM_INTERVALS
-    if offset < NUM_CHORD_TYPES:
-        alias_tuple = _CHORD_TYPE_REVERSE[offset]
-        return alias_tuple[0]  # canonical (first) name
-    return None  # polychord
+from .tonnetz import (
+    CHORD_VOCAB_SIZE,
+    ID_TO_QUALITY_NAME,
+    NUM_FIFTHS,
+    NUM_QUALITIES,
+    NUM_THIRDS,
+    QUALITY_NAME_TO_ID,
+    TONNETZ_FIFTHS_MAX,
+    TONNETZ_FIFTHS_MIN,
+    TONNETZ_THIRDS_MAX,
+    TONNETZ_THIRDS_MIN,
+    bucket_quality,
+    relative_to_tonnetz,
+    tonnetz_token,
+    tonnetz_untoken,
+)
 
 
 # ---------------------------------------------------------------------------
-# Raw chord -> musicpy chord reconstruction
+# Musicpy chord reconstruction (kept from original chord_vocab.py)
 # ---------------------------------------------------------------------------
 def make_chord(raw_chord: dict) -> musicpy.chord:
-    """Reconstruct a musicpy.chord from a Hooktheory annotation dict.
+    """Reconstruct a musicpy.chord from a Hooktheory chord dict.
 
-    The Hooktheory data uses relative pitch intervals within a key, so we use
-    C as the synthetic root — decoding applies the real root offset later.
+    The Hooktheory data uses root_pitch_class in absolute MIDI pitch class
+    space (0-11). For Tonnetz encoding, the caller is expected to first
+    convert this to relative pitch (subtract the song's tonic). This
+    function handles only the absolute reconstruction; pass already-relative
+    roots when working in Tonnetz space.
     """
     base_note = musicpy.N("C5").up(raw_chord["root_pitch_class"])
     raw_interval = raw_chord["root_position_intervals"]
@@ -146,75 +63,172 @@ def make_chord(raw_chord: dict) -> musicpy.chord:
 
 
 # ---------------------------------------------------------------------------
-# Encoding: chord dict -> token id
+# Hooktheory chord dict → (relative_root, interval_signature, quality_id)
 # ---------------------------------------------------------------------------
-def encode_chord_interval(raw_chord: dict) -> int | None:
-    """Reduce a chord's intervals to a code in [0, INTERVAL_VOCAB_SIZE).
+def _intervals_to_root_offsets(intervals: list[int]) -> tuple[int, ...]:
+    """Hooktheory stores `root_position_intervals` as gaps between
+    consecutive chord notes (not as cumulative offsets). For example:
 
-    Returns None if the chord shape is unrecognised (caller should drop it).
+        [4, 3]    → root + 4 + (4+3) = root + 4 + 7 = major triad
+        [3, 4]    → root + 3 + (3+4) = root + 3 + 7 = minor triad
+        [4, 3, 3] → root + 4 + 7 + 10 = dominant 7th
+        [3, 6]    → root + 3 + (3+6) = root + 3 + 9  = ?
+
+    We accumulate the gaps into cumulative semitone offsets from the
+    chord root, so the result matches musicpy's chordTypes values
+    (which are cumulative). The cumulative signature is then used to
+    look up the chord quality in `_SIGNATURE_TO_QUALITY` in tonnetz.py.
     """
-    raw_interval = raw_chord["root_position_intervals"]
-    # single note -> use code 0 (perfect unison)
-    if len(raw_interval) == 0:
-        return 0
-    # dyad -> encode the single interval
-    if len(raw_interval) == 1:
-        detected = detect_chord(make_chord(raw_chord), get_chord_type=True)
-        interval_name = detected.interval_name
-        if interval_name is None:
-            return None
-        return NAME_OF_INTERVAL[interval_name]
-    # 3+ notes -> use musicpy's chord-type detector
-    detected = detect_chord(make_chord(raw_chord), get_chord_type=True)
-    if detected.chord_type is not None:
-        canonical = musicpy.get_chord("C", detected.chord_type)
-        signature = _gaps_to_root_offsets(_gaps_between_notes(canonical))
-        idx = _CHORD_TYPE_BY_OFFSETS.get(signature)
-        if idx is None:
-            # Musicpy reported a name but its gap shape isn't in chordTypes.
-            return None
-        return NUM_INTERVALS + idx
-    if detected.polychords is not None:
-        key = tuple(raw_interval)
-        if key not in _POLYCHORDS_DICT:
-            return None
-        return NUM_INTERVALS + NUM_CHORD_TYPES + _POLYCHORDS_DICT[key]
-    return None
+    offsets = []
+    running = 0
+    for gap in intervals:
+        running += gap
+        offsets.append(running)
+    return tuple(offsets)
 
 
-def encode_chord(raw_chord: dict) -> int | None:
-    """Encode a Hooktheory chord dict to a single token in [0, VOCAB_SIZE)."""
-    interval_code = encode_chord_interval(raw_chord)
-    if interval_code is None:
-        return None
-    root_pitch = raw_chord["root_pitch_class"]
-    return root_pitch * INTERVAL_VOCAB_SIZE + interval_code
+def chord_to_quality(
+    raw_chord: dict,
+    tonic_pitch_class: int,
+) -> tuple[int, tuple[int, ...], int]:
+    """Convert a Hooktheory chord dict to (relative_root, signature, quality_id).
+
+    raw_chord: Hooktheory chord dict (absolute root_pitch_class, etc.)
+    tonic_pitch_class: song's tonic (0-11). Used to compute relative_root.
+
+    Returns (relative_root, interval_signature, quality_id):
+      - relative_root: (raw_root - tonic) mod 12, in [0, 12)
+      - interval_signature: cumulative semitone offsets from root
+      - quality_id: Tonnetz quality bucket (0-15)
+    """
+    absolute_root = raw_chord["root_pitch_class"] % 12
+    relative_root = (absolute_root - tonic_pitch_class) % 12
+    signature = _intervals_to_root_offsets(raw_chord["root_position_intervals"])
+    quality_id = bucket_quality(signature)
+    return (relative_root, signature, quality_id)
 
 
 # ---------------------------------------------------------------------------
-# Decoding: token id -> (root_pitch_class, interval_code) -> musicpy.chord
+# Encoding: Hooktheory chord + tonic → Tonnetz token
 # ---------------------------------------------------------------------------
+def encode_chord(
+    raw_chord: dict,
+    tonic_pitch_class: int,
+) -> Optional[int]:
+    """Encode a Hooktheory chord dict + tonic into a single Tonnetz token.
+
+    Returns the integer token in [0, CHORD_VOCAB_SIZE), or None if the
+    chord shape is unrecognised AND not even classifiable into "other".
+    (In practice this never returns None — every chord maps to *some*
+    bucket.)
+    """
+    relative_root, _, quality_id = chord_to_quality(raw_chord, tonic_pitch_class)
+    F, C, Q = relative_to_tonnetz(relative_root, quality_id)
+    return tonnetz_token(F, C, Q)
+
+
+# ---------------------------------------------------------------------------
+# Decoding: Tonnetz token → (relative_root, quality_id, musicpy.chord)
+# ---------------------------------------------------------------------------
+def _canonical_chord_for_quality(quality_id: int) -> musicpy.chord:
+    """Build a canonical musicpy chord rooted at C with the given quality."""
+    name = ID_TO_QUALITY_NAME[quality_id]
+    # Default shape: C major triad. Other shapes are constructed by
+    # adding the right intervals.
+    if name == "major":
+        return musicpy.get_chord("C", "major")
+    if name == "minor":
+        return musicpy.get_chord("C", "minor")
+    if name == "dom7":
+        return musicpy.get_chord("C", "dom7")
+    if name == "maj7":
+        return musicpy.get_chord("C", "maj7")
+    if name == "min7":
+        return musicpy.get_chord("C", "min7")
+    if name == "dim":
+        return musicpy.get_chord("C", "dim")
+    if name == "dim7":
+        return musicpy.get_chord("C", "dim7")
+    if name == "aug":
+        return musicpy.get_chord("C", "aug")
+    if name == "sus2":
+        return musicpy.chord([musicpy.N("C"), musicpy.N("D"), musicpy.N("G")])
+    if name == "sus4":
+        return musicpy.chord([musicpy.N("C"), musicpy.N("F"), musicpy.N("G")])
+    if name == "m7b5":
+        return musicpy.get_chord("C", "m7b5")
+    if name == "maj9":
+        return musicpy.get_chord("C", "maj9")
+    if name == "min9":
+        # musicpy has no "min9" alias; build C-Eb-G-Bb-D manually
+        return musicpy.chord([
+            musicpy.N("C"), musicpy.N("Eb"), musicpy.N("G"),
+            musicpy.N("Bb"), musicpy.N("D"),
+        ])
+    if name == "dom9":
+        return musicpy.get_chord("C", "9")
+    if name == "add9":
+        return musicpy.chord([musicpy.N("C"), musicpy.N("E"), musicpy.N("G"), musicpy.N("D")])
+    # "other" — fall back to a major triad
+    return musicpy.get_chord("C", "major")
+
+
 def decode_chord(
-    token: int, scale_pitch: int = 0
-) -> tuple[int, musicpy.chord]:
-    """Decode a token back into (root_pitch_class, musicpy.chord).
+    token: int,
+    scale_pitch: int = 0,
+) -> tuple[int, int, musicpy.chord]:
+    """Decode a Tonnetz token into (relative_root, quality_id, musicpy.chord).
 
-    scale_pitch lets you transpose by a tonic (Hooktheory uses relative keys).
+    scale_pitch: optional tonic offset in semitones. The reconstructed
+    chord is lifted by `relative_root + scale_pitch` semitones from C5,
+    giving the absolute MIDI pitch for the chord root.
+
+    Returns (relative_root, quality_id, chord_object):
+      - relative_root: pitch class offset from song tonic, [0, 12)
+      - quality_id: Tonnetz quality bucket
+      - chord_object: musicpy.chord with notes at the correct absolute pitches
     """
-    if token == PAD_TOKEN:
-        raise ValueError("cannot decode PAD token")
-    root_pitch = token // INTERVAL_VOCAB_SIZE
-    interval_code = token % INTERVAL_VOCAB_SIZE
-    if interval_code < NUM_INTERVALS:
-        if interval_code == 0:
-            chord = musicpy.chord([musicpy.N("C")])
-        else:
-            chord = musicpy.get_chord_by_interval("C", [interval_code])
-    elif interval_code < NUM_INTERVALS + NUM_CHORD_TYPES:
-        alias_tuple = _CHORD_TYPE_REVERSE[interval_code - NUM_INTERVALS]
-        chord = musicpy.get_chord("C", alias_tuple[0])
+    if not (0 <= token < CHORD_VOCAB_SIZE):
+        raise ValueError(f"chord token {token} out of range [0, {CHORD_VOCAB_SIZE})")
+
+    F, C, Q = tonnetz_untoken(token)
+    # Reconstruct relative_root from F (F * 7 mod 12 = root_pitch_class
+    # when the Tonnetz position is at the chord's own fifth).
+    relative_root = (F * 7) % 12
+    chord_root_midi = (relative_root + scale_pitch) % 12
+    ch = _canonical_chord_for_quality(Q)
+    ch = ch.up(chord_root_midi)
+    return (relative_root, Q, ch)
+
+
+# ---------------------------------------------------------------------------
+# Convenience: pretty-print a Tonnetz token
+# ---------------------------------------------------------------------------
+def chord_label(token: int, scale_pitch: int = 0, use_flats: bool = False,
+                absolute: bool = True) -> str:
+    """Pretty-print a chord token as e.g. 'C major' or 'F# minor'.
+
+    absolute=True (default): the label shows the ABSOLUTE root pitch class
+        (relative_root + scale_pitch), which is what the MIDI will actually
+        sound.
+    absolute=False: the label shows the relative root (offset from tonic).
+        Useful for showing the underlying Tonnetz position.
+    """
+    from .key_detector import PC_NAMES, PC_NAMES_FLAT
+    names = PC_NAMES_FLAT if use_flats else PC_NAMES
+    relative_root, Q, _ = decode_chord(token, scale_pitch=scale_pitch)
+    if absolute:
+        display_root = (relative_root + scale_pitch) % 12
     else:
-        poly_idx = interval_code - NUM_INTERVALS - NUM_CHORD_TYPES
-        poly_intervals = list(_POLYCHORDS_REVERSE[poly_idx])
-        chord = musicpy.get_chord_by_interval("C", poly_intervals)
-    return root_pitch, chord.up(root_pitch + scale_pitch)
+        display_root = relative_root
+    return f"{names[display_root]} {ID_TO_QUALITY_NAME[Q]}"
+
+
+__all__ = [
+    "CHORD_VOCAB_SIZE",
+    "chord_label",
+    "chord_to_quality",
+    "decode_chord",
+    "encode_chord",
+    "make_chord",
+]

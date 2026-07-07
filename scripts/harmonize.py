@@ -1,7 +1,11 @@
 """Take a user-supplied melody and produce a chord progression.
 
+Tonnetz version: detects the melody's key via Krumhansl-Schmuckler,
+transposes to relative pitch, runs the model, then renders output chords
+in the detected key.
+
 Usage:
-    python scripts/harmonize.py --melody "60,62,64,65,67,69,71,72" \
+    python scripts/harmonize.py --melody "60,62,64,65,67,69,71,72" \\
         --num-bars 8 --temperature 0.8 --top-k 20
 """
 
@@ -16,25 +20,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import torch
 import torch.nn.functional as F
 
-from src.chord_vocab import decode_chord
+from src.key_detector import detect_key, key_to_str, note_name_to_pitch_class
 from src.melody_parser import (
-    BAR_TOKEN,
-    BOS_TOKEN,
     CHORD_TOKEN_OFFSET,
-    EOS_TOKEN,
-    MEL_REST,
+    CHORD_VOCAB_END,
     frames_per_bar_for_meter,
     is_chord_token,
     is_melody_token,
     song_to_unrolled_sequence,
 )
+from src.chord_vocab import chord_label
 from src.model import ChordGPT, GPTConfig
-
-try:
-    import musicpy
-    import musicpy.algorithms
-except Exception:  # pragma: no cover
-    musicpy = None
 
 
 def parse_args() -> argparse.Namespace:
@@ -55,6 +51,15 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--top-k", type=int, default=20)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--key", default=None,
+                   help="Manual tonic note name (e.g. 'C', 'C#', 'Db', 'Bb'). "
+                        "Combine with --mod to set the mode. If omitted, "
+                        "Krumhansl-Schmuckler auto-detection runs on the "
+                        "melody. Case-insensitive; both sharp and flat "
+                        "spelling accepted.")
+    p.add_argument("--mod", default="major", choices=("major", "minor"),
+                   help="Mode for --key (default 'major'). Ignored when "
+                        "--key is not provided.")
     return p.parse_args()
 
 
@@ -91,38 +96,57 @@ def expand_melody(pitches: list[int], beats_per_bar: int, num_bars: int) -> list
 
 
 def build_input_sequence(
-    pitches_per_beat: list[int], beats_per_bar: int, num_bars: int,
+    pitches_per_beat: list[int],
+    beats_per_bar: int,
+    num_bars: int,
+    tonic_pitch_class: int,
     beat_unit: int = 4,
 ) -> list[int]:
-    """Build the unrolled token sequence with melody filled in.
+    """Build the unrolled token sequence with melody in RELATIVE pitch.
 
-    A single synthetic chord spans the whole piece so the parser has
-    something to anchor against; the model will replace every chord
-    position via sampling during inference.
+    pitches_per_beat: absolute MIDI pitches (one per beat, where a
+        "beat" follows the MIDI time-signature convention: beat_unit=4
+        → quarter, beat_unit=8 → eighth).
+    tonic_pitch_class: the song's tonic (used to convert to relative).
     """
     melody_notes = []
+    # Convert MIDI beats → quarter-note beats so the model's frame grid
+    # (16th-note resolution, 4 frames per quarter) is consistent across
+    # all beat_units. Without this, 6/8 melodies would expand into
+    # twice as many "bars" of chord tokens (one 6/8 bar = 3 quarters
+    # = 12 frames, but beats_per_bar * num_bars yields 6 eighths/bar
+    # = 24 frames at the wrong rate).
+    beats_to_quarters = 4 / beat_unit
     for i, p in enumerate(pitches_per_beat):
         if p < 0:
             continue
-        onset = i
+        onset = i * beats_to_quarters
+        # Store ABSOLUTE pitch class here; align_song_to_frames will
+        # convert to relative (offset from tonic) via a single
+        # subtraction.  Pre-converting would double-shift the melody.
+        absolute_pc = int(p) % 12
+        # Octave 0 for all notes — the model uses a small octave range
+        # relative to the tonic, and inference rarely spans > 1 octave.
         melody_notes.append({
             "onset": float(onset),
-            "offset": float(onset + 1),
+            "offset": float(onset + beats_to_quarters),
             "octave": 0,
-            "pitch_class": int(p) % 12,
+            "pitch_class": absolute_pc,
         })
     # Whole-song placeholder chord so the parser keeps a uniform frame grid.
+    # Use tonic-relative root_pitch = 0 (i.e. I chord relative).
+    total_beats_quarter = beats_per_bar * num_bars * beats_to_quarters
     harmony = [{
         "onset": 0,
-        "offset": beats_per_bar * num_bars,
-        "root_pitch_class": 0,
-        "root_position_intervals": [4, 3],
+        "offset": float(total_beats_quarter),
+        "root_pitch_class": tonic_pitch_class,    # I chord in absolute
+        "root_position_intervals": [4, 3],         # major triad
         "inversion": 0,
     }]
-    total_beats = beats_per_bar * num_bars
     frames_per_bar = frames_per_bar_for_meter(beats_per_bar, beat_unit)
     return song_to_unrolled_sequence(
-        melody_notes, harmony, total_beats,
+        melody_notes, harmony, total_beats_quarter,
+        tonic_pitch_class=tonic_pitch_class,
         frames_per_bar=frames_per_bar,
     )
 
@@ -136,13 +160,7 @@ def generate_melody_conditioned(
     temperature: float = 0.8,
     top_k: int = 20,
 ) -> list[int]:
-    """Predict chord tokens, keeping melody and special positions fixed.
-
-    Iterates position-by-position through the full sequence. At each
-    chord position we run the model on the prefix, mask non-chord logits,
-    apply temperature + top-k, and sample. Other positions pass through
-    unchanged.
-    """
+    """Predict chord tokens, keeping melody and special positions fixed."""
     block_size = model.config.block_size
     n = len(input_seq)
     out = list(input_seq)
@@ -157,11 +175,10 @@ def generate_melody_conditioned(
         logits, _ = model(idx)
         logits = logits[:, -1, :].clone()                  # (1, vocab)
 
-        # Mask: only the 1140 chord tokens are legal predictions here.
+        # Mask: only the chord tokens are legal here.
         mask = torch.full_like(logits, float("-inf"))
-        chord_end = CHORD_TOKEN_OFFSET + 1140
-        mask[:, CHORD_TOKEN_OFFSET:chord_end] = logits[
-            :, CHORD_TOKEN_OFFSET:chord_end
+        mask[:, CHORD_TOKEN_OFFSET:CHORD_VOCAB_END] = logits[
+            :, CHORD_TOKEN_OFFSET:CHORD_VOCAB_END
         ]
         logits = mask / max(temperature, 1e-5)
 
@@ -171,21 +188,14 @@ def generate_melody_conditioned(
 
         probs = F.softmax(logits, dim=-1)
         sampled = int(torch.multinomial(probs, num_samples=1).item())
+        # Defensive: if multinomial sampled an illegal token (e.g. PAD)
+        # due to a numerical edge case on some backends, fall back to
+        # the mode (highest-probability legal chord token).
+        if not is_chord_token(sampled):
+            mask_id = torch.argmax(logits[:, CHORD_TOKEN_OFFSET:CHORD_VOCAB_END], dim=-1)
+            sampled = int((CHORD_TOKEN_OFFSET + mask_id).item())
         out[pos] = sampled
     return out
-
-
-def chord_token_label(token: int) -> str:
-    """Render a chord token id as a short readable label."""
-    if musicpy is None:
-        return f"tok{token}"
-    chord_id = token - CHORD_TOKEN_OFFSET
-    root, ch = decode_chord(chord_id)
-    detected = musicpy.algorithms.detect(ch, get_chord_type=True)
-    if detected.chord_type is not None:
-        name = detected.root + detected.chord_type
-        return name.replace(" major", "").replace(" minor", "m")
-    return f"<root{root}>"
 
 
 def main() -> None:
@@ -196,8 +206,19 @@ def main() -> None:
         parse_melody(args.melody), args.beats_per_bar, args.num_bars
     )
 
+    # Detect the key from the user's melody.
+    if args.key is not None:
+        tonic = note_name_to_pitch_class(args.key)
+        mode = args.mod
+        print(f"[harmonize] using manual key: {key_to_str(tonic, mode)}")
+    else:
+        tonic, mode, corr = detect_key(pitches)
+        print(f"[harmonize] detected key: {key_to_str(tonic, mode)} "
+              f"(correlation {corr:.3f})")
+
     input_seq = build_input_sequence(
-        pitches, args.beats_per_bar, args.num_bars
+        pitches, args.beats_per_bar, args.num_bars,
+        tonic_pitch_class=tonic,
     )
 
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
@@ -212,8 +233,11 @@ def main() -> None:
         temperature=args.temperature, top_k=args.top_k,
     )
 
+    # Convert chord tokens from Tonnetz to (relative_root, quality, midi_pitches).
+    # scale_pitch=tonic converts the relative root to absolute pitch class.
     chord_tokens: list[int] = [t for t in output_seq if is_chord_token(t)]
-    bar_count = len(chord_tokens) // 16  # 16 frames / beat * 4 beats / bar
+    bar_count = len(chord_tokens) // 16
+
     print()
     print(f"=== Melody ({len(pitches)} beats, {args.num_bars} bars) ===")
     print("  pitches: " + " ".join(
@@ -223,7 +247,12 @@ def main() -> None:
     print(f"=== Generated chords ({len(chord_tokens)} frames, {bar_count} bars) ===")
     by_bar: list[list[str]] = [[] for _ in range(bar_count)]
     for i, t in enumerate(chord_tokens):
-        by_bar[i // 16].append(chord_token_label(t))
+        # chord_label renders with scale_pitch so labels are in detected key
+        token_id = t - CHORD_TOKEN_OFFSET
+        if 0 <= token_id < CHORD_VOCAB_SIZE:
+            by_bar[i // 16].append(chord_label(token_id, scale_pitch=tonic))
+        else:
+            by_bar[i // 16].append(f"<bad:{token_id}>")
     for bar_idx, bar_labels in enumerate(by_bar, 1):
         unique = sorted(set(bar_labels))
         if len(unique) <= 4:

@@ -1,0 +1,27 @@
+{
+  "checkpoint": "checkpoints/best_unified.pt",
+  "n_songs_total": 500,
+  "results": {
+    "T=0.0": {
+      "exact_chord_acc": 0.2030849560489569,
+      "root_acc": 0.32992024143134296,
+      "n_chord_positions": 83502,
+      "n_songs": 500,
+      "n_skip": 0
+    },
+    "T=0.3_k40": {
+      "exact_chord_acc": 0.19288160762616463,
+      "root_acc": 0.32340542741491224,
+      "n_chord_positions": 83502,
+      "n_songs": 500,
+      "n_skip": 0
+    },
+    "T=1.0_k40": {
+      "exact_chord_acc": 0.10687169169600728,
+      "root_acc": 0.22576704749586837,
+      "n_chord_positions": 83502,
+      "n_songs": 500,
+      "n_skip": 0
+    }
+  }
+}

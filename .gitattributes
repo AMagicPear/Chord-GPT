@@ -1,3 +1,4 @@
 # Trained model weights are tracked via Git LFS.
 # Install once per machine:  brew install git-lfs && git lfs install
 *.pt filter=lfs diff=lfs merge=lfs -text
+checkpoints/*.pt filter=lfs diff=lfs merge=lfs -text
