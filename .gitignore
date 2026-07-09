@@ -39,6 +39,12 @@ checkpoints/*.cpu.pt
 checkpoints/*.cpu2.pt
 checkpoints/*.legacy.pt
 
+# Intermediate training snapshots (e.g. best_unified_pre_*.pt are
+# kept locally for reference but are not part of the released
+# artefact set; only best_unified.pt and best_absolute_unified.pt
+# are LFS-tracked and released)
+checkpoints/*_pre*.pt
+
 # Training logs are reproducible from training scripts; not committed
 checkpoints/train_log*.jsonl
 
