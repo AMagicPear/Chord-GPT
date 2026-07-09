@@ -37,14 +37,14 @@ detected tonic at the boundary.
 
 ```mermaid
 flowchart TB
-    A[Input MIDI melody<br/>absolute MIDI pitches, any key] --> B[Krumhansl-Schmuckler<br/>key detector]
+    A[Input MIDI melody<br/>absolute MIDI pitches<br/>any key] --> B[Krumhansl-Schmuckler<br/>key detector]
     B -->|tonic, mode| C[Subtract tonic<br/>relative pitch conversion]
-    C --> D[Frame-aligned sequence<br/>BOS, mel, chord, mel, chord, ..., BAR, ..., EOS]
+    C --> D[Frame-aligned sequence<br/>BOS<br/>mel<br/>chord<br/>mel<br/>chord<br/>...<br/>BAR<br/>...<br/>EOS]
 
     D --> E[ChordGPT<br/>4-layer · 4-head · 128-dim<br/>~1M params]
-    E -->|predict each chord position<br/>autoregressively| F[Chord tokens<br/>Tonnetz positions<br/>F in [-6,+6], C in [-2,+2], Q in 16]
+    E -->|predict each chord position<br/>autoregressively| F[Chord tokens<br/>Tonnetz positions<br/>F in [-6,+6]<br/>C in [-2,+2]<br/>Q in 16]
 
-    F --> G[Decode → relative root<br/>+ quality, musicpy chord]
+    F --> G[Decode → relative root<br/>+ quality<br/>musicpy chord]
     G -->|add detected tonic| H[2-track MIDI output<br/>melody + chord progression<br/>in user's actual key]
 
     classDef ext fill:#f5e6c8,stroke:#b58900,color:#073642
