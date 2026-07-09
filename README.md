@@ -42,7 +42,7 @@ flowchart TB
     C --> D[Frame-aligned sequence<br/>BOS<br/>mel<br/>chord<br/>mel<br/>chord<br/>...<br/>BAR<br/>...<br/>EOS]
 
     D --> E[ChordGPT<br/>4-layer · 4-head · 128-dim<br/>~1M params]
-    E -->|predict each chord position<br/>autoregressively| F[Chord tokens<br/>Tonnetz positions<br/>F in [-6,+6]<br/>C in [-2,+2]<br/>Q in 16]
+    E -->|predict each chord position<br/>autoregressively| F[Chord tokens<br/>Tonnetz positions<br/>F: 13 positions<br/>C: 5 positions<br/>Q: 16 qualities]
 
     F --> G[Decode → relative root<br/>+ quality<br/>musicpy chord]
     G -->|add detected tonic| H[2-track MIDI output<br/>melody + chord progression<br/>in user's actual key]
