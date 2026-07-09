@@ -4,10 +4,12 @@ A small GPT-style Transformer that learns chord progressions from
 **Hooktheory's sheetsage** dataset (~21K pop songs) and harmonises user
 melodies in their actual musical key.
 
-> **Current branch: `tonnetz-embedding`** — chord tokens are positions in
-> the Tonnetz lattice. See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md)
-> for the design rationale and [`ROADMAP.md`](ROADMAP.md) for the rollout
-> plan. The `main` branch retains the chromatic-pitch encoding.
+> **Status:** the `tonnetz-embedding` work has been merged into `main` and is
+> the default branch. Chord tokens are positions in the Tonnetz lattice.
+> See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md) for the design
+> rationale and [`ROADMAP.md`](ROADMAP.md) for the rollout plan. The
+> chromatic-pitch model is retained as an `Absolute baseline` checkpoint
+> for ablation only.
 
 ## Why Tonnetz
 
@@ -19,7 +21,7 @@ reality those are the same chord.
 
 Tonnetz encodes chords as positions in a 2D lattice:
 
-```
+```text
   +C: up a major third
   +F: up a perfect fifth
 
@@ -73,7 +75,7 @@ python scripts/harmonize_midi.py --midi path/to/melody.mid
 bash examples/reproduce.sh
 ```
 
-## Paper-ready numbers
+## Headline results
 
 All numbers from `experiments/results/PAPER_RESULTS.md` (full reproducibility
 commands in that file).
@@ -92,7 +94,7 @@ commands in that file).
 
 ## Repo layout
 
-```
+```text
 src/
   tonnetz.py          (F, C, Q) coordinate math + token encoding
   key_detector.py     Krumhansl-Schmuckler algorithm
@@ -137,16 +139,25 @@ checkpoints/
   best_absolute_unified.pt Absolute baseline, val_loss 0.3242 (LFS-tracked)
 ```
 
-## What's different from `main`
+## What's different from the chromatic baseline
 
-|                          | `main`                | `tonnetz-embedding` (this branch) |
-|:-------------------------|:----------------------|:----------------------------------|
-| Pitch space              | absolute MIDI         | relative to song tonic            |
-| Chord token              | `root_pitch * 95 + quality` (1140) | Tonnetz (F, C, Q) (1040)          |
-| Key detection            | none                  | Krumhansl-Schmuckler at inference |
-| Output key               | arbitrary / wrong     | user's actual key                 |
-| Best val loss (8K steps) | 0.374                 | **0.2610**                        |
-| Test root ACC (full)     | 0.932                 | **0.948**                         |
+The repo ships two checkpoints, trained with identical architecture and
+hyperparameters and differing only in chord encoding. The "absolute"
+baseline uses the classic `root_pitch_class * 95 + interval_code`
+tokenisation (vocabulary 1,205) and is the comparison condition for
+the ablation in `paper-ismir.md` §4.4 and the headline results above.
+The Tonnetz model is the default and is what
+`scripts/harmonize_midi.py` loads by default.
+
+| Aspect                        | Absolute baseline                | Tonnetz (default)                |
+|:------------------------------|:---------------------------------|:---------------------------------|
+| Pitch space                   | absolute MIDI                    | relative to song tonic           |
+| Chord token                   | `root_pitch * 95 + quality` (1,205) | Tonnetz (F, C, Q) (1,040)         |
+| Key detection at inference    | none                             | Krumhansl-Schmuckler             |
+| Output key                    | arbitrary / wrong                | user's actual key                |
+| Best val loss (8K steps)      | 0.3242                           | **0.2610**                       |
+| Test root ACC (full, teacher-forcing) | 0.9379                    | **0.9479**                       |
+| Free-generation root ACC (300 songs) | 0.0933                    | **0.3303** (≈23x advantage)      |
 
 ## Limitations
 
@@ -167,7 +178,7 @@ If you use Chord-GPT in academic work, please cite the software:
 
 ```bibtex
 @software{shen_chordgpt_2025,
-  author    = {Shen, Li},
+  author    = {Shen, Perry},
   title     = {{Chord-GPT}: A Tonnetz-relative melody-to-chord harmoniser},
   year      = {2025},
   version   = {0.3.0},
@@ -181,9 +192,8 @@ citation-parsing feature.
 
 ## References
 
-- Krumhansl, C. L., & Schmuckler, M. A. (1986). *Analyzing tonal music:
-  such as the final of a piece or the tonic of a key has a higher
-  averaged pitch prominence than the other pitches of the scale.*
+- Krumhansl, C. L., & Kessler, E. J. (1986). *A Theory of Tonal
+  Hierarchies in Music.* *Psychological Review*, 93(2), 147–160.
 - Cohn, R. (1997). *Neo-Riemannian Operations, Parsimonious Trigrams,
   and Their Tonnetz Representations.*
 - Hooktheory dataset (sheetsage): https://github.com/chrisdonahue/sheetsage
