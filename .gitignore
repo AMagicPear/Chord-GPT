@@ -49,7 +49,6 @@ checkpoints/*_pre*.pt
 checkpoints/train_log*.jsonl
 
 # Local manual copies of bundled examples (user side files)
-examples/*_副本.mid
 
 # Local PDF build output (paper-joss.md, paper-ismir.md -> build/paper-*.pdf)
 build/
@@ -58,3 +57,4 @@ experiments/raw_logs/
 # Manim intermediate rendering artefacts (regenerable from scripts/)
 # The final .mp4 outputs under experiments/results/ ARE tracked.
 media/
+.pytest_cache/
