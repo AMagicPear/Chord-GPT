@@ -1,16 +1,16 @@
 """Manim animation: the Tonnetz lattice + I-IV-V-I triangle + key transposition.
 
 Renders a single MP4 (≈ 35 s) that the B-station video can drop directly
-into the "Tonnetz 编码" segment (4:30-6:30 of the script).
+into the "Tonnetz encoding" segment of the script.
 
 Scene structure:
   0.0 s – Tonnetz grid fades in (12 major-chord circles, F × C axes)
   4.0 s – C major I-IV-V-I triangle draws itself, animated line
-  9.0 s – Voice-leading annotation: "声部进行 = 短路径"
+  9.0 s – Voice-leading annotation: "Voice leading = short path"
  13.0 s – Triangle disappears, origin marker slides right
  17.0 s – Same triangle redrawn at D-major origin: "I → IV → V → I again"
  22.0 s – Side-by-side: C-major path vs D-major path, same shape
- 27.0 s – Both paths highlighted; final caption: "一套规则, 12 个调"
+ 27.0 s – Both paths highlighted; final caption: "One shape · 12 keys"
  32.0 s – Fade out
 
 Output:
@@ -191,7 +191,7 @@ class TonnetzScene(Scene):
         self.wait(0.5)
 
         # 10–13 s: voice-leading annotation
-        vleading = Text("声部进行 = 网格上的最短路径",
+        vleading = Text("Voice leading = shortest path on the grid",
                         font_size=24, color=ORANGE, weight="BOLD")
         vleading.to_edge(DOWN, buff=0.9)
         self.play(Write(vleading), run_time=1.5)
@@ -263,7 +263,7 @@ class TonnetzScene(Scene):
         self.wait(0.6)
 
         # Final caption: same shape, different key
-        conclusion = Text("同一个三角形 · 12 个调",
+        conclusion = Text("Same triangle · 12 keys",
                           font_size=26, color=WHITE, weight="BOLD")
         conclusion.next_to(new_caption, UP, buff=0.20)
         self.play(FadeOut(origin_caption),

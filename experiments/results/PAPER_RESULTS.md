@@ -226,8 +226,8 @@ For paper reporting we recommend:
 Script: `examples/reproduce.py --all` (see `examples/input_melody.mid`)
 
 Input: 8-bar MIDI melody in F major (detected by K-S with correlation 0.672).
-Output: 2-track MIDI in `data/我去看看南三装修得怎么样了_harmonized.mid`
-and four temperature variants.
+Output: 2-track MIDI in `examples/output_harmonized.mid`
+plus four temperature variants in `examples/output_*_temp*.mid`.
 
 | Temperature | Sample progression (chord roots per bar) |
 |-------------|----------------------------------------|
