@@ -131,7 +131,6 @@ tests/
   test_model.py                5 tests on forward/backward/generate
 docs/
   TONNETZ_DESIGN.md    Tonnetz-encoding design document
-  data-probe.md        Empirical scan of Hooktheory data shapes
 experiments/
   README.md            Experiment suite overview
   scripts/             02_train_absolute_baseline
