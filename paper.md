@@ -31,7 +31,7 @@ generated progressions approach human-annotated ground truth
 (e.g. melody-chord tonal distance 2.66 vs 2.68). The complete
 pipeline — MIDI input, Krumhansl-Schmuckler key detection, chord
 generation, and 2-track MIDI output — is released as an open-source
-toolkit with 65 unit tests and 9 reproducible evaluation scripts.
+toolkit with 69 unit tests and 9 reproducible evaluation scripts.
 
 ## 1. Introduction
 
@@ -587,7 +587,7 @@ encoding genuinely learns transposition-invariant harmonic functions.
 
 The complete system — MIDI input, key detection, chord generation,
 and 2-track MIDI output — is released as open-source software with
-65 unit tests, 9 reproducible evaluation scripts, and pre-trained
+69 unit tests, 9 reproducible evaluation scripts, and pre-trained
 checkpoints. We hope this work encourages further exploration of
 music-theory-informed representations for neural music generation.
 

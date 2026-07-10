@@ -1,0 +1,13 @@
+{
+  "gt_total_pairs": 88602,
+  "model_total_pairs": 1403,
+  "gt_vs_uniform_jsd": 1.8733029026216785,
+  "gt_vs_uniform_kl": 7.318018325501256,
+  "gt_self_consistency_jsd_mean": 0.022709046306312416,
+  "gt_self_consistency_jsd_std": 0.004090673505322098,
+  "gt_vs_model_jsd": 2.172404550246223,
+  "gt_vs_model_kl": 91.77465639014972,
+  "sig_cells_total": 130,
+  "sig_cells_model_over": 2,
+  "sig_cells_model_under": 128
+}

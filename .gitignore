@@ -53,3 +53,8 @@ examples/*_副本.mid
 
 # Local PDF build output (paper-joss.md, paper-ismir.md -> build/paper-*.pdf)
 build/
+
+experiments/raw_logs/
+# Manim intermediate rendering artefacts (regenerable from scripts/)
+# The final .mp4 outputs under experiments/results/ ARE tracked.
+media/

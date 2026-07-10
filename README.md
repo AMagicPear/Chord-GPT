@@ -73,6 +73,12 @@ python scripts/harmonize_midi.py --midi path/to/melody.mid
 
 # 30-second tour from this repo's own bundled example:
 bash examples/reproduce.sh
+
+# Re-derive every paper figure from the released checkpoints:
+#   experiments/scripts/01–09 → headline numbers
+#   experiments/scripts/10–21 → figures and additional analyses
+# Each script is a single-file uv-runnable command — see the docstring
+# of each script for its exact uv invocation.
 ```
 
 ## Headline results
@@ -86,11 +92,21 @@ commands in that file).
 | Full test root ACC                  | **0.9479** |
 | Ablation: Tonnetz vs absolute exact | **+0.97 pp** |
 | Ablation: Tonnetz vs absolute root  | **+1.00 pp** |
+| Free-gen root ACC (Tonnetz / absolute) | **0.3303 / 0.0933** (≈3.5× advantage) |
 | Voice leading: model Tonnetz Δ (mean) | **2.66** (vs ground truth 2.73) |
+| Task-grounded CMF at T=0.3 (model / GT) | **40.9 % / 34.4 %** |
+| Task-grounded per-prog VL at T=0.3 (model / GT) | **2.45 / 2.82** |
 | Diversity: distinct-1 / self-BLEU-2 | 0.059 / 0.30 |
 | Melody-only key detection ACC       | 0.483 (exact) / 0.600 (±3 semitone) |
 | Best val loss (Tonnetz model)       | 0.2610 (8K steps) |
 | Best val loss (absolute baseline)   | 0.3242 (8K steps) |
+
+The **task-grounded** numbers (CMF and per-progression VL) are
+produced by `experiments/scripts/21_chord_melody_fit.py` and are
+the user-facing quality metrics — see `paper-ismir.md` §4.12 for
+the analysis. The recommended default sampling temperature is
+**T = 0.3**, which maximises voice-leading smoothness without
+sacrificing chord-melody fit.
 
 ## Repo layout
 
@@ -112,9 +128,9 @@ scripts/
   evaluate_harmonize.py Frame-level harmonisation accuracy
 tests/
   test_tonnetz.py             13 tests on coordinate math
-  test_key_detector.py        15 tests on K-S algorithm
+  test_key_detector.py        19 tests on K-S algorithm
   test_melody_parser.py       24 tests on relative-pitch parsing
-  test_chord_vocab.py         88 tests on chord encode/decode
+  test_chord_vocab.py          8 tests on chord encode/decode
   test_model.py                5 tests on forward/backward/generate
 docs/
   TONNETZ_DESIGN.md    Tonnetz-encoding design document
@@ -123,8 +139,23 @@ experiments/
   README.md            Experiment suite overview
   scripts/             01_full_test_eval · 02_train_absolute_baseline
                        03_ablation_eval · 04_voice_leading · 05_diversity
-                       06_key_detection_eval
-  results/             Per-experiment JSON outputs
+                       06_key_detection_eval · 07_free_generation_eval
+                       08_standard_metrics · 09_free_gen_ablation
+                       (nine headline-evaluation scripts that re-derive
+                        every paper table from the released checkpoints)
+                       10_plot_loss_curves
+                       11_plot_tonnetz_grid
+                       12_plot_voice_leading
+                       13_plot_pipeline
+                       14_plot_architecture
+                       15_plot_chord_transitions
+                       16_tonnetz_animation        (Manim MP4)
+                       17_chord_transition_stats   (bootstrap CIs, JSD)
+                       18_chord_transition_temperature
+                       19_chord_transition_quality  (per-position NLL)
+                       20_voice_leading_vs_temperature
+                       21_chord_melody_fit         (task-grounded CMF)
+  results/             Per-experiment JSON + figure outputs
   PAPER_RESULTS.md     Aggregated tables for the JOSS submission
 examples/
   README.md            End-to-end demo walkthrough (two bundled examples)
@@ -171,6 +202,11 @@ The Tonnetz model is the default and is what
 - **Inference range**: 5-octave melody window (-2 to +2 octaves from
   tonic) and 13-fifth Tonnetz range (-6 to +6 from tonic). Extreme
   progressions clamp to the boundary.
+- **Concrete harmonic gaps** (revealed by the task-grounded
+  evaluation): the model over-uses V → ii and under-uses the
+  plagal cadence (IV → I), the Mixolydian ♭VII → I, and the
+  modal-mixture moves I → ♭VI / I → ♭VII. See
+  `paper-ismir.md` §4.12 and §5.3 for the full analysis.
 
 ## Citation
 

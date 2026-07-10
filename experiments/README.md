@@ -1,47 +1,79 @@
-# Experiments for Paper
+# Experiments
 
-This directory contains all the experiments and analysis scripts needed
-for the paper on Tonnetz-relative chord encoding.
+This directory contains the analysis scripts used to produce every
+table and figure in `paper-joss.md` (the JOSS software paper) and
+`paper-ismir.md` (the companion ISMIR research paper).
 
 ## Layout
 
 ```
 experiments/
   README.md                          this file
-  PLAN.md                            detailed experiment plan with timings
-  results/                           output JSON / plots for each experiment
-    full_test_eval.json
-    ablation_tonnetz_vs_absolute.json
-    voice_leading.json
-    diversity.json
-    key_detection.json
-    oracle_key_ablation.json
-  scripts/                           analysis scripts (one per experiment)
-    01_full_test_eval.py
-    02_train_absolute_baseline.py
-    03_ablation_eval.py
-    04_voice_leading.py
-    05_diversity.py
-    06_key_detection.py
-    07_oracle_key_ablation.py
-  PAPER_RESULTS.md                    running results document (filled in as we go)
+  scripts/                           21 numbered scripts (see below)
+  results/                           JSON outputs + figure PNGs / MP4s
+  PAPER_RESULTS.md                    aggregated tables (JOSS submission)
+  raw_logs/                          [gitignored] raw training logs
 ```
 
-## Phase 1 — must-have for paper (~6-8 h)
-1. **Full test set evaluation** — accurate ACC on all 2723 test songs
-2. **Tonnetz vs absolute ablation** — retrain absolute-pitch baseline, compare
-3. **Voice leading metric** — mean Tonnetz distance, parallel-motion counts
-4. **Diversity metrics** — distinct-n, self-BLEU across samples
+## Script numbering
 
-## Phase 2 — strongly recommended (~4 h)
-5. **K-S accuracy vs ground-truth tonic** — confusion matrix
-6. **Oracle key ablation** — model with ground-truth key vs detected key
+The scripts are numbered in two tiers. **Scripts 01–09 are the
+"headline reproducibles"** — they re-derive every number reported
+in the papers from the two released checkpoints
+(`checkpoints/best_unified.pt` and `checkpoints/best_absolute_unified.pt`).
+**Scripts 10–21 are the "paper-figure reproducibles"** — they
+produce the figures in the papers and the additional analyses
+(bootstrap CIs, temperature sweeps, task-grounded evaluation,
+Tonnetz visualisations).
 
-## Phase 3 — optional (~8-15 h)
-7. **Error analysis** — manual bucketing of worst outputs
-8. **AutoHarmonizer comparison** — separate paper's reported numbers
+### 01–09: Headline reproducibles
 
-## How to use this directory
+| Script | Re-derives |
+|:--|:--|
+| `01_full_test_eval.py`        | Teacher-forcing full-test accuracy (`paper-ismir.md` §4.2) |
+| `02_train_absolute_baseline.py` | Re-trains the chromatic-pitch baseline |
+| `03_ablation_eval.py`         | Free-generation ablation, Tonnetz vs absolute (`§4.4`) |
+| `04_voice_leading.py`         | Voice-leading statistics (`§4.6`) |
+| `05_diversity.py`             | Diversity metrics (`§4.7`) |
+| `06_key_detection_eval.py`    | Key detection accuracy (`§4.8`) |
+| `07_free_generation_eval.py`  | Free-generation accuracy across temperatures (`§4.3`) |
+| `08_standard_metrics.py`      | Six standard melody/chord quality metrics (`§4.5`) |
+| `09_free_gen_ablation.py`     | Free-generation ablation, full vs teacher-forced (`§4.4`) |
 
-Each script is self-contained and produces a JSON in `results/`. After
-running an experiment, copy its key numbers into `PAPER_RESULTS.md`.
+### 10–21: Paper-figure and analysis reproducibles
+
+| Script | Produces |
+|:--|:--|
+| `10_plot_loss_curves.py`              | `loss_curves.png` (loss vs step, Tonnetz vs absolute) |
+| `11_plot_tonnetz_grid.py`             | `tonnetz_grid.png` (Tonnetz lattice with all chord labels) |
+| `12_plot_voice_leading.py`            | `voice_leading_comparison.png` (model vs GT on four metrics) |
+| `13_plot_pipeline.py`                 | `inference_pipeline.png`/`svg` (8-stage inference diagram) |
+| `14_plot_architecture.py`            | `model_architecture.png`/`svg` (4-layer Transformer) |
+| `15_plot_chord_transitions.py`       | `chord_transitions.png` + `chord_transitions_prob.png` (12×12 heatmaps) |
+| `16_tonnetz_animation.py`            | `tonnetz_animation.mp4` (Manim key-transposition animation, 1080p60) |
+| `17_chord_transition_stats.py`        | `chord_transition_stats.png` + JSON (bootstrap CIs, JSD significance) |
+| `18_chord_transition_temperature.py`  | `chord_transition_temperature.png` (JSD vs T sweep, 5 temperatures) |
+| `19_chord_transition_quality.py`      | `chord_quality_vs_temperature.png` (per-position NLL, exploratory) |
+| `20_voice_leading_vs_temperature.py`  | `voice_leading_vs_temperature.png` (per-progression VL vs T) |
+| `21_chord_melody_fit.py`             | `chord_melody_fit.png` (task-grounded CMF + per-prog VL vs T) |
+
+## How to use
+
+Each script is self-contained and produces a JSON or PNG/SVG/MP4 in
+`results/`. Every script that needs PyTorch accepts the standard
+`--device` flag (CUDA / MPS / CPU); with MPS, all 21 scripts run on a
+single Apple-silicon laptop in under 30 minutes total.
+
+```bash
+# Re-derive a headline number (example: full test eval)
+uv run --with torch --with musicpy --with mido --with numpy \
+    python experiments/scripts/01_full_test_eval.py
+
+# Re-render a paper figure (example: loss curves)
+uv run --with matplotlib --with numpy \
+    python experiments/scripts/10_plot_loss_curves.py
+```
+
+After running an experiment, copy its key numbers into
+`PAPER_RESULTS.md`. After rendering figures, point the paper
+at the corresponding `results/*.png` path.

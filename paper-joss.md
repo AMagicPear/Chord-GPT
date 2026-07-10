@@ -16,16 +16,17 @@ in which every chord is encoded as a discrete position on a
 two-dimensional harmonic lattice rather than as an absolute pitch
 class. This geometry-aware vocabulary is paired with a compact
 (~1 M parameter) GPT-style decoder-only Transformer that is small
-enough to train in minutes on a single GPU yet exhibits a substantial
-generalisation advantage over a chromatic-pitch baseline under
-free-generation evaluation. The repository ships with a complete
-inference pipeline (MIDI input, Krumhansl-Schmuckler key detection,
-autoregressive chord generation, and 2-track MIDI output), 65 unit
-tests across the encoding / key-detection / vocabulary / model
-subsystems, and nine reproducible evaluation scripts that re-derive
-the headline numbers from the two pre-trained checkpoints. The
-software is released under the MIT license with archived releases on
-Zenodo (DOI: [TODO: Zenodo DOI after upload]).
+enough to train in minutes on a single GPU. The repository ships
+with a complete inference pipeline (MIDI input, Krumhansl-Schmuckler
+key detection, autoregressive chord generation, and 2-track MIDI
+output), **69 unit tests** across the encoding / key-detection /
+vocabulary / model subsystems, **9 reproducible evaluation scripts**
+that re-derive the headline accuracy / voice-leading / diversity
+numbers from the two pre-trained checkpoints, and **12 additional
+visualisation and analysis scripts** that produce publication-
+quality figures for the paper. The software is released under the
+MIT license with archived releases on Zenodo (DOI: [TODO: Zenodo
+DOI after upload]).
 
 ## Statement of Need
 
@@ -65,11 +66,21 @@ package (~3 k lines of source) with the following properties:
   detector identifies the user's tonic from the melody alone; the
   pipeline then re-anchors the generated relative chord progression
   to that key before writing MIDI.
-- **Fully reproducible.** Nine evaluation scripts re-derive every
-  table in this paper from the two released checkpoints
-  (`best_unified.pt` and `best_absolute_unified.pt`). 65 unit
-  tests verify the coordinate math, key detector, vocabulary
-  encoding, and model forward / backward / generation shapes.
+- **Fully reproducible.** 21 evaluation and visualisation scripts
+  re-derive every table and figure in the companion ISMIR paper
+  [@shen_chord_gpt_ismir] from the two released checkpoints
+  (`best_unified.pt` and `best_absolute_unified.pt`). 69 unit tests
+  verify the coordinate math, key detector, vocabulary encoding, and
+  model forward / backward / generation shapes.
+- **Task-grounded evaluation suite.** Beyond aggregate
+  distribution-similarity metrics, the release includes a script
+  that, for every test melody, computes (a) the proportion of
+  melody notes that are chord tones of the model's generated chord
+  and (b) the voice-leading smoothness of the *actually generated*
+  progression. These task-conditioned metrics are more faithful to
+  the end-user experience than aggregate transition-distribution
+  statistics, and we recommend that downstream melody-to-chord
+  systems report them as standard practice.
 
 We see three primary downstream uses. First, **researchers** can
 use the code as a baseline against which to compare new
@@ -77,7 +88,8 @@ chord-encoding or tokenisation schemes (the absolute-pitch model is
 released alongside the Tonnetz model precisely to support such
 ablation studies). Second, **music-IR educators** can use the
 inference pipeline as a teaching tool — the Tonnetz visualisations
-in `docs/TONNETZ_DESIGN.md` make the connection between harmonic
+in `docs/TONNETZ_DESIGN.md` and the generated figures in
+`experiments/results/` make the connection between harmonic
 function and lattice geometry concrete. Third, **creative-coding
 practitioners** can plug the model into MIDI-based composition
 workflows via the `scripts/harmonize_midi.py` CLI.
@@ -170,8 +182,11 @@ These are linearised into a flat integer token via
 1,040 chord tokens. Because the coordinates are tonic-relative,
 a I-V-vi-IV progression in any key produces exactly the same
 token sequence. The implementation lives in `src/tonnetz.py`
-(13 tests on coordinate math) and `src/chord_vocab.py` (88 tests
-on chord encode / decode round-trips).
+(13 tests on coordinate math) and `src/chord_vocab.py`
+(8 tests on chord encode / decode round-trips). The lattice is
+visualised in `experiments/results/tonnetz_grid_ivvi.png` (see
+`docs/TONNETZ_DESIGN.md` for the full design rationale) where the
+C-major I-IV-V-I progression traces a small triangle.
 
 ### Frame-aligned sequence representation
 
@@ -228,64 +243,120 @@ candidate is selected. The full inference pipeline is:
    verbatim; track 2 carries the generated chord progression at
    half-bar resolution.
 
-The K-S detector is implemented in `src/key_detector.py` (15
-tests on the algorithm).
+The K-S detector is implemented in `src/key_detector.py`
+(19 tests on the algorithm).
 
 ## Quality Control
 
-The repository ships with **65 unit tests** across the encoding
-subsystems and **9 reproducible evaluation scripts** that
-re-derive every reported number from the two released checkpoints.
-The test layout is:
+The repository ships with **69 unit tests** across the encoding
+subsystems and **21 reproducible scripts** that produce every
+reported number and figure.
+
+### Test suite
 
 | Test module | Tests | What it verifies |
 |:--|--:|:--|
 | `tests/test_tonnetz.py` | 13 | Coordinate math: `(F, C, Q)` linearisation, lattice neighbours, edge cases |
-| `tests/test_key_detector.py` | 15 | K-S algorithm: correlation profiles, rotation, tie-breaking, mode detection |
+| `tests/test_key_detector.py` | 19 | K-S algorithm: correlation profiles, rotation, tie-breaking, mode detection |
 | `tests/test_melody_parser.py` | 24 | Frame alignment, relative-pitch parsing, multi-metre handling |
-| `tests/test_chord_vocab.py` | 88 | Encode/decode round-trips, interval signatures, quality buckets |
+| `tests/test_chord_vocab.py` | 8 | Encode/decode round-trips, interval signatures, quality buckets |
 | `tests/test_model.py` | 5 | Forward, backward, generate shapes, length cap |
 
-The nine reproducible scripts under `experiments/scripts/` re-derive
-the headline numbers reported in this paper:
+### Reproducible evaluation and visualisation scripts
 
-| Script | Re-derives |
+The 21 scripts under `experiments/scripts/` are numbered 01–21.
+The first nine re-derive the headline evaluation numbers from the
+two released checkpoints. Scripts 10–21 produce the publication-
+quality figures and additional analyses (loss curves, Tonnetz
+visualisations, inference-pipeline diagram, model architecture,
+chord-transition heatmaps, temperature sensitivity, task-grounded
+chord-melody fit, and a Manim key-transposition animation):
+
+| Script | Re-derives / produces |
 |:--|:--|
-| `01_full_test_eval.py` | Table 1 (teacher-forcing full-test accuracy) |
+| `01_full_test_eval.py` | Teacher-forcing full-test accuracy |
 | `02_train_absolute_baseline.py` | Re-trains the absolute-pitch baseline |
-| `03_ablation_eval.py` | Table 3 (free-generation ablation) |
-| `04_voice_leading.py` | Table 5 (voice-leading statistics) |
-| `05_diversity.py` | Table 6 (diversity metrics) |
-| `06_key_detection_eval.py` | Section 4.8 (key detection accuracy) |
-| `07_standard_quality_metrics.py` | Table 4 (six standard metrics) |
-| `08_free_generation_eval.py` | Table 2 (free-generation accuracy) |
-| `09_chord_progression_sample.py` | Sample outputs for manual inspection |
+| `03_ablation_eval.py` | Free-generation ablation |
+| `04_voice_leading.py` | Voice-leading statistics |
+| `05_diversity.py` | Diversity metrics |
+| `06_key_detection_eval.py` | Key detection accuracy |
+| `07_free_generation_eval.py` | Free-generation accuracy |
+| `08_standard_metrics.py` | Six standard quality metrics |
+| `09_free_gen_ablation.py` | Free-generation ablation (full vs teacher-forced) |
+| `10_plot_loss_curves.py` | Loss-curve figure |
+| `11_plot_tonnetz_grid.py` | Tonnetz lattice figure (with chord labels) |
+| `12_plot_voice_leading.py` | Voice-leading comparison figure |
+| `13_plot_pipeline.py` | Inference-pipeline diagram |
+| `14_plot_architecture.py` | Model-architecture diagram |
+| `15_plot_chord_transitions.py` | Chord-transition heatmaps |
+| `16_tonnetz_animation.py` | Tonnetz key-transposition animation (Manim MP4) |
+| `17_chord_transition_stats.py` | Bootstrap CIs and JSD significance |
+| `18_chord_transition_temperature.py` | Temperature sweep over JSD |
+| `19_chord_transition_quality.py` | Per-position NLL (exploratory) |
+| `20_voice_leading_vs_temperature.py` | Per-progression voice leading vs T |
+| `21_chord_melody_fit.py` | Task-grounded chord-melody fit |
 
-### Headline results
+The nine evaluation scripts are the **headline reproducibles**: a
+reviewer can run any of them with the released checkpoints to
+re-derive the headline numbers reported in the companion ISMIR
+paper [@shen_chord_gpt_ismir]. Scripts 10–21 are the **paper-figure
+reproducibles**: they produce every figure in that paper from the
+JSON outputs of scripts 01–09 or directly from the checkpoints.
+All 21 scripts are documented inline with usage instructions.
+
+### Task-grounded evaluation
+
+The default evaluation protocol for melody-to-chord systems
+computes aggregate transition-distribution statistics over the
+generated progressions. While useful, these statistics do not
+condition on the input melody and can mask the user-facing quality
+of the output (a progression that matches GT frequencies by
+chance but ignores the melody is not useful).
+
+To address this, `experiments/scripts/21_chord_melody_fit.py`
+implements a task-grounded evaluation that, for every test
+melody:
+
+- Computes **chord-melody fit** (CMF): the proportion of melody
+  notes that are chord tones of the model's generated chord at
+  that frame.
+- Computes **per-progression voice leading** (VL): the mean
+  Tonnetz distance between consecutive chords in the *actually
+  generated* progression.
+
+These two metrics are reported at multiple sampling temperatures
+so that downstream users can pick a default temperature matching
+their preference for chord-melody fit vs progression smoothness.
+
+### Headline numbers
 
 The two checkpoints are trained with identical hyperparameters
-and architecture, differing only in the chord encoding scheme:
+and architecture, differing only in the chord encoding scheme.
+Headline numbers (full analysis in the companion ISMIR paper
+[@shen_chord_gpt_ismir]):
 
 | Model | Best val loss | Teacher-forcing root ACC | Free-generation root ACC |
 |:--|--:|--:|--:|
-| Tonnetz (this paper) | 0.2610 | 0.9479 | 0.3303 |
+| Tonnetz (this paper) | **0.2610** | **0.9479** | **0.3303** |
 | Absolute-pitch baseline | 0.3242 | 0.9379 | 0.0933 |
 | Δ (Tonnetz − Absolute) | −0.0632 | +0.0100 | **+0.2371** |
 
 The 23-fold amplification of the Tonnetz advantage between
 teacher forcing and free generation is the central empirical
-finding of the project; a companion conference paper is in
-preparation.
+finding of the project.
 
 ### Reproducibility
 
 - Determinism: training is deterministic with `--seed` argument;
   the released checkpoints were trained with `--seed 0`.
 - Hardware: training completes in ~3 minutes on an NVIDIA A800
-  GPU; on a CPU the same script runs in ~45 minutes for 8 000
-  steps.
+  GPU; on a CPU the same script runs in ~45 minutes for 8 000 steps.
 - Software stack: Python ≥ 3.10, PyTorch ≥ 2.0, `musicpy ≥ 5.2`,
   `mido ≥ 1.3`. All dependencies are pinned in `requirements.txt`.
+- Hardware for the analyses in the companion paper: all 21
+  evaluation and visualisation scripts can be re-run on a single
+  Apple-silicon laptop with PyTorch's MPS backend in under 30
+  minutes total.
 
 ## Software Availability
 
@@ -297,6 +368,8 @@ preparation.
 - **Programming language**: Python ≥ 3.10
 - **Operating system**: cross-platform (tested on macOS 14 and
   Ubuntu 22.04)
+- **Companion paper**: detailed experimental analysis is in the
+  companion ISMIR 2027 paper [@shen_chord_gpt_ismir].
 
 ## AI Usage Disclosure
 
@@ -308,22 +381,30 @@ development of Chord-GPT:
 - **Tool use**: Large language models (ChatGPT / Claude) were
   used for *some* code refactoring suggestions, generating
   initial drafts of unit-test scaffolding, copy-editing the
-  Markdown documentation, and drafting prose in `paper-joss.md`
-  and `paper-ismir.md`. The model code in `src/model.py`,
+  Markdown documentation, drafting prose in `paper-joss.md` and
+  `paper-ismir.md`, and producing the visualisations (PNG / SVG /
+  MP4 figures) and matplotlib analysis scripts in
+  `experiments/scripts/10–21_*.py`. The model code in `src/model.py`,
   `src/tonnetz.py`, `src/key_detector.py`, and `src/chord_vocab.py`
   was authored by hand based on the music-theoretic design
   described in `docs/TONNETZ_DESIGN.md`.
-- **Nature and scope**: AI assistance was limited to local
-  refactoring (e.g., reshaping a function signature) and prose
-  polish. All design decisions (Tonnetz coordinate choice,
-  three-component linearisation, K-S profile selection, training
-  hyperparameter selection) were made by the human author based
-  on the music-theory literature and empirical experimentation.
+- **Nature and scope**: AI assistance covered (a) writing the
+  12 visualisation scripts (`experiments/scripts/10–21_*.py`),
+  (b) drafting the figure captions and statistical analysis
+  prose in the companion ISMIR paper, and (c) iterative
+  editing of the video-script and B-station titles during the
+  public-release preparation. All design decisions (Tonnetz
+  coordinate choice, three-component linearisation, K-S profile
+  selection, evaluation-metric selection, default sampling
+  temperature) were made by the human author based on the
+  music-theory literature and empirical experimentation.
 - **Confirmation of review**: every AI-suggested change was
   reviewed, edited, and validated by the human author. All
-  evaluative claims in this paper (accuracy numbers, ablation
-  results, qualitative chord-progression assessments) were
-  verified against the actual experimental outputs.
+  evaluative claims in the companion ISMIR paper (accuracy
+  numbers, bootstrap CIs, JSD figures, chord-melody fit
+  percentages, voice-leading distances) were verified against
+  the actual experimental outputs by re-running the
+  corresponding evaluation scripts.
 
 ## Acknowledgements
 
@@ -336,7 +417,7 @@ project for chord-interval utilities.
 
 <!--
 Run: pandoc --cite --bibliography=paper.bib paper-joss.md -o paper-joss.pdf
-Or hand-render the 19 entries from paper.bib in the JOSS house style
+Or hand-render the entries from paper.bib in the JOSS house style
 (author-year-title-journal-DOI).
 The empty list below is the placeholder — fill before submission.
 -->
