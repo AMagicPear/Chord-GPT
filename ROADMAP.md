@@ -131,11 +131,11 @@ a "JOSS pending" disclosure in the ISMIR cover letter if needed.
       (Abstract → Introduction → Related Work → Method → Experiments
       → Discussion → Conclusion → References)
 - [x] Placeholders inserted for missing experiments (see
-      `paper-ismir.md` §4.9 "Cross-dataset validation (placeholder)",
-      §4.10 "Human listening study (placeholder)", §4.11 "Extended
-      Tonnetz ablation (placeholder)")
-- [x] Required additions drafted: Limitations (independent section),
-      Ethics Statement, Data & Code Availability, Acknowledgments
+      `paper-ismir.md` §6 Limitations items 1, 2, 9: Cross-dataset
+      validation, Human listening study, Extended Tonnetz ablation)
+- [x] Required additions drafted: Limitations (subsection of §6),
+      Ethics Statement, AI Usage Statement, Data & Code Availability,
+      Acknowledgments
 
 ### Required before submission
 
@@ -150,33 +150,103 @@ a "JOSS pending" disclosure in the ISMIR cover letter if needed.
 
 **Missing experiments (placeholders marked)**
 
-- [ ] **Cross-dataset validation** (§4.9 placeholder): evaluate the
-      Tonnetz model on **Wikifonia** or another lead-sheet corpus.
-      If neither is available, retrain on a *stratified* subset of
-      Hooktheory (e.g., split by tempo or decade) to demonstrate
-      generalisation. Add Table 7.
-- [ ] **Human listening study** (§4.10 placeholder): even a small
-      N=15 forced-choice A/B preference test (Tonnetz output vs
-      absolute baseline output) would lift the paper above the
-      current fully-computational evaluation. Add Figure 3 (rating
-      distributions).
-- [ ] **Extended Tonnetz ablation** (§4.11 placeholder): ablate the
-      F, C, and Q coordinates individually (e.g., F-only, F+C
-      without Q bucketing, F+C+Q full). Add Table 8 and a 2D
-      Tonnetz visualisation figure.
+The placeholders in `paper-ismir.md` §6 Limitations cover the three
+scientific must-haves for an ISMIR full paper. We split the work into
+three tiers based on impact and effort:
+
+**Tier 1 — high scientific value, addresses paper claims directly**
+
+- [ ] **JSB Chorales cross-dataset validation** (§6 Limitations item 1).
+      Train both Tonnetz and absolute-encoding models on the standard
+      JSB Chorales corpus (382 four-voice Bach chorales from
+      `czhuang/JSB-Chorales-dataset`, temporal resolutions quarter /
+      8th / 16th). Report root ACC under free generation. The
+      central question: **does the +23.7 pp Tonnetz advantage
+      transfer from Hooktheory pop to Bach chorales, or is it an
+      artefact of the pop-music training distribution?** Expected
+      effort: 4–6 weeks (data prep, retraining both models, eval).
+- [ ] **Wikifonia + AutoHarmonizer head-to-head** (§6 Limitations
+      item 1, follow-up). Train Tonnetz model on Wikifonia (4 689
+      lead sheets, same corpus as AutoHarmonizer's published 31.4 %
+      FG accuracy). Compare root ACC against AutoHarmonizer's
+      reported number using identical evaluation protocol. If we
+      beat 31.4 %, cite AutoHarmonizer as the strongest
+      published baseline. Expected effort: 3–4 weeks.
+- [ ] **MUSHRA-style listening study** (§6 Limitations item 2). The
+      paper's largest gap is the absence of subjective evaluation.
+      Use **ITU-R BS.1534-3 (MUSHRA)** methodology:
+      - Stimuli: 8–10 melodies × {Chord-GPT, AutoHarmonizer, ground
+        truth, hidden reference, low-anchor} conditions.
+      - Listeners: N = 15–20 (music students / amateur
+        instrumentalists with intermediate+ theory).
+      - Procedure: 0–100 continuous rating, hidden reference + low
+        anchor, post-hoc screen listeners who rate hidden reference
+        below 90 (MUSHRA disqualification rule).
+      - Analysis: paired t-test, Cohen's d.
+      - Tools: [webMUSHRA](https://github.com/audiolabs/webMUSHRA)
+        (browser-based, no custom GUI needed).
+      Expected effort: 6–8 weeks (IRB approval + recruitment + data
+      collection + analysis).
+
+**Tier 2 — architectural ablations (§6 Limitations item 9)**
+
+- [ ] **Extended Tonnetz ablation**. Train four variants on Hooktheory
+      with identical hyperparameters and architecture, differing only
+      in which Tonnetz coordinates are tokenised:
+      | Variant | Vocab | Tests |
+      |:--|--:|:--|
+      | F only | 13 | cycle-of-fifths geometry alone |
+      | F + C | 65 | the (F, C) plane without quality |
+      | F + Q | 208 | without the C coordinate (Neo-Riemannian R) |
+      | F + C + Q | 1 040 | full model (current) |
+      Expected: F+Q to underperform on minor-key progressions (C
+      encodes parallel/relative minor); F-only to underperform
+      everywhere. Add Table (replace placeholder Table) and a 2D
+      Tonnetz visualisation figure with predicted transitions plotted
+      as arrows. Effort: 3–4 weeks.
+- [ ] **Model scaling sweep**. Train three configurations with
+      different parameter counts:
+      | Config | Layers | Heads | Emb | Approx params |
+      |:--|--:|--:|--:|--:|
+      | Tiny | 2 | 2 | 64 | ~150 K |
+      | Current | 4 | 4 | 128 | ~967 K |
+      | Large | 6 | 6 | 256 | ~5 M |
+      Train all three on Hooktheory, plot TF accuracy / FG root ACC /
+      VL against parameter count. Directly probes the "compact
+      language" hypothesis in §5 Discussion. Effort: 2–3 weeks.
+
+**Tier 3 — polish (nice to have, not blocking)**
+
+- [ ] **DeepBach comparison**. Run trained Tonnetz model on JSB
+      Chorales test split and compare against DeepBach's published
+      ~50 % accuracy on the same corpus. Effort: 1 week.
+- [ ] **AccoMontage2 comparison**. Cite the AccoMontage2 paper
+      (Chinese harmonization+arrangement system with published
+      listening test) as a methodological reference for MUSHRA design
+      and as a peer system to compare against. Effort: half a day.
+
+**Optional follow-ups**
+
+- [ ] **Modulation handling**. Add a key-change token (e.g.,
+      AutoHarmonizer's `<KEY_CHANGE>` marker) to support mid-song
+      modulations. Removes one explicit limitation. Effort: 2–3
+      weeks.
+- [ ] **Genre robustness**. Test on stratified Hooktheory subsets
+      (pre-2000 vs post-2010; major-key only vs minor-key only). No
+      new training required, just sliced evaluation. Effort: 1 week.
 
 **Writing**
 
-- [ ] Promote Limitations to a standalone section (currently embedded
-      in the Limitations section of `paper-ismir.md`)
-- [ ] Add Ethics & Broader Impact section
-- [ ] Add Data & Code Availability section (link to GitHub repo
-      + Zenodo + HuggingFace if checkpoints are uploaded there)
-- [ ] Verify page budget fits ISMIR template (typically 6 pages
-      + references; up to 8 with appendices)
+- [ ] Verify page budget fits ISMIR template (6 pages scientific
+      content + N pages for references / ethics / AI usage /
+      acknowledgements; ethics + AI usage do NOT count toward the 6)
 - [ ] Convert `[@key]` citations to the chosen bibliography style
       (ISMIR 2025 used a custom ACM-style; check ISMIR 2027 template
       when published)
+- [ ] Replace the two `[TODO: Zenodo DOI]` placeholders in
+      `paper-joss.md` with the actual DOI after Zenodo upload
+- [ ] Final read-through: ensure §6 Limitations' 9 items match the
+      experimental coverage (no claim without supporting result)
 
 ### Submission checklist
 
@@ -193,15 +263,15 @@ a "JOSS pending" disclosure in the ISMIR cover letter if needed.
 
 | Month | Milestone |
 |:--|:--|
-| 2026-08 | Cross-dataset experiments running |
-| 2026-09 | Human listening study designed, recruited |
-| 2026-10 | Human study complete, all 3 placeholders filled in |
-| 2026-11 | First full draft of `paper-ismir.md` |
-| 2026-12 | Internal review, paper tightened to page budget |
-| 2027-01 | Pre-submission sanity check with external reader |
+| 2026-08 | JSB Chorales cross-dataset training running (Tier 1); GitHub repo flipped to private for double-blind prep |
+| 2026-09 | JSB results in; Wikifonia training running; MUSHRA study designed + listeners recruited |
+| 2026-10 | AutoHarmonizer comparison complete; MUSHRA data collection; Extended Tonnetz ablation (Tier 2); scaling sweep running |
+| 2026-11 | All Tier 1 + Tier 2 results integrated into `paper-ismir.md`; first full draft with numbers in place |
+| 2026-12 | Internal review; paper tightened to 6-page scientific budget |
+| 2027-01 | Pre-submission sanity check with external reader (an ISMIR-aware collaborator if available) |
 | 2027-02 | Camera-ready practice run (timing the abstract deadline) |
-| 2027-03 | Final draft, supplementary material prepared |
-| **2027-04** | **Submit to ISMIR 2027** |
+| 2027-03 | Final draft, supplementary material (audio samples + Tonnetz visualisations) prepared |
+| **2027-04** | **Submit to ISMIR 2027** (double-blind PDF, GitHub repo private, supp material without GitHub URL) |
 
 ---
 
@@ -242,31 +312,77 @@ component is audio→MIDI transcription.
 
 ## Long-term research directions
 
+These are directions beyond the current ISMIR 2027 submission. They
+are not required for camera-ready but several could become follow-up
+papers or thesis chapters.
+
+### Subjective evaluation methodology
+
+The MUSHRA-style listening study (§6.2) is the most novel
+contribution we can add, but it is also the most expensive. A
+broader follow-up could formalise the **metric–perception gap** in
+melody harmonisation: which computational metrics (CTnCTR, PCS,
+JSD, VL) actually predict listener preference, and which are
+misleading. This is open ground in MIR and would be a contribution
+in its own right.
+
+### Model scaling and the compact-language hypothesis
+
+The scaling sweep (Tier 2) will tell us whether the ~1 M parameter
+configuration is in the right regime. A follow-up paper could map
+out the full scaling curve on multiple datasets (Hooktheory, JSB,
+Wikifonia) and quantify "how small is small enough?" for music
+generation. This would generalise the "compact language" argument
+currently buried in §5 Discussion into a standalone empirical claim.
+
 ### Tonnetz-aware loss
 
 Current model uses standard cross-entropy over the chord vocabulary.
 An alternative: add a loss term that penalises predicted chord positions
 that are "far" in Tonnetz space from the previous chord (encourages
-smooth voice leading). This is the most musicologically meaningful
-inductive bias but requires custom loss implementation.
+smooth voice leading). The §4.7 task-grounded evaluation already
+shows that the model achieves *better* voice leading than ground
+truth without this loss; a follow-up could test whether an explicit
+loss term helps or hurts. Risk: it might over-constrain the model
+into too-strict voice leading, killing the cadential motion that
+makes GT interesting.
 
 ### Multi-key training
 
 Mix in some songs with mid-song modulations. The current model assumes
 one tonic per song; modulation would require a key-change token (e.g.,
-AutoHarmonizer's `<KEY_CHANGE>` marker).
+AutoHarmonizer's `<KEY_CHANGE>` marker). The Tonnetz encoding makes
+this particularly natural — a key change is just an additive shift
+in (F, C) space.
 
 ### Continuous Tonnetz
 
 Replace the discrete 13×5×16 token grid with a continuous (F, C, Q)
 embedding. The chord token becomes a learned linear projection of these
-coordinates. More flexible, but harder to decode back to MIDI.
+coordinates. This combines the geometric inductive bias of Tonnetz
+with the representational flexibility of continuous embeddings, à
+la Aminian et al. 2020 (which used 20-D MDS embeddings for
+*next-chord* prediction but for a predictive LSTM, not a generative
+Transformer). More flexible, but harder to decode back to MIDI.
 
 ### Decoder-only → encoder-decoder
 
 Currently a single decoder sees the melody as conditioning. An
 encoder-decoder (encoder for melody, decoder for chord progression)
-might allow better generalisation across keys.
+might allow better generalisation across keys and longer contexts,
+especially when the decoder's self-attention budget is split
+between melody recall and chord prediction. The risk is increased
+parameter count, which would undercut the "compact language"
+narrative.
+
+### Cross-cultural corpora
+
+Hooktheory is overwhelmingly Anglophone pop. Wikifonia adds some
+jazz and Latin. JSB Chorales adds Baroque counterpoint. A
+cross-cultural study (e.g., adding traditional Chinese or Indian
+melodies) would stress-test the Tonnetz encoding's universality
+as a music-theoretic prior versus a Western-common-practice
+artefact.
 
 ---
 
