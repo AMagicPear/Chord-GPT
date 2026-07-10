@@ -30,7 +30,7 @@ from src.melody_parser import (
 from src.model import GPTConfig, ChordGPT
 
 # Absolute-vocab helpers for the baseline model
-from experiments.scripts._absolute_vocab import (
+from experiments._absolute_vocab import (
     INTERVAL_VOCAB_SIZE,
     CHORD_TOKEN_OFFSET as ABS_CHORD_OFFSET,
     CHORD_VOCAB_END as ABS_CHORD_VOC_END,

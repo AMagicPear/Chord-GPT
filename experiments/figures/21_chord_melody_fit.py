@@ -333,12 +333,19 @@ def main() -> int:
     out_json.write_text(json.dumps(summary, indent=2))
     print(f"\n✓ Wrote: {out_json}")
 
-    # ---- Plot -----------------------------------------------------------
+    do_plot(summary)
+    return 0
+
+
+# ---- Plot functions ----------------------------------------------------------------
+
+def do_plot(summary: dict):
+    """Render chord_melody_fit.png from a summary dict (either freshly
+    computed or loaded from the cached JSON)."""
     Ts = sorted(summary["by_t"].keys(), key=float)
     cmf_pred = [summary["by_t"][T]["cmf_pred"] * 100 for T in Ts]
-    cmf_gt   = [summary["by_t"][T]["cmf_gt"] * 100 for T in Ts]
-    coverage = [summary["by_t"][T]["coverage"] * 100 for T in Ts]
-    vl       = [summary["by_t"][T]["vl_mean"] for T in Ts]
+    cmf_gt = [summary["by_t"][T]["cmf_gt"] * 100 for T in Ts]
+    vl = [summary["by_t"][T]["vl_mean"] for T in Ts]
 
     fig, axes = plt.subplots(1, 3, figsize=(17, 6))
 
@@ -346,35 +353,32 @@ def main() -> int:
     ax = axes[0]
     ax.plot([float(T) for T in Ts], cmf_pred, "-o", color="#1f77b4",
             lw=2, ms=8, label="Model (generated chords)")
-    ax.axhline(cmf_gt[0], color="#d6604d", linestyle="--", lw=1.5,
-               label=f"GT chords (baseline, ~{cmf_gt[0]*100:.1f}%)")
-    # Annotate model vs GT gap
+    ax.axhline(cmf_gt[0], color="#d6604d", linestyle="--", lw=2.0,
+               label=f"GT chords ({cmf_gt[0]:.1f}%)")
     avg_cmf = float(np.mean(cmf_pred))
-    ax.text(0.5, 0.05,
+    ax.text(0.02, 0.97,
             f"Model CMF ≈ {avg_cmf:.1f}% (stable across T)\n"
             f"GT CMF = {cmf_gt[0]:.1f}%\n"
             f"Model is BETTER than GT at melody-fit!",
-            transform=ax.transAxes, ha="center", va="bottom",
-            fontsize=9.5, fontweight="bold", color="#0b3d91",
-            bbox=dict(boxstyle="round,pad=0.4", facecolor="#fffacd",
-                      edgecolor="#0b3d91", lw=1))
+            transform=ax.transAxes, ha="left", va="top",
+            fontsize=9, color="#0b3d91",
+            bbox=dict(boxstyle="round,pad=0.35", facecolor="#fffacd",
+                      edgecolor="#0b3d91", lw=1, alpha=0.95))
     ax.set_xlabel("Sampling temperature", fontsize=11)
     ax.set_ylabel("% melody notes that are chord-tones", fontsize=10)
     ax.set_title("Chord-melody fit (CMF)\n"
                  "the actual task: do chords fit the melody?",
                  fontsize=10, pad=8)
-    ax.legend(loc="lower right", fontsize=9)
+    ax.legend(loc="lower right", fontsize=9, framealpha=0.95)
     ax.grid(alpha=0.3, linestyle="--")
-    # Tight y-range so variation is visible
     all_vals = cmf_pred + cmf_gt
-    pad = 2.0
+    pad = 2.5
     ax.set_ylim(min(all_vals) - pad, max(all_vals) + pad)
 
     # Panel 2: Per-progression voice leading — focus on variation
     ax = axes[1]
     ax.plot([float(T) for T in Ts], vl, "-o", color="#9467bd",
             lw=2.5, ms=10)
-    # GT baseline (computed in script 20)
     gt_vl_baseline = 2.816
     ax.axhline(gt_vl_baseline, color="#d6604d", linestyle="--", lw=1.5,
                label=f"GT voice leading = {gt_vl_baseline:.2f}")
@@ -384,8 +388,9 @@ def main() -> int:
     ax.annotate(f"smoothest at T = {Ts[k_min]}\n"
                 f"VL = {vl[k_min]:.3f}",
                 xy=(float(Ts[k_min]), vl[k_min]),
-                xytext=(float(Ts[k_min]) + 0.3, vl[k_min] - 0.15),
+                xytext=(float(Ts[k_min]) + 0.15, vl[k_min] + 0.08),
                 fontsize=9.5, fontweight="bold", color="#5e3a87",
+                ha="left",
                 arrowprops=dict(arrowstyle="->", color="#5e3a87"))
     ax.set_xlabel("Sampling temperature", fontsize=11)
     ax.set_ylabel("Mean Tonnetz distance per consecutive chord pair", fontsize=10)
@@ -402,8 +407,10 @@ def main() -> int:
     sc = ax.scatter(vl, cmf_pred, s=80, c=[float(T) for T in Ts],
                     cmap="viridis", edgecolor="black", lw=0.5)
     for T, v, c in zip(Ts, vl, cmf_pred):
-        ax.annotate(f"{T}", (v, c), xytext=(v + 0.02, c + 0.5), fontsize=9)
-    plt.colorbar(sc, ax=ax, label="temperature")
+        ax.annotate(f"{T}", (v, c),
+                    xytext=(4, 4), textcoords="offset points",
+                    fontsize=8, color="#222")
+    plt.colorbar(sc, ax=ax, label="temperature", pad=0.02)
     ax.set_xlabel("Voice-leading distance (smoothness)", fontsize=10)
     ax.set_ylabel("Chord-melody fit (%)", fontsize=10)
     ax.set_title("Pareto view\n"
@@ -420,8 +427,22 @@ def main() -> int:
     fig.savefig(out_png, dpi=300, bbox_inches="tight", facecolor="white")
     print(f"✓ Wrote: {out_png}")
 
+
+def plot_only() -> int:
+    """Load cached JSON and re-render the figure (no model inference)."""
+    json_path = OUT_DIR / "chord_melody_fit.json"
+    if not json_path.exists():
+        print(f"ERROR: {json_path} not found — run without --plot-only first")
+        return 1
+    with json_path.open() as f:
+        summary = json.load(f)
+    print(f"Loaded cached data ({summary['by_t']['0.0']['n_songs']} songs)")
+    do_plot(summary)
     return 0
 
 
 if __name__ == "__main__":
+    if "--plot-only" in sys.argv:
+        sys.argv.remove("--plot-only")
+        raise SystemExit(plot_only())
     raise SystemExit(main())

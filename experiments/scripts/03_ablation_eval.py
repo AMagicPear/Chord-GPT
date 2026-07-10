@@ -54,7 +54,7 @@ from src.model import GPTConfig, ChordGPT
 
 
 # Import absolute baseline helpers
-from experiments.scripts._absolute_vocab import (
+from experiments._absolute_vocab import (
     INTERVAL_VOCAB_SIZE,
     MEL_REST as ABS_MEL_REST,
     MELODY_TOKEN_OFFSET as ABS_MELODY_OFFSET,

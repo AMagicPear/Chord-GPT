@@ -30,15 +30,14 @@ Tonnetz visualisations).
 
 | Script | Re-derives |
 |:--|:--|
-| `01_full_test_eval.py`        | Teacher-forcing full-test accuracy (`paper-ismir.md` §4.2) |
 | `02_train_absolute_baseline.py` | Re-trains the chromatic-pitch baseline |
-| `03_ablation_eval.py`         | Free-generation ablation, Tonnetz vs absolute (`§4.4`) |
-| `04_voice_leading.py`         | Voice-leading statistics (`§4.6`) |
-| `05_diversity.py`             | Diversity metrics (`§4.7`) |
-| `06_key_detection_eval.py`    | Key detection accuracy (`§4.8`) |
-| `07_free_generation_eval.py`  | Free-generation accuracy across temperatures (`§4.3`) |
-| `08_standard_metrics.py`      | Six standard melody/chord quality metrics (`§4.5`) |
-| `09_free_gen_ablation.py`     | Free-generation ablation, full vs teacher-forced (`§4.4`) |
+| `03_ablation_eval.py`         | Free-generation ablation, Tonnetz vs absolute (`§4.2`) |
+| `04_voice_leading.py`         | Voice-leading statistics (`§4.3`, `§4.4`) |
+| `05_diversity.py`             | Diversity metrics (`§4.4`) |
+| `06_key_detection_eval.py`    | Key detection accuracy (`§4.6`) |
+| `07_free_generation_eval.py`  | Free-generation accuracy across temperatures (`§4.5`) |
+| `08_standard_metrics.py`      | Six standard melody/chord quality metrics (`§4.3`) |
+| `09_free_gen_ablation.py`     | Free-generation ablation, full vs teacher-forced (`§4.2`) |
 
 ### 10–21: Paper-figure and analysis reproducibles
 
@@ -61,17 +60,17 @@ Tonnetz visualisations).
 
 Each script is self-contained and produces a JSON or PNG/SVG/MP4 in
 `results/`. Every script that needs PyTorch accepts the standard
-`--device` flag (CUDA / MPS / CPU); with MPS, all 21 scripts run on a
+`--device` flag (CUDA / MPS / CPU); with MPS, all 20 scripts run on a
 single Apple-silicon laptop in under 30 minutes total.
 
 ```bash
-# Re-derive a headline number (example: full test eval)
+# Re-derive a headline number (example: standard metrics)
 uv run --with torch --with musicpy --with mido --with numpy \
-    python experiments/scripts/01_full_test_eval.py
+    python experiments/scripts/08_standard_metrics.py
 
 # Re-render a paper figure (example: loss curves)
 uv run --with matplotlib --with numpy \
-    python experiments/scripts/10_plot_loss_curves.py
+    python experiments/figures/10_plot_loss_curves.py
 ```
 
 After running an experiment, copy its key numbers into

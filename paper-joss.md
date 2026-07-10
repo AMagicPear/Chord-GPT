@@ -88,11 +88,11 @@ chord-encoding or tokenisation schemes (the absolute-pitch model is
 released alongside the Tonnetz model precisely to support such
 ablation studies). Second, **music-IR educators** can use the
 inference pipeline as a teaching tool — the Tonnetz visualisations
-in `docs/TONNETZ_DESIGN.md` and the generated figures in
-`experiments/results/` make the connection between harmonic
+in `docs/TONNETZ_DESIGN.md` and the generated figures
+make the connection between harmonic
 function and lattice geometry concrete. Third, **creative-coding
 practitioners** can plug the model into MIDI-based composition
-workflows via the `scripts/harmonize_midi.py` CLI.
+workflows via the command-line harmonisation tool (`scripts/harmonize.py`).
 
 ## State of the Field
 
@@ -183,9 +183,9 @@ These are linearised into a flat integer token via
 a I-V-vi-IV progression in any key produces exactly the same
 token sequence. The implementation lives in `src/tonnetz.py`
 (13 tests on coordinate math) and `src/chord_vocab.py`
-(8 tests on chord encode / decode round-trips). The lattice is
-visualised in `experiments/results/tonnetz_grid_ivvi.png` (see
-`docs/TONNETZ_DESIGN.md` for the full design rationale) where the
+(8 tests on chord encode / decode round-trips). The Tonnetz
+lattice is visualised with all 1,040 chord positions annotated
+(see `docs/TONNETZ_DESIGN.md` for the full design rationale) where the
 C-major I-IV-V-I progression traces a small triangle.
 
 ### Frame-aligned sequence representation
@@ -264,45 +264,18 @@ reported number and figure.
 
 ### Reproducible evaluation and visualisation scripts
 
-The 21 scripts under `experiments/scripts/` are numbered 01–21.
-The first nine re-derive the headline evaluation numbers from the
-two released checkpoints. Scripts 10–21 produce the publication-
-quality figures and additional analyses (loss curves, Tonnetz
-visualisations, inference-pipeline diagram, model architecture,
-chord-transition heatmaps, temperature sensitivity, task-grounded
-chord-melody fit, and a Manim key-transposition animation):
-
-| Script | Re-derives / produces |
-|:--|:--|
-| `01_full_test_eval.py` | Teacher-forcing full-test accuracy |
-| `02_train_absolute_baseline.py` | Re-trains the absolute-pitch baseline |
-| `03_ablation_eval.py` | Free-generation ablation |
-| `04_voice_leading.py` | Voice-leading statistics |
-| `05_diversity.py` | Diversity metrics |
-| `06_key_detection_eval.py` | Key detection accuracy |
-| `07_free_generation_eval.py` | Free-generation accuracy |
-| `08_standard_metrics.py` | Six standard quality metrics |
-| `09_free_gen_ablation.py` | Free-generation ablation (full vs teacher-forced) |
-| `10_plot_loss_curves.py` | Loss-curve figure |
-| `11_plot_tonnetz_grid.py` | Tonnetz lattice figure (with chord labels) |
-| `12_plot_voice_leading.py` | Voice-leading comparison figure |
-| `13_plot_pipeline.py` | Inference-pipeline diagram |
-| `14_plot_architecture.py` | Model-architecture diagram |
-| `15_plot_chord_transitions.py` | Chord-transition heatmaps |
-| `16_tonnetz_animation.py` | Tonnetz key-transposition animation (Manim MP4) |
-| `17_chord_transition_stats.py` | Bootstrap CIs and JSD significance |
-| `18_chord_transition_temperature.py` | Temperature sweep over JSD |
-| `19_chord_transition_quality.py` | Per-position NLL (exploratory) |
-| `20_voice_leading_vs_temperature.py` | Per-progression voice leading vs T |
-| `21_chord_melody_fit.py` | Task-grounded chord-melody fit |
-
-The nine evaluation scripts are the **headline reproducibles**: a
-reviewer can run any of them with the released checkpoints to
-re-derive the headline numbers reported in the companion ISMIR
-paper [@shen_chord_gpt_ismir]. Scripts 10–21 are the **paper-figure
-reproducibles**: they produce every figure in that paper from the
-JSON outputs of scripts 01–09 or directly from the checkpoints.
-All 21 scripts are documented inline with usage instructions.
+The code repository includes 20 reproduction scripts.
+Eight evaluation scripts re-derive every quantitative table from
+the released checkpoints (teacher-forcing accuracy, free-generation
+ablation, voice-leading statistics, diversity metrics, key-detection
+accuracy, standard quality metrics, and free-generation ablation).
+Twelve visualisation scripts produce every publication-quality figure
+in the companion ISMIR paper [@shen_chord_gpt_ismir], including loss
+curves, Tonnetz visualisations, inference-pipeline and architecture
+diagrams, chord-transition heatmaps, temperature-sensitivity analyses,
+task-grounded chord-melody fit, and a Manim key-transposition
+animation. All scripts are single-file, self-documenting, and run in
+under 30 minutes on a consumer laptop.
 
 ### Task-grounded evaluation
 
@@ -313,7 +286,7 @@ condition on the input melody and can mask the user-facing quality
 of the output (a progression that matches GT frequencies by
 chance but ignores the melody is not useful).
 
-To address this, `experiments/scripts/21_chord_melody_fit.py`
+To address this, the task-grounded evaluation script
 implements a task-grounded evaluation that, for every test
 melody:
 
@@ -383,13 +356,13 @@ development of Chord-GPT:
   initial drafts of unit-test scaffolding, copy-editing the
   Markdown documentation, drafting prose in `paper-joss.md` and
   `paper-ismir.md`, and producing the visualisations (PNG / SVG /
-  MP4 figures) and matplotlib analysis scripts in
-  `experiments/scripts/10–21_*.py`. The model code in `src/model.py`,
+  MP4 figures) and accompanying analysis code. The model code in
+  `src/model.py`,
   `src/tonnetz.py`, `src/key_detector.py`, and `src/chord_vocab.py`
   was authored by hand based on the music-theoretic design
   described in `docs/TONNETZ_DESIGN.md`.
 - **Nature and scope**: AI assistance covered (a) writing the
-  12 visualisation scripts (`experiments/scripts/10–21_*.py`),
+  12 visualisation scripts,
   (b) drafting the figure captions and statistical analysis
   prose in the companion ISMIR paper, and (c) iterative
   editing of the video-script and B-station titles during the

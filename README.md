@@ -69,14 +69,14 @@ python -m src.train --data-kind unified --steps 8000 \
     --block-size 256 --patience 5
 
 # harmonise a MIDI melody (defaults: temp=1.0, top-k=40, num-bars=auto)
-python scripts/harmonize_midi.py --midi path/to/melody.mid
+python scripts/harmonize.py --midi path/to/melody.mid
 
 # 30-second tour from this repo's own bundled example:
 bash examples/reproduce.sh
 
 # Re-derive every paper figure from the released checkpoints:
 #   experiments/scripts/01–09 → headline numbers
-#   experiments/scripts/10–21 → figures and additional analyses
+#   experiments/figures/10–21 → figures and additional analyses
 # Each script is a single-file uv-runnable command — see the docstring
 # of each script for its exact uv invocation.
 ```
@@ -102,8 +102,8 @@ commands in that file).
 | Best val loss (absolute baseline)   | 0.3242 (8K steps) |
 
 The **task-grounded** numbers (CMF and per-progression VL) are
-produced by `experiments/scripts/21_chord_melody_fit.py` and are
-the user-facing quality metrics — see `paper-ismir.md` §4.12 for
+produced by `experiments/figures/21_chord_melody_fit.py` and are
+the user-facing quality metrics — see `paper-ismir.md` §4.4 for
 the analysis. The recommended default sampling temperature is
 **T = 0.3**, which maximises voice-leading smoothness without
 sacrificing chord-melody fit.
@@ -121,11 +121,8 @@ src/
   train.py            Training loop with cosine LR + early stopping
 scripts/
   prepare_dataset.py    Hooktheory downloader/extractor
-  sample.py             Text-based chord progression sampler
-  evaluate.py           Frame-level chord accuracy evaluator
-  harmonize.py          CLI: text melody → chord progression
-  harmonize_midi.py     CLI: MIDI melody → 2-track MIDI melody+chord
-  evaluate_harmonize.py Frame-level harmonisation accuracy
+  evaluate.py           Model evaluator (--mode lm|harmonize)
+  harmonize.py          CLI: MIDI melody → 2-track MIDI melody+chord
 tests/
   test_tonnetz.py             13 tests on coordinate math
   test_key_detector.py        19 tests on K-S algorithm
@@ -137,13 +134,13 @@ docs/
   data-probe.md        Empirical scan of Hooktheory data shapes
 experiments/
   README.md            Experiment suite overview
-  scripts/             01_full_test_eval · 02_train_absolute_baseline
+  scripts/             02_train_absolute_baseline
                        03_ablation_eval · 04_voice_leading · 05_diversity
                        06_key_detection_eval · 07_free_generation_eval
                        08_standard_metrics · 09_free_gen_ablation
-                       (nine headline-evaluation scripts that re-derive
+                       (eight headline-evaluation scripts that re-derive
                         every paper table from the released checkpoints)
-                       10_plot_loss_curves
+  figures/             10_plot_loss_curves
                        11_plot_tonnetz_grid
                        12_plot_voice_leading
                        13_plot_pipeline
@@ -152,9 +149,11 @@ experiments/
                        16_tonnetz_animation        (Manim MP4)
                        17_chord_transition_stats   (bootstrap CIs, JSD)
                        18_chord_transition_temperature
-                       19_chord_transition_quality  (per-position NLL)
+                       19_chord_transition_quality   (per-position NLL)
                        20_voice_leading_vs_temperature
                        21_chord_melody_fit         (task-grounded CMF)
+                       (twelve paper-figure scripts that produce all
+                        PNG/SVG/MP4 deliverables from JSON results)
   results/             Per-experiment JSON + figure outputs
   PAPER_RESULTS.md     Aggregated tables for the JOSS submission
 examples/
@@ -178,7 +177,7 @@ baseline uses the classic `root_pitch_class * 95 + interval_code`
 tokenisation (vocabulary 1,205) and is the comparison condition for
 the ablation in `paper-ismir.md` §4.4 and the headline results above.
 The Tonnetz model is the default and is what
-`scripts/harmonize_midi.py` loads by default.
+`scripts/harmonize.py` loads by default.
 
 | Aspect                        | Absolute baseline                | Tonnetz (default)                |
 |:------------------------------|:---------------------------------|:---------------------------------|
@@ -206,7 +205,8 @@ The Tonnetz model is the default and is what
   evaluation): the model over-uses V → ii and under-uses the
   plagal cadence (IV → I), the Mixolydian ♭VII → I, and the
   modal-mixture moves I → ♭VI / I → ♭VII. See
-  `paper-ismir.md` §4.12 and §5.3 for the full analysis.
+  `paper-ismir.md` §4.3 (heatmap analysis) and §4.4
+  (task-grounded evaluation) for the full analysis.
 
 ## Citation
 

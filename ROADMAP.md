@@ -3,7 +3,8 @@
 > Current focus: **dual-track publication** —
 > JOSS (software paper, rolling) **and** ISMIR 2027 (research paper, ≈2027-04 deadline).
 > See `paper-joss.md` and `paper-ismir.md` for the two paper drafts.
-> `paper.md` remains the master narrative source.
+> `paper.md` has been removed (content was rolled into `paper-ismir.md`
+> and `paper-joss.md`).
 
 ---
 
@@ -25,7 +26,7 @@
 ## Why two papers, in this order
 
 `CITATION.cff` was originally set to target JOSS. After a closer look at
-the current `paper.md`, we realised it is already in **standard
+the original `paper.md`, we realised it is already in **standard
 conference-paper format** (Abstract / Introduction / Related Work /
 Method / Experiments / Discussion / Conclusion) and the strongest
 research claim — the 23× amplification of the Tonnetz advantage under
@@ -67,7 +68,7 @@ the pre-review screening gates.
 - [x] Identify JOSS 2026 scope update (human creativity + AI usage)
 - [x] Identify co-publication policy (explicitly allowed)
 - [x] Draft JOSS-format paper at `paper-joss.md`
-- [x] Identify that the current `paper.md` is already ISMIR-friendly
+- [x] Identify that the original `paper.md` was already ISMIR-friendly
 - [x] Draft ISMIR-format paper at `paper-ismir.md` with placeholders
       for missing experiments
 
@@ -167,7 +168,7 @@ a "JOSS pending" disclosure in the ISMIR cover letter if needed.
 **Writing**
 
 - [ ] Promote Limitations to a standalone section (currently embedded
-      in §5.3 of `paper.md`)
+      in the Limitations section of `paper-ismir.md`)
 - [ ] Add Ethics & Broader Impact section
 - [ ] Add Data & Code Availability section (link to GitHub repo
       + Zenodo + HuggingFace if checkpoints are uploaded there)
@@ -234,9 +235,8 @@ component is audio→MIDI transcription.
 
 | File | Audience | Format | Length target | Status |
 |:--|:--|:--|:--|:--|
-| `paper.md` | master narrative source | Standard conference | reference | stable |
 | `paper-joss.md` | JOSS reviewers + software users | JOSS software paper (Summary / Statement of Need / State of the Field / Quality Control) | short (≈ 8-12 pages rendered) | needs authors + References + Zenodo DOI |
-| `paper-ismir.md` | ISMIR reviewers | Conference paper (Abstract / Intro / Related / Method / Experiments / Discussion / Conclusion) + Limitations + Ethics + Data availability | 6-8 pages + refs | needs 3 placeholder experiments + double-blind sanitisation |
+| `paper-ismir.md` | ISMIR reviewers | Conference paper (Abstract / Intro / Related / Method / Experiments / Discussion / Conclusion) + Limitations + Ethics + AI Usage + Data availability | 6 pages scientific content + N pages refs | needs 3 placeholder experiments (in §6 Limitations) + double-blind sanitisation |
 
 ---
 
