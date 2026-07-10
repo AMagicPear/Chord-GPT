@@ -78,7 +78,7 @@ musical meaning** (a position in the lattice).
 
 The Hooktheory dataset stores melody `pitch_class` and chord
 `root_pitch_class` as **absolute MIDI pitch classes** (verified by
-inspection — see `docs/data-probe.md`).
+inspection of the corpus).
 
 For Tonnetz to work as intended, we need the Tonnetz axes to be
 **relative to the song's tonic**, not absolute. This requires:
