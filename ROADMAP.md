@@ -329,10 +329,11 @@ simultaneously to overlapping archival venues.
 
 ## Immediate Implementation Queue
 
-1. Define a versioned `ChordRepresentation` interface.
-2. Implement compact relative root-quality encoding without unused slots.
-3. Build the 2x2 absolute/relative dataset and training configuration matrix.
-4. Add experiment manifests, seed aggregation, and paired confidence
-   intervals.
-5. Regenerate corrected baseline metrics.
-6. Implement factorised chord heads, then C12 consistency loss.
+- [x] Define a versioned `ChordRepresentation` interface.
+- [x] Implement matched compact absolute/relative root-quality codecs.
+- [x] Build the aligned 2x2 sequence/configuration matrix and isolated cache
+      namespaces.
+- [ ] Connect the matrix to the shared trainer and run the three-seed sweep.
+- [ ] Add seed aggregation and paired confidence intervals.
+- [ ] Regenerate corrected baseline metrics.
+- [ ] Implement factorised chord heads, then C12 consistency loss.

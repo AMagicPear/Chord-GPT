@@ -70,6 +70,10 @@ python -m src.train --data-kind unified --steps 8000 \
     --n-layer 4 --n-head 4 --n-embd 128 --batch-size 32 \
     --block-size 256 --patience 5
 
+# inspect the planned Stage 1 melody-frame x chord-representation matrix
+# (writes metadata and cache namespaces only; it does not train a model)
+python -m src.representation_matrix --output /tmp/chord-gpt-stage1-matrix.json
+
 # harmonise a MIDI melody (defaults: temp=1.0, top-k=40, num-bars=auto)
 python scripts/harmonize.py --midi path/to/melody.mid
 
@@ -114,6 +118,9 @@ src/
   tonnetz.py          (F, C, Q) coordinate math + token encoding
   key_detector.py     Krumhansl-Schmuckler algorithm
   chord_vocab.py      Tonnetz-based chord vocab (encode/decode)
+  chord_representations.py  Versioned legacy hash and compact root-frame codecs
+  sequence_builder.py  Explicit melody-frame/chord-codec sequence builder
+  representation_matrix.py  Stage 1 2x2 manifest and cache isolation helpers
   melody_parser.py    Relative-pitch frame-aligned sequence builder
   dataset.py          Hooktheory loader with tonic extraction
   model.py            minGPT-style ChordGPT (vocab-agnostic)

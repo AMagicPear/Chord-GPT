@@ -58,6 +58,25 @@ Tonnetz visualisations).
 
 ## How to use
 
+### Stage 1 representation matrix
+
+The next-route Stage 1 controls melody reference frame and chord root frame
+independently. Its four cells pair absolute/relative melody with symmetric
+192-way compact absolute/relative-root chord codecs, sharing the same 16
+quality buckets and vocabulary layout. The historical 1140-way absolute hash
+codec remains available only for legacy checkpoint compatibility. No results
+have been produced by this scaffold. Generate or inspect the machine-readable
+three-seed plan with:
+
+```bash
+python -m src.representation_matrix \
+    --output /tmp/chord-gpt-stage1-matrix.json --split train
+```
+
+The manifest records all four cells, vocabulary layouts, representation
+versions, and cache namespaces. Sequence caches written through
+`src.representation_matrix` validate this metadata before loading.
+
 Each script is self-contained and produces a JSON or PNG/SVG/MP4 in
 `results/`. Every script that needs PyTorch accepts the standard
 `--device` flag (CUDA / MPS / CPU); with MPS, all 20 scripts run on a
