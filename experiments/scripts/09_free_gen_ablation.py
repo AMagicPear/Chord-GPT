@@ -24,6 +24,7 @@ import torch
 from src.chord_vocab import decode_chord
 from src.melody_parser import (
     CHORD_TOKEN_OFFSET,
+    CHORD_VOCAB_END,
     is_chord_token,
     song_to_unrolled_sequence,
 )
@@ -34,6 +35,7 @@ from experiments._absolute_vocab import (
     INTERVAL_VOCAB_SIZE,
     CHORD_TOKEN_OFFSET as ABS_CHORD_OFFSET,
     CHORD_VOCAB_END as ABS_CHORD_VOC_END,
+    song_to_unrolled_sequence_absolute,
 )
 
 import scripts.harmonize as _harm
@@ -99,7 +101,7 @@ def load_test_annotations(data_path="data/Hooktheory.json.gz",
     return out
 
 
-def build_input(song: dict, tonic: int) -> list[int]:
+def build_tonnetz_input(song: dict, tonic: int) -> list[int]:
     melody_notes = [{
         "onset": n["onset"], "offset": n["offset"],
         "octave": n.get("octave", 0),
@@ -113,6 +115,19 @@ def build_input(song: dict, tonic: int) -> list[int]:
     return song_to_unrolled_sequence(
         melody_notes, harmony, song["num_beats"],
         tonic_pitch_class=tonic,
+    )
+
+
+def build_absolute_input(song: dict, tonic: int) -> list[int]:
+    placeholder = [{
+        "onset": 0.0,
+        "offset": float(song["num_beats"]),
+        "root_pitch_class": tonic,
+        "root_position_intervals": [4, 3],
+        "inversion": 0,
+    }]
+    return song_to_unrolled_sequence_absolute(
+        song["melody"], placeholder, song["num_beats"]
     )
 
 
@@ -148,14 +163,16 @@ def score(gen_seq: list[int], gt_seq: list[int], mode: str = "tonnetz", tonic: i
         # Generated root (depends on model)
         if mode == "tonnetz":
             if not is_chord_token(gen_token):
-                continue
-            gen_root, gen_q, _ = decode_chord(gen_token - CHORD_TOKEN_OFFSET)
+                gen_root = None
+            else:
+                gen_root, _, _ = decode_chord(gen_token - CHORD_TOKEN_OFFSET)
         else:  # absolute
             if not (ABS_CHORD_OFFSET <= gen_token < ABS_CHORD_VOC_END):
-                continue
-            chord_id = gen_token - ABS_CHORD_OFFSET
-            gen_root = chord_id // INTERVAL_VOCAB_SIZE  # absolute pitch class
-            gen_root = (gen_root - tonic) % 12          # convert to relative
+                gen_root = None
+            else:
+                chord_id = gen_token - ABS_CHORD_OFFSET
+                gen_root = chord_id // INTERVAL_VOCAB_SIZE
+                gen_root = (gen_root - tonic) % 12
 
         n += 1
         if gen_root == gt_root:
@@ -174,7 +191,14 @@ def run_eval(model, songs, device, mode="tonnetz"):
     for song_id, song in songs:
         tonic = song["tonic"]
         try:
-            inp = build_input(song, tonic)
+            if mode == "tonnetz":
+                inp = build_tonnetz_input(song, tonic)
+                chord_offset = CHORD_TOKEN_OFFSET
+                chord_end = CHORD_VOCAB_END
+            else:
+                inp = build_absolute_input(song, tonic)
+                chord_offset = ABS_CHORD_OFFSET
+                chord_end = ABS_CHORD_VOC_END
             gt = build_gt(song, tonic)
         except Exception:
             continue
@@ -184,6 +208,8 @@ def run_eval(model, songs, device, mode="tonnetz"):
             gen = _harm.generate_melody_conditioned(
                 model, inp, device=device,
                 temperature=1e-5, top_k=None,
+                chord_token_offset=chord_offset,
+                chord_vocab_end=chord_end,
             )
         except Exception:
             continue
@@ -235,6 +261,11 @@ def main():
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w") as f:
         json.dump({
+            "protocol_version": 2,
+            "protocol": (
+                "autoregressive argmax; each model receives melody and chord "
+                "placeholders in its own training vocabulary"
+            ),
             "tonnetz_checkpoint": args.tonnetz_ckpt,
             "absolute_checkpoint": args.absolute_ckpt,
             "n_songs": args.n_songs,

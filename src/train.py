@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import random
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -130,6 +131,7 @@ def estimate_loss(
 def main() -> None:
     args = parse_args()
     torch.manual_seed(args.seed)
+    random.seed(args.seed)
 
     if args.block_size <= 0:
         args.block_size = _DEFAULT_BLOCK_SIZES[args.data_kind]

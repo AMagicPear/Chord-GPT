@@ -174,20 +174,18 @@ def compute_ctnctr(
     matches one of the chord's pitch classes (in absolute space).
     CTnCTR = chord_tones / total_melody_notes. Range: [0, 1].
     """
-    # Build a map: beat → chord pitch classes
-    chord_map: dict[int, set[int]] = {}
-    for onset, offset, token in chord_tokens:
-        pcs = chord_pitch_classes(token, tonic)
-        for beat in range(int(onset), int(offset)):
-            chord_map[beat] = pcs
-
     chord_tone_notes = 0
     total_notes = 0
     for note in melody:
         total_notes += 1
         pc = note.get("pitch_class", 0) % 12
-        beat = int(note.get("onset", 0.0))
-        if beat in chord_map and pc in chord_map[beat]:
+        note_onset = float(note.get("onset", 0.0))
+        pcs = next((
+            chord_pitch_classes(token, tonic)
+            for onset, offset, token in chord_tokens
+            if onset <= note_onset < offset
+        ), set())
+        if pc in pcs:
             chord_tone_notes += 1
 
     return chord_tone_notes / max(total_notes, 1)
@@ -243,25 +241,24 @@ def compute_pcs(
 def compute_mctd(
     melody: list[dict],
     chord_tokens: list[tuple[float, float, int]],
+    tonic: int,
 ) -> float:
     """Average semitone distance between melody note pitch classes and
     the chord root at each note onset. Lower = more consonant.
 
     Distance is computed on the circle of 12 pitch classes: min(|a-b|, 12-|a-b|).
     """
-    chord_map: dict[int, int] = {}
-    for onset, offset, token in chord_tokens:
-        root = chord_root(token)
-        for beat in range(int(onset), int(offset)):
-            chord_map[beat] = root
-
     total_dist = 0.0
     n = 0
     for note in melody:
         pc = note.get("pitch_class", 0) % 12
-        beat = int(note.get("onset", 0.0))
-        if beat in chord_map and chord_map[beat] >= 0:
-            root = chord_map[beat]
+        note_onset = float(note.get("onset", 0.0))
+        root = next((
+            (chord_root(token) + tonic) % 12
+            for onset, offset, token in chord_tokens
+            if onset <= note_onset < offset
+        ), -1)
+        if root >= 0:
             d = min(abs(pc - root), 12 - abs(pc - root))
             total_dist += d
             n += 1
@@ -439,11 +436,11 @@ def main() -> None:
         except Exception:
             continue
         gt_segments = extract_chord_segments(gt_seq, num_beats)
-        if len(gt_segments) < 2:
+        if not gt_segments:
             continue
         gt_metrics["ctnctr"] += compute_ctnctr(melody, gt_segments, tonic)
         gt_metrics["pcs"]   += compute_pcs(melody, gt_segments, tonic)
-        gt_metrics["mctd"]  += compute_mctd(melody, gt_segments)
+        gt_metrics["mctd"]  += compute_mctd(melody, gt_segments, tonic)
         gt_metrics["che"]   += compute_che(gt_segments)
         gt_metrics["cc"]    += compute_cc(gt_segments)
         gt_metrics["ctd"]   += compute_ctd(gt_segments)
@@ -491,11 +488,11 @@ def main() -> None:
             except Exception:
                 continue
             gen_segments = extract_chord_segments(gen_seq, num_beats)
-            if len(gen_segments) < 2:
+            if not gen_segments:
                 continue
             gen_metrics["ctnctr"] += compute_ctnctr(melody, gen_segments, tonic)
             gen_metrics["pcs"]   += compute_pcs(melody, gen_segments, tonic)
-            gen_metrics["mctd"]  += compute_mctd(melody, gen_segments)
+            gen_metrics["mctd"]  += compute_mctd(melody, gen_segments, tonic)
             gen_metrics["che"]   += compute_che(gen_segments)
             gen_metrics["cc"]    += compute_cc(gen_segments)
             gen_metrics["ctd"]   += compute_ctd(gen_segments)

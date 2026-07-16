@@ -325,6 +325,7 @@ def main():
 
     device = pick_device(args.device)
     torch.manual_seed(args.seed)
+    random.seed(args.seed)
     print(f"[train-absolute] device={device}")
 
     print("[train-absolute] loading datasets …")

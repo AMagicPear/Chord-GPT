@@ -2,7 +2,7 @@
 
 A small GPT-style Transformer that learns chord progressions from
 **Hooktheory's sheetsage** dataset (~21K pop songs) and harmonises user
-melodies in their actual musical key.
+melodies in a detected or manually specified musical key.
 
 > **Status:** the `tonnetz-embedding` work has been merged into `main` and is
 > the default branch. Chord tokens are positions in the Tonnetz lattice.
@@ -31,9 +31,11 @@ Tonnetz encodes chords as positions in a 2D lattice:
   A minor (vi)→ (F=+1, C=0)
 ```
 
-Voice leading = short paths in the lattice. The model learns ONE set of
-harmonic patterns; transposition is handled by adding the user's
-detected tonic at the boundary.
+The current model uses these coordinates to assign tonic-relative chord
+IDs. The main established inductive bias is key invariance: transposition
+is handled by adding the user's detected tonic at the boundary. A flat
+`nn.Embedding` does not itself preserve numeric token distance, so claims
+about a learned Tonnetz geometry require a factorised-embedding ablation.
 
 ## Architecture
 
@@ -75,7 +77,7 @@ python scripts/harmonize.py --midi path/to/melody.mid
 bash examples/reproduce.sh
 
 # Re-derive every paper figure from the released checkpoints:
-#   experiments/scripts/01–09 → headline numbers
+#   experiments/scripts/02–09 → training and headline evaluation
 #   experiments/figures/10–21 → figures and additional analyses
 # Each script is a single-file uv-runnable command — see the docstring
 # of each script for its exact uv invocation.
@@ -92,21 +94,18 @@ commands in that file).
 | Full test root ACC                  | **0.9479** |
 | Ablation: Tonnetz vs absolute exact | **+0.97 pp** |
 | Ablation: Tonnetz vs absolute root  | **+1.00 pp** |
-| Free-gen root ACC (Tonnetz / absolute) | **0.3303 / 0.0933** (≈3.5× advantage) |
-| Voice leading: model Tonnetz Δ (mean) | **2.66** (vs ground truth 2.73) |
-| Task-grounded CMF at T=0.3 (model / GT) | **40.9 % / 34.4 %** |
-| Task-grounded per-prog VL at T=0.3 (model / GT) | **2.45 / 2.82** |
+| Free-gen root ACC (relative / absolute pipeline) | **0.3226 / 0.1863** (+13.64 pp) |
 | Diversity: distinct-1 / self-BLEU-2 | 0.059 / 0.30 |
 | Melody-only key detection ACC       | 0.483 (exact) / 0.600 (±3 semitone) |
-| Best val loss (Tonnetz model)       | 0.2610 (8K steps) |
+| Best val loss (Tonnetz model)       | 0.2586 (8K steps) |
 | Best val loss (absolute baseline)   | 0.3242 (8K steps) |
 
-The **task-grounded** numbers (CMF and per-progression VL) are
-produced by `experiments/figures/21_chord_melody_fit.py` and are
-the user-facing quality metrics — see `paper-ismir.md` §4.4 for
-the analysis. The recommended default sampling temperature is
-**T = 0.3**, which maximises voice-leading smoothness without
-sacrificing chord-melody fit.
+The free-generation comparison was rerun with protocol v2: each model
+receives melody and chord placeholders in the vocabulary used during its
+own training. Earlier repository versions incorrectly fed Tonnetz-relative
+inputs to the absolute model and reported 0.0933 absolute accuracy. The
+task-grounded CMF/VL and transition statistics are being regenerated after
+the same audit and are not currently headline claims.
 
 ## Repo layout
 
@@ -164,14 +163,16 @@ examples/
   reproduce.py         CLI wrapper that re-runs the demo
   reproduce.sh         One-shot `bash examples/reproduce.sh`
 checkpoints/
-  best_unified.pt          Tonnetz model, val_loss 0.2610 (LFS-tracked)
+  best_unified.pt          Tonnetz model, val_loss 0.2586 (LFS-tracked)
   best_absolute_unified.pt Absolute baseline, val_loss 0.3242 (LFS-tracked)
 ```
 
 ## What's different from the chromatic baseline
 
-The repo ships two checkpoints, trained with identical architecture and
-hyperparameters and differing only in chord encoding. The "absolute"
+The repo ships two checkpoints trained with the same Transformer
+hyperparameters. The compared pipelines differ in both melody reference
+frame and chord vocabulary, so this is a relative-vs-absolute pipeline
+comparison rather than a chord-token-only ablation. The "absolute"
 baseline uses the classic `root_pitch_class * 95 + interval_code`
 tokenisation (vocabulary 1,205) and is the comparison condition for
 the ablation in `paper-ismir.md` §4.4 and the headline results above.
@@ -184,9 +185,9 @@ The Tonnetz model is the default and is what
 | Chord token                   | `root_pitch * 95 + quality` (1,205) | Tonnetz (F, C, Q) (1,040)         |
 | Key detection at inference    | none                             | Krumhansl-Schmuckler             |
 | Output key                    | arbitrary / wrong                | user's actual key                |
-| Best val loss (8K steps)      | 0.3242                           | **0.2610**                       |
+| Best val loss (8K steps)      | 0.3242                           | **0.2586**                       |
 | Test root ACC (full, teacher-forcing) | 0.9379                    | **0.9479**                       |
-| Free-generation root ACC (300 songs) | 0.0933                    | **0.3303** (≈23x advantage)      |
+| Free-generation root ACC (300 songs) | 0.1863                    | **0.3226** (+13.64 pp)           |
 
 ## Limitations
 

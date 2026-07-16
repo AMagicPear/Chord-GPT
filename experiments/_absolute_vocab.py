@@ -21,6 +21,9 @@ def _intervals_to_cumulative(intervals: list[int]) -> tuple[int, ...]:
 
 
 # Melody vocab (same layout as Tonnetz branch)
+BOS_TOKEN = 0
+EOS_TOKEN = 1
+BAR_TOKEN = 2
 MELODY_TOKEN_OFFSET = 4
 MELODY_OCTAVE_MIN = -2
 MELODY_OCTAVE_MAX = 2
@@ -34,6 +37,9 @@ CHORD_VOCAB_END = CHORD_TOKEN_OFFSET + CHORD_VOCAB_SIZE
 
 PAD_TOKEN = CHORD_VOCAB_END
 VOCAB_SIZE = PAD_TOKEN + 1
+
+FRAMES_PER_BEAT = 4
+FRAMES_PER_BAR = 16
 
 
 def melody_token_absolute(octave: int, pitch_class: int) -> int:
@@ -58,3 +64,45 @@ def encode_chord_absolute(raw_chord: dict) -> int | None:
         interval_code = (h % 94) + 1
     root_pitch = raw_chord["root_pitch_class"] % 12
     return root_pitch * INTERVAL_VOCAB_SIZE + interval_code
+
+
+def song_to_unrolled_sequence_absolute(
+    melody: list[dict],
+    chords: list[dict],
+    total_beats: int,
+) -> list[int]:
+    """Build the absolute-pitch sequence used by the baseline model."""
+    total_frames = max(1, int(total_beats * FRAMES_PER_BEAT))
+    melody_at_frame = [MEL_REST] * total_frames
+    for note in melody:
+        token = melody_token_absolute(
+            note.get("octave", 0), note.get("pitch_class", 0)
+        )
+        onset = int(note["onset"] * FRAMES_PER_BEAT)
+        offset = max(onset + 1, int(note["offset"] * FRAMES_PER_BEAT))
+        for frame in range(max(0, onset), min(total_frames, offset)):
+            melody_at_frame[frame] = token
+
+    chord_at_frame: list[int | None] = [None] * total_frames
+    for chord in chords:
+        token = encode_chord_absolute(chord)
+        onset = int(chord["onset"] * FRAMES_PER_BEAT)
+        offset = max(onset + 1, int(chord["offset"] * FRAMES_PER_BEAT))
+        for frame in range(max(0, onset), min(total_frames, offset)):
+            chord_at_frame[frame] = token
+
+    sequence = [BOS_TOKEN]
+    for frame_start in range(0, total_frames, FRAMES_PER_BAR):
+        if frame_start:
+            sequence.append(BAR_TOKEN)
+        frame_end = min(frame_start + FRAMES_PER_BAR, total_frames)
+        for melody_token, chord_token in zip(
+            melody_at_frame[frame_start:frame_end],
+            chord_at_frame[frame_start:frame_end],
+        ):
+            sequence.append(melody_token)
+            sequence.append(
+                MEL_REST if chord_token is None else chord_token + CHORD_TOKEN_OFFSET
+            )
+    sequence.append(EOS_TOKEN)
+    return sequence

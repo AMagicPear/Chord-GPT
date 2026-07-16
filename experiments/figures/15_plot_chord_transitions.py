@@ -111,7 +111,13 @@ def collect_model_transitions(model, vocab, device, n_songs: int = 200,
     """
     import torch  # local import — only needed when actually running
 
-    from src.melody_parser import song_to_unrolled_sequence, MELODY_TOKEN_OFFSET
+    from src.melody_parser import (
+        CHORD_TOKEN_OFFSET,
+        CHORD_VOCAB_END,
+        is_chord_token,
+        song_to_unrolled_sequence,
+    )
+    from scripts.harmonize import generate_melody_conditioned
 
     # 1. Load test set directly from the pkl cache (same source as GT)
     if test_data_paths is None:
@@ -148,9 +154,16 @@ def collect_model_transitions(model, vocab, device, n_songs: int = 200,
             if len(melody) < 4 or not harmony:
                 continue
 
+            placeholder = [{
+                "onset": 0.0,
+                "offset": float(song.get("num_beats", 16)),
+                "root_pitch_class": tonic,
+                "root_position_intervals": [4, 3],
+                "inversion": 0,
+            }]
             try:
                 seq = song_to_unrolled_sequence(
-                    melody, harmony, song.get("num_beats", 16),
+                    melody, placeholder, song.get("num_beats", 16),
                     tonic_pitch_class=tonic,
                 )
             except Exception:
@@ -158,27 +171,28 @@ def collect_model_transitions(model, vocab, device, n_songs: int = 200,
 
             # Truncate to model block size
             seq = seq[:block_size]
-            x = torch.tensor([seq], dtype=torch.long, device=device)
-
-            # Run model — get full logits at every position
             try:
-                logits, _ = model(x)
+                generated = generate_melody_conditioned(
+                    model,
+                    seq,
+                    device=device,
+                    temperature=1.0,
+                    top_k=40,
+                    chord_token_offset=CHORD_TOKEN_OFFSET,
+                    chord_vocab_end=CHORD_VOCAB_END,
+                )
             except Exception:
                 continue
-            preds = torch.argmax(logits[0], dim=-1).tolist()
 
-            # Walk through tokens, extract chord tokens (skip melody + special)
-            chord_tokens = []
-            for tok in preds:
-                if tok < MELODY_TOKEN_OFFSET:
-                    continue
-                chord_tokens.append(tok)
+            chord_tokens = [tok for tok in generated if is_chord_token(tok)]
 
             # Decode to relative roots
             rel_roots = []
             for ct in chord_tokens:
                 try:
-                    rel_root, _, _ = vocab.decode_chord(ct, scale_pitch=0)
+                    rel_root, _, _ = vocab.decode_chord(
+                        ct - CHORD_TOKEN_OFFSET, scale_pitch=0
+                    )
                     rel_roots.append(rel_root % 12)
                 except Exception:
                     continue

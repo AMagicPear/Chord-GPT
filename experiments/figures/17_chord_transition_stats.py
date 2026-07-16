@@ -60,24 +60,26 @@ def kl(p: np.ndarray, q: np.ndarray, eps: float = 1e-12) -> float:
 
 
 def jsd(p: np.ndarray, q: np.ndarray, eps: float = 1e-12) -> float:
-    """Jensen-Shannon divergence (symmetric, bounded)."""
+    """Macro-average row-wise Jensen-Shannon divergence in nats."""
     m = 0.5 * (p + q)
-    return 0.5 * (kl(p, m, eps) + kl(q, m, eps))
+    return 0.5 * (kl(p, m, eps) + kl(q, m, eps)) / p.shape[0]
 
 
 # ---- Bootstrap ------------------------------------------------------------
 def bootstrap_ci(counts: np.ndarray, n_boot: int = 2000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Resample with replacement n_boot times, return (low, mid, high) per cell."""
-    n = counts.sum()
-    if n == 0:
-        return np.zeros_like(counts), np.zeros_like(counts), np.zeros_like(counts)
-    flat = counts.flatten()
-    probs = flat / flat.sum() if flat.sum() > 0 else flat
-    samples = rng.multinomial(int(n), probs, size=n_boot)  # (n_boot, 144)
-    # Per cell: 2.5th / 50th / 97.5th percentile
-    lo = np.percentile(samples, 2.5, axis=0).reshape(counts.shape) / n
-    mid = np.percentile(samples, 50, axis=0).reshape(counts.shape) / n
-    hi = np.percentile(samples, 97.5, axis=0).reshape(counts.shape) / n
+    """Row-wise multinomial CIs for P(target | source)."""
+    lo = np.zeros_like(counts, dtype=np.float64)
+    mid = np.zeros_like(counts, dtype=np.float64)
+    hi = np.zeros_like(counts, dtype=np.float64)
+    for row in range(counts.shape[0]):
+        n = int(counts[row].sum())
+        if n == 0:
+            continue
+        probs = counts[row] / n
+        samples = rng.multinomial(n, probs, size=n_boot) / n
+        lo[row] = np.percentile(samples, 2.5, axis=0)
+        mid[row] = np.percentile(samples, 50, axis=0)
+        hi[row] = np.percentile(samples, 97.5, axis=0)
     return lo, mid, hi
 
 
@@ -206,8 +208,8 @@ def main() -> int:
     vals = [d[0] * 100 for d in deltas[:top_n]]
     # xerr must be non-negative: use absolute deviations from the point estimate
     errs = np.array([
-        [abs(d[1] * 100) for d in deltas[:top_n]],
-        [abs(d[2] * 100) for d in deltas[:top_n]],
+        [(d[0] - d[1]) * 100 for d in deltas[:top_n]],
+        [(d[2] - d[0]) * 100 for d in deltas[:top_n]],
     ])
     y = np.arange(top_n)
     colors = ["#d6604d" if v < 0 else "#1f77b4" for v in vals]
@@ -308,6 +310,11 @@ def main() -> int:
     # Save JSON for downstream consumption
     out_json = OUT_DIR / "chord_transition_stats.json"
     out_json.write_text(json.dumps({
+        "status": "pending regeneration",
+        "warning": (
+            "statistics are corrected, but chord_transitions_data.npz was "
+            "produced by the legacy non-autoregressive generator"
+        ),
         "gt_total_pairs": n_gt,
         "model_total_pairs": n_mg,
         "gt_vs_uniform_jsd": uniform_vs_gt_jsd,

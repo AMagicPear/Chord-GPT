@@ -92,8 +92,8 @@ def tonnetz_distance(token_a: int, token_b: int) -> float:
     """
     if token_a < 0 or token_b < 0:
         return float("nan")
-    Fa, Ca, _ = tonnetz_untoken(token_a - CHORD_TOKEN_OFFSET)
-    Fb, Cb, _ = tonnetz_untoken(token_b - CHORD_TOKEN_OFFSET)
+    Fa, Ca, _ = tonnetz_untoken(token_a)
+    Fb, Cb, _ = tonnetz_untoken(token_b)
     return ((Fa - Fb) ** 2 + (Ca - Cb) ** 2) ** 0.5
 
 
@@ -101,8 +101,8 @@ def root_distance_semitones(token_a: int, token_b: int) -> int:
     """Semitone distance between chord roots (wraps mod 12)."""
     if token_a < 0 or token_b < 0:
         return -1
-    ra = decode_chord(token_a - CHORD_TOKEN_OFFSET)[0]
-    rb = decode_chord(token_b - CHORD_TOKEN_OFFSET)[0]
+    ra = decode_chord(token_a)[0]
+    rb = decode_chord(token_b)[0]
     return min((ra - rb) % 12, (rb - ra) % 12)
 
 
@@ -149,8 +149,8 @@ def compute_metrics_on_chord_sequence(chord_tokens: list[int]) -> dict:
                 change_tonnetz_dists.append(td)
             if sd >= 0:
                 change_semitone_dists.append(sd)
-        Fa, Ca, Qa = tonnetz_untoken(a - CHORD_TOKEN_OFFSET)
-        Fb, Cb, Qb = tonnetz_untoken(b - CHORD_TOKEN_OFFSET)
+        Fa, Ca, Qa = tonnetz_untoken(a)
+        Fb, Cb, Qb = tonnetz_untoken(b)
         if Qa == Qb:
             quality_matches += 1
         if Fa == Fb and Ca == Cb:
@@ -281,12 +281,23 @@ def main():
     rng = random.Random(args.seed)
     sample_indices = rng.sample(range(len(test_ds._sequences)), min(args.n_windows, len(test_ds)))
 
+    # Build matched windows once so GT and generated metrics use identical spans.
+    windows: list[list[int]] = []
+    for si in sample_indices:
+        seq = test_ds._sequences[si]
+        if len(seq) <= args.window_len:
+            windows.append(seq)
+        else:
+            start = rng.randint(0, len(seq) - args.window_len)
+            if start > 0 and is_chord_token(seq[start]):
+                start -= 1
+            windows.append(seq[start:start + args.window_len])
+
     # 1) Ground-truth metrics
     gt_metrics_all = []
     if args.mode in ("ground_truth", "both"):
-        for si in sample_indices:
-            seq = test_ds._sequences[si]
-            chord_tokens = extract_chord_tokens_from_sequence(seq)
+        for window in windows:
+            chord_tokens = extract_chord_tokens_from_sequence(window)
             m = compute_metrics_on_chord_sequence(chord_tokens)
             if m:
                 gt_metrics_all.append(m)
@@ -300,23 +311,26 @@ def main():
         model.load_state_dict(ckpt["model"])
         model.eval()
 
-        # Build all windows up front (CPU prep)
-        windows: list[list[int]] = []
-        for si in sample_indices:
-            seq = test_ds._sequences[si]
-            if len(seq) < args.window_len + 16:
-                continue
-            start = rng.randint(0, len(seq) - args.window_len - 16)
-            windows.append(seq[start:start + args.window_len])
+        from scripts.harmonize import generate_melody_conditioned
+        from src.chord_vocab import encode_chord
 
-        # Batched teacher-forced prediction on all windows at once
-        predictions = predict_chords_batched(
-            model, windows, device, batch_size=args.batch_size,
-            compile_model=args.compile,
-        )
-        # predictions[i] is a list parallel to windows[i]; entries are
-        # raw Tonnetz chord ids (>=0) at chord positions, None elsewhere.
-        for predicted in predictions:
+        placeholder = encode_chord({
+            "root_pitch_class": 0,
+            "root_position_intervals": [4, 3],
+        }, tonic_pitch_class=0) + CHORD_TOKEN_OFFSET
+        for window in windows:
+            input_window = [
+                placeholder if is_chord_token(token) else token
+                for token in window
+            ]
+            generated = generate_melody_conditioned(
+                model,
+                input_window,
+                device=device,
+                temperature=args.temperature,
+                top_k=args.top_k,
+            )
+            predicted = extract_chord_tokens_from_sequence(generated)
             m = compute_metrics_on_chord_sequence(predicted)
             if m:
                 gen_metrics_all.append(m)

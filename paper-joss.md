@@ -14,7 +14,7 @@ songs) and harmonises user-supplied melodies in their actual musical
 key. The system centres on a Tonnetz-based chord tokenisation scheme
 in which every chord is encoded as a discrete position on a
 two-dimensional harmonic lattice rather than as an absolute pitch
-class. This geometry-aware vocabulary is paired with a compact
+class. This tonic-relative vocabulary is paired with a compact
 (~1 M parameter) GPT-style decoder-only Transformer that is small
 enough to train in minutes on a single GPU. The repository ships
 with a complete inference pipeline (MIDI input, Krumhansl-Schmuckler
@@ -58,8 +58,9 @@ package (~3 k lines of source) with the following properties:
   ~150 lines of PyTorch. Training completes in approximately three
   minutes on an NVIDIA A800 GPU.
 - **Tonnetz-aware by design.** Chord tokens are positions on the
-  Tonnetz lattice, which makes harmonic proximity equal token
-  proximity and gives the embedding layer a geometry-aware prior.
+  Tonnetz lattice, yielding tonic-relative chord IDs. The current flat
+  embedding does not make numeric token proximity an explicit geometric
+  prior; factorised coordinate embeddings are planned as an ablation.
   The vocabulary has 1,040 chord tokens but the same I-V-vi-IV
   progression in any key produces the same token sequence.
 - **Key-aware at inference time.** A Krumhansl-Schmuckler key
@@ -303,33 +304,37 @@ their preference for chord-melody fit vs progression smoothness.
 
 ### Headline numbers
 
-The two checkpoints are trained with identical hyperparameters
-and architecture, differing only in the chord encoding scheme.
+The two checkpoints use the same Transformer hyperparameters, but differ
+in melody reference frame, chord vocabulary, and output-vocabulary size.
 Headline numbers (full analysis in the companion ISMIR paper
 [@shen_chord_gpt_ismir]):
 
 | Model | Best val loss | Teacher-forcing root ACC | Free-generation root ACC |
 |:--|--:|--:|--:|
-| Tonnetz (this paper) | **0.2610** | **0.9479** | **0.3303** |
-| Absolute-pitch baseline | 0.3242 | 0.9379 | 0.0933 |
-| Δ (Tonnetz − Absolute) | −0.0632 | +0.0100 | **+0.2371** |
+| Tonic-relative pipeline | **0.2586** | **0.9479** | **0.3226** |
+| Absolute-pitch pipeline | 0.3242 | 0.9379 | 0.1863 |
+| Δ (relative − absolute) | −0.0656 | +0.0100 | **+0.1364** |
 
-The 23-fold amplification of the Tonnetz advantage between
-teacher forcing and free generation is the central empirical
-finding of the project.
+The free-generation result uses protocol v2, under which each checkpoint
+receives inputs in its own training vocabulary. Because melody and chord
+reference frames both differ, this result compares complete pipelines; it
+does not isolate Tonnetz geometry from tonic-relative normalisation.
+
+The larger free-generation gap motivates a controlled follow-up that
+separates tonic-relative normalisation from coordinate tokenisation.
 
 ### Reproducibility
 
-- Determinism: training is deterministic with `--seed` argument;
-  the released checkpoints were trained with `--seed 0`.
+- Randomness: the released checkpoints record seed 42. Current trainers
+  seed both PyTorch and Python's dataset sampler; checkpoint-based
+  evaluation additionally records its sampling seed and protocol version.
 - Hardware: training completes in ~3 minutes on an NVIDIA A800
   GPU; on a CPU the same script runs in ~45 minutes for 8 000 steps.
-- Software stack: Python ≥ 3.10, PyTorch ≥ 2.0, `musicpy ≥ 5.2`,
+- Software stack: Python ≥ 3.10, PyTorch ≥ 2.1, `musicpy ≥ 2.2`,
   `mido ≥ 1.3`. All dependencies are pinned in `requirements.txt`.
-- Hardware for the analyses in the companion paper: all 21
-  evaluation and visualisation scripts can be re-run on a single
-  Apple-silicon laptop with PyTorch's MPS backend in under 30
-  minutes total.
+- Hardware for the analyses in the companion paper: evaluation scripts
+  support CPU, CUDA, or Apple MPS where noted. Runtime depends strongly on
+  the number of autoregressive conditions and is reported per experiment.
 
 ## Software Availability
 

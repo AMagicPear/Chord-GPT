@@ -1,394 +1,338 @@
-# Roadmap
+# Chord-GPT Research Roadmap
 
-> Current focus: **dual-track publication** —
-> JOSS (software paper, rolling) **and** ISMIR 2027 (research paper, ≈2027-04 deadline).
-> See `paper-joss.md` and `paper-ismir.md` for the two paper drafts.
-> `paper.md` has been removed (content was rolled into `paper-ismir.md`
-> and `paper-joss.md`).
+> **Primary target:** ACM Multimedia 2027.
+> **Secondary target:** ISMIR 2027 if the final contribution is primarily
+> MIR methodology rather than a multimodal interactive system.
 
----
+## Research Thesis
 
-## Status overview
+Chord-GPT will evolve from a flat-token autoregressive baseline into a
+**harmonic-function-aware, transposition-equivariant, full-context melody
+harmoniser**.
 
-| Phase | Description | Status | Branch |
-|:--|:--|:--|:--|
-| 0 | Rewrite broken baseline into clean minGPT | Done | `main` |
-| 1 | Melody-conditioned chord generation | Done | `main` |
-| 2 | Unified model + MIDI loader + multi-metre | Done | `main` |
-| 3 | Tonnetz-relative encoding + key anchoring | Done | `tonnetz-embedding` |
-| 4 | **JOSS software paper** (rolling) | **Active** | `paper-joss` |
-| 5 | **ISMIR 2027 research paper** (≈2027-04 deadline) | **Active** | `paper-ismir` |
-| 6 | Piano-roll web UI (planned) | — | — |
-| 7 | Audio input via Spotify Basic Pitch (planned) | — | — |
+The central question is:
 
----
+> Can exact transposition equivariance, structured harmonic relations, and
+> full-melody inference improve out-of-key generalisation, harmonic
+> coherence, and controllability in melody harmonisation?
 
-## Why two papers, in this order
+Tonnetz remains useful as one source of voice-leading relations, but it is
+not treated as a complete theory of harmony. The proposed model separates:
 
-`CITATION.cff` was originally set to target JOSS. After a closer look at
-the original `paper.md`, we realised it is already in **standard
-conference-paper format** (Abstract / Introduction / Related Work /
-Method / Experiments / Discussion / Conclusion) and the strongest
-research claim — the 23× amplification of the Tonnetz advantage under
-free generation — is exactly the kind of finding ISMIR rewards.
+1. **Symmetry:** global pitch transposition (`C12`).
+2. **Function:** scale degree, chromatic alteration, quality, and local key.
+3. **Relation:** voice leading, common tones, fifth motion, dominant
+   resolution, modal mixture, and secondary function.
+4. **Structure:** harmonic rhythm, phrase role, cadence, repetition, and
+   tension/release.
 
-JOSS and ISMIR are different article types:
+## Current Baseline
 
-- **JOSS** asks "is this software well-built, documented, and useful
-  for research?" — focus on **design, testing, reproducibility, AI
-  usage disclosure**.
-- **ISMIR** asks "is this a substantive, novel, reusable scientific
-  contribution?" — focus on **method, ablations, comparisons, human
-  evaluation**.
+The v1 system is a compact decoder-only Transformer trained on Hooktheory.
+After the 2026 protocol audit:
 
-JOSS *explicitly* permits co-publication with a methods paper (see
-[joss.readthedocs.io](https://joss.readthedocs.io/en/latest/submitting.html#co-publication-of-science-methods-and-software));
-ISMIR allows prior software-description papers as long as the research
-paper brings new content. So the strategy is:
+- Teacher-forced root accuracy: `0.9479` relative vs `0.9379` absolute.
+- Corrected free-generation root accuracy: `0.3226` relative vs `0.1863`
+  absolute (`+13.64 pp`, protocol v2).
+- The comparison is pipeline-level: melody normalisation and chord
+  vocabulary both change.
+- The 1,040-way flat Tonnetz vocabulary does not impose geometric distance
+  on `nn.Embedding`; only 174 chord IDs appear in the test split.
+- CMF, voice-leading, transition, and temperature results require corrected
+  autoregressive regeneration before paper use.
 
-1. **Submit JOSS first** (rolling, low risk, fast turnaround).
-2. **Submit ISMIR 2027 next**, citing the JOSS paper in the
-   Acknowledgments, with extended experiments added on top.
-3. In the ISMIR cover letter, disclose the JOSS submission as a
-   related publication.
+This baseline establishes a promising tonic-relative effect, not yet a
+causal Tonnetz result.
 
-This gives Chord-GPT two indexed citations and surfaces the project to
-both the software-sustainability and the music-IR communities.
+## Target Model
 
----
+Working name: **Harmonic Equivariant Masked Transformer (HEMT)**.
 
-## Phase 4: JOSS track (active, ≈1-2 weeks to submit)
+### Inputs
 
-**Goal**: ship a polished JOSS submission by `paper-joss.md` and pass
-the pre-review screening gates.
+- Complete melody at beat or sixteenth-note resolution.
+- Pitch-class activation with octave/range features.
+- Meter, bar, beat, phrase, and optional style controls.
+- Optional locked chords or cadence constraints.
+- Later: hummed/audio melody transcribed with Basic Pitch or an equivalent
+  audio-to-note front end.
 
-### Done
+### Structured Chord Representation
 
-- [x] Identify JOSS submission requirements
-- [x] Identify JOSS 2026 scope update (human creativity + AI usage)
-- [x] Identify co-publication policy (explicitly allowed)
-- [x] Draft JOSS-format paper at `paper-joss.md`
-- [x] Identify that the original `paper.md` was already ISMIR-friendly
-- [x] Draft ISMIR-format paper at `paper-ismir.md` with placeholders
-      for missing experiments
+Each chord is represented as a factorised object:
 
-### Required before submission (1-2 weeks)
+```text
+Chord = {
+  local_key,
+  scale_degree,
+  chromatic_alteration,
+  quality,
+  extension,
+  inversion_or_bass
+}
+```
 
-- [ ] **Authors block** in `paper-joss.md` (name, affiliation, ORCID,
-      contact email). The current `CITATION.cff` lists
-      `https://orcid.org/0000-0000-0000-0000` which is a placeholder.
-- [ ] **Render References**: `paper-joss.md` currently has an empty
-      `## References` heading. Run `pandoc --cite --bibliography=paper.bib`
-      or hand-render the 19 entries from `paper.bib`.
-- [ ] **Statement of Need** section (the most important JOSS section
-      we are missing — explains why the *research community* needs
-      this software). Draft is in `paper-joss.md`; needs author review.
-- [ ] **AI Usage Disclosure** (mandatory under JOSS 2026 policy).
-      Disclose use of ChatGPT/Copilot for any code/doc generation.
-- [ ] **Zenodo archive**: tag `v0.3.0` on git, upload release to
-      Zenodo, get DOI, paste into `paper-joss.md` and `CITATION.cff`.
-- [ ] **Verify repo hygiene**: commit history is genuine (JOSS runs
-      automated checks; a repo dump is not a history), no
-      registration-walled issue tracker.
-- [ ] **Verify LFS checkpoints are exported**: the two
-      `checkpoints/*.pt` files are LFS-tracked; Zenodo upload must
-      include them as a single archive (or release as separate
-      HuggingFace artefacts and link to them).
-- [ ] **Final read-through** of `paper-joss.md`: check that the
-      Statement of Need + State of the Field + Quality Control
-      triad is the load-bearing narrative (not the 23× result,
-      which belongs in ISMIR).
+The initial compact baseline predicts `relative_root x quality`. Later
+models use separate conditional heads so rare and unseen combinations can
+share statistical strength.
 
-### Nice to have (not blocking)
+### Harmonic Relation Graph
 
-- [ ] Add a `docs/USAGE.md` walk-through the JOSS reviewers can
-      follow without reading code
-- [ ] Add a `examples/notebook.ipynb` end-to-end demo
-- [ ] Verify all 65 unit tests pass on a clean checkout
-      (`pytest -q tests/`)
+Nodes are structured chord types. Directed, typed edges include:
 
-### Timeline (target)
+- fifth-up / fifth-down;
+- Neo-Riemannian `P`, `L`, and `R` where applicable;
+- common-tone and parsimonious voice-leading relations;
+- predominant -> dominant -> tonic motion;
+- secondary dominant and tonicisation;
+- modal mixture and borrowed-chord relations;
+- bass and inversion movement.
 
-- **Week 1**: Authors block + References + AI Usage Disclosure
-- **Week 2**: Zenodo archive + Statement of Need final review
-- **Week 2 (end)**: Submit via https://joss.theoj.org
+The graph may contribute node embeddings, relation-aware attention biases,
+or a target-distance loss. Flat token index distance is never treated as
+musical geometry.
 
-JOSS review typically takes 3-6 months (one editor + 2 reviewers +
-iterative revisions). Acceptance in time for the ISMIR 2027
-submission window is realistic but not guaranteed — we will plan for
-a "JOSS pending" disclosure in the ISMIR cover letter if needed.
+### Architecture
 
----
+```text
+complete melody
+    -> bidirectional / masked melody encoder
+    -> harmonic-rhythm and phrase-anchor heads
+    -> masked structured-chord decoder
+    -> iterative global refinement
+    -> inversion / voicing / audio renderer
+```
 
-## Phase 5: ISMIR 2027 track (active, ≈9 months to deadline)
+The preferred generation objective is masked iterative refinement rather
+than strictly left-to-right decoding. This lets every chord inspect the
+complete melody and supports user-locked harmonic constraints.
 
-**Goal**: produce a competitive research paper for **ISMIR 2027**
-(deadline ≈ 2027-04, conference ≈ 2027-09-10 somewhere TBA).
+## Stage 0: Trustworthy Benchmark
 
-### Draft status
+**Goal:** freeze a measurement suite before changing the model.
 
-- [x] `paper-ismir.md` created with standard conference layout
-      (Abstract → Introduction → Related Work → Method → Experiments
-      → Discussion → Conclusion → References)
-- [x] Placeholders inserted for missing experiments (see
-      `paper-ismir.md` §6 Limitations items 1, 2, 9: Cross-dataset
-      validation, Human listening study, Extended Tonnetz ablation)
-- [x] Required additions drafted: Limitations (subsection of §6),
-      Ethics Statement, AI Usage Statement, Data & Code Availability,
-      Acknowledgments
+- [x] Repair shared autoregressive generation and MIDI CLI.
+- [x] Correct the absolute-baseline input protocol.
+- [x] Re-run the 300-song relative-vs-absolute free-generation comparison.
+- [x] Repair token offsets, matched-window voice leading, CMF, MCTD, and
+      row-conditional transition bootstrap.
+- [ ] Regenerate every withdrawn result from corrected scripts.
+- [ ] Add bootstrap confidence intervals and per-song paired tests.
+- [ ] Run all central training conditions with at least three seeds.
+- [ ] Record dataset hashes, checkpoint hashes, protocol versions, and
+      machine-readable experiment manifests.
 
-### Required before submission
+**Exit gate:** one command reproduces the baseline tables from clean data
+and checkpoints without relying on stale caches.
 
-**Code & checkpoints**
+## Stage 1: Representation Controls
 
-- [ ] Re-render References (same fix as JOSS)
-- [ ] Add `authors` block (double-blind handling: keep author info
-      out of `paper-ismir.md` body until camera-ready; put it in the
-      submission form, not the PDF)
-- [ ] Sanitise: remove any GitHub URLs or identifying language from
-      `paper-ismir.md` before PDF export
+**Goal:** determine what caused the v1 improvement.
 
-**Missing experiments (placeholders marked)**
+Train a controlled 2x2 matrix:
 
-The placeholders in `paper-ismir.md` §6 Limitations cover the three
-scientific must-haves for an ISMIR full paper. We split the work into
-three tiers based on impact and effort:
-
-**Tier 1 — high scientific value, addresses paper claims directly**
-
-- [ ] **JSB Chorales cross-dataset validation** (§6 Limitations item 1).
-      Train both Tonnetz and absolute-encoding models on the standard
-      JSB Chorales corpus (382 four-voice Bach chorales from
-      `czhuang/JSB-Chorales-dataset`, temporal resolutions quarter /
-      8th / 16th). Report root ACC under free generation. The
-      central question: **does the +23.7 pp Tonnetz advantage
-      transfer from Hooktheory pop to Bach chorales, or is it an
-      artefact of the pop-music training distribution?** Expected
-      effort: 4–6 weeks (data prep, retraining both models, eval).
-- [ ] **Wikifonia + AutoHarmonizer head-to-head** (§6 Limitations
-      item 1, follow-up). Train Tonnetz model on Wikifonia (4 689
-      lead sheets, same corpus as AutoHarmonizer's published 31.4 %
-      FG accuracy). Compare root ACC against AutoHarmonizer's
-      reported number using identical evaluation protocol. If we
-      beat 31.4 %, cite AutoHarmonizer as the strongest
-      published baseline. Expected effort: 3–4 weeks.
-- [ ] **MUSHRA-style listening study** (§6 Limitations item 2). The
-      paper's largest gap is the absence of subjective evaluation.
-      Use **ITU-R BS.1534-3 (MUSHRA)** methodology:
-      - Stimuli: 8–10 melodies × {Chord-GPT, AutoHarmonizer, ground
-        truth, hidden reference, low-anchor} conditions.
-      - Listeners: N = 15–20 (music students / amateur
-        instrumentalists with intermediate+ theory).
-      - Procedure: 0–100 continuous rating, hidden reference + low
-        anchor, post-hoc screen listeners who rate hidden reference
-        below 90 (MUSHRA disqualification rule).
-      - Analysis: paired t-test, Cohen's d.
-      - Tools: [webMUSHRA](https://github.com/audiolabs/webMUSHRA)
-        (browser-based, no custom GUI needed).
-      Expected effort: 6–8 weeks (IRB approval + recruitment + data
-      collection + analysis).
-
-**Tier 2 — architectural ablations (§6 Limitations item 9)**
-
-- [ ] **Extended Tonnetz ablation**. Train four variants on Hooktheory
-      with identical hyperparameters and architecture, differing only
-      in which Tonnetz coordinates are tokenised:
-      | Variant | Vocab | Tests |
-      |:--|--:|:--|
-      | F only | 13 | cycle-of-fifths geometry alone |
-      | F + C | 65 | the (F, C) plane without quality |
-      | F + Q | 208 | without the C coordinate (Neo-Riemannian R) |
-      | F + C + Q | 1 040 | full model (current) |
-      Expected: F+Q to underperform on minor-key progressions (C
-      encodes parallel/relative minor); F-only to underperform
-      everywhere. Add Table (replace placeholder Table) and a 2D
-      Tonnetz visualisation figure with predicted transitions plotted
-      as arrows. Effort: 3–4 weeks.
-- [ ] **Model scaling sweep**. Train three configurations with
-      different parameter counts:
-      | Config | Layers | Heads | Emb | Approx params |
-      |:--|--:|--:|--:|--:|
-      | Tiny | 2 | 2 | 64 | ~150 K |
-      | Current | 4 | 4 | 128 | ~967 K |
-      | Large | 6 | 6 | 256 | ~5 M |
-      Train all three on Hooktheory, plot TF accuracy / FG root ACC /
-      VL against parameter count. Directly probes the "compact
-      language" hypothesis in §5 Discussion. Effort: 2–3 weeks.
-
-**Tier 3 — polish (nice to have, not blocking)**
-
-- [ ] **DeepBach comparison**. Run trained Tonnetz model on JSB
-      Chorales test split and compare against DeepBach's published
-      ~50 % accuracy on the same corpus. Effort: 1 week.
-- [ ] **AccoMontage2 comparison**. Cite the AccoMontage2 paper
-      (Chinese harmonization+arrangement system with published
-      listening test) as a methodological reference for MUSHRA design
-      and as a peer system to compare against. Effort: half a day.
-
-**Optional follow-ups**
-
-- [ ] **Modulation handling**. Add a key-change token (e.g.,
-      AutoHarmonizer's `<KEY_CHANGE>` marker) to support mid-song
-      modulations. Removes one explicit limitation. Effort: 2–3
-      weeks.
-- [ ] **Genre robustness**. Test on stratified Hooktheory subsets
-      (pre-2000 vs post-2010; major-key only vs minor-key only). No
-      new training required, just sliced evaluation. Effort: 1 week.
-
-**Writing**
-
-- [ ] Verify page budget fits ISMIR template (6 pages scientific
-      content + N pages for references / ethics / AI usage /
-      acknowledgements; ethics + AI usage do NOT count toward the 6)
-- [ ] Convert `[@key]` citations to the chosen bibliography style
-      (ISMIR 2025 used a custom ACM-style; check ISMIR 2027 template
-      when published)
-- [ ] Replace the two `[TODO: Zenodo DOI]` placeholders in
-      `paper-joss.md` with the actual DOI after Zenodo upload
-- [ ] Final read-through: ensure §6 Limitations' 9 items match the
-      experimental coverage (no claim without supporting result)
-
-### Submission checklist
-
-- [ ] **Cover letter** disclosing: "A software description of this
-      system is currently under review at JOSS" (or "accepted at
-      JOSS" if timing allows)
-- [ ] **Anonymous PDF** with all author info redacted
-- [ ] **Supplementary material**: code archive + audio samples +
-      Tonnetz visualisation figure
-- [ ] **Subject areas**: choose from ISMIR's list — likely
-      "Music Generation" + "Symbolic Music Processing"
-
-### Timeline (target)
-
-| Month | Milestone |
+| Melody frame | Chord frame |
 |:--|:--|
-| 2026-08 | JSB Chorales cross-dataset training running (Tier 1); GitHub repo flipped to private for double-blind prep |
-| 2026-09 | JSB results in; Wikifonia training running; MUSHRA study designed + listeners recruited |
-| 2026-10 | AutoHarmonizer comparison complete; MUSHRA data collection; Extended Tonnetz ablation (Tier 2); scaling sweep running |
-| 2026-11 | All Tier 1 + Tier 2 results integrated into `paper-ismir.md`; first full draft with numbers in place |
-| 2026-12 | Internal review; paper tightened to 6-page scientific budget |
-| 2027-01 | Pre-submission sanity check with external reader (an ISMIR-aware collaborator if available) |
-| 2027-02 | Camera-ready practice run (timing the abstract deadline) |
-| 2027-03 | Final draft, supplementary material (audio samples + Tonnetz visualisations) prepared |
-| **2027-04** | **Submit to ISMIR 2027** (double-blind PDF, GitHub repo private, supp material without GitHub URL) |
+| absolute | absolute root-quality |
+| relative | absolute root-quality |
+| absolute | relative root-quality |
+| relative | relative root-quality |
 
----
+Then compare these chord representations:
 
-## Phase 6: Piano-roll web UI (after publication)
+1. Flat absolute root-quality IDs.
+2. Compact relative `12 x quality` IDs.
+3. Factorised root + quality embeddings and heads.
+4. Factorised Tonnetz-coordinate embeddings.
+5. Harmonic-relation graph embeddings.
 
-Goal: ship a user-facing web app where musicians can paste a MIDI file,
-get a harmonised chord progression back, and tweak parameters live.
+All conditions use matched parameter budgets, data, training tokens,
+optimisation steps, seeds, and evaluation protocols.
 
-Stack candidates:
-- Backend: same Python inference, FastAPI wrapper
-- Frontend: React + Tone.js for playback, or a simpler Svelte app
+**Exit gate:** identify whether the gain comes from melody normalisation,
+relative chord function, Tonnetz relations, or their interaction.
 
-### Open questions
+## Stage 2: C12 Transposition Equivariance
 
-- Hosting (HuggingFace Spaces? Vercel + Modal?)
-- Whether to expose the model's temperature / top_k to users live
-- Whether to show the Tonnetz grid visually so users understand
-  what the model is doing
+**Goal:** replace key-dependent canonicalisation with a measurable musical
+symmetry.
 
----
+Required property:
 
-## Phase 7: Audio input (planned)
+```text
+f(transpose_k(melody)) = transpose_k(f(melody))
+```
 
-Use Spotify Basic Pitch (or similar) to extract melody from an audio
-file, then feed to the same harmonize_midi.py pipeline. The only new
-component is audio→MIDI transcription.
+Implementation sequence:
 
----
+1. Add transposition augmentation and an equivariance-consistency loss.
+2. Represent pitch classes as circular channels.
+3. Implement shared/circular root prediction so root logits rotate exactly
+   with the input while quality and function remain invariant.
+4. Compare learned approximate equivariance against exact architectural
+   equivariance.
 
-## Paper drafts at a glance
+Use `C12` as the primary symmetry group. Reflection from `D12` is an
+optional ablation because it is not universally style-preserving.
 
-| File | Audience | Format | Length target | Status |
-|:--|:--|:--|:--|:--|
-| `paper-joss.md` | JOSS reviewers + software users | JOSS software paper (Summary / Statement of Need / State of the Field / Quality Control) | short (≈ 8-12 pages rendered) | needs authors + References + Zenodo DOI |
-| `paper-ismir.md` | ISMIR reviewers | Conference paper (Abstract / Intro / Related / Method / Experiments / Discussion / Conclusion) + Limitations + Ethics + AI Usage + Data availability | 6 pages scientific content + N pages refs | needs 3 placeholder experiments (in §6 Limitations) + double-blind sanitisation |
+**Key experiments:** held-out keys, imbalanced-key training, all-12-key
+consistency, transposed-pair calibration, and oracle-vs-detected-key tests.
 
----
+## Stage 3: Full-Context Masked Harmonisation
 
-## Long-term research directions
+**Goal:** let every chord use the complete melody and both harmonic sides.
 
-These are directions beyond the current ISMIR 2027 submission. They
-are not required for camera-ready but several could become follow-up
-papers or thesis chapters.
+- Build separate melody and chord streams.
+- Start with all harmony positions masked.
+- Predict high-confidence chord-change and cadence anchors first.
+- Iteratively unmask or refine remaining structured chord fields.
+- Support locked user chords and partial reharmonisation.
+- Compare autoregressive encoder-decoder, single-encoder masked modelling,
+  and full-to-full masking curricula.
 
-### Subjective evaluation methodology
+Joint prediction heads:
 
-The MUSHRA-style listening study (§6.2) is the most novel
-contribution we can add, but it is also the most expensive. A
-broader follow-up could formalise the **metric–perception gap** in
-melody harmonisation: which computational metrics (CTnCTR, PCS,
-JSD, VL) actually predict listener preference, and which are
-misleading. This is open ground in MIR and would be a contribution
-in its own right.
+- harmonic-change boundary;
+- scale degree and alteration;
+- quality and extension;
+- local key / tonicisation;
+- cadence type and phrase role.
 
-### Model scaling and the compact-language hypothesis
+**Exit gate:** improve melody utilisation, cadence accuracy, and OOD
+generalisation without reducing harmonic diversity.
 
-The scaling sweep (Tier 2) will tell us whether the ~1 M parameter
-configuration is in the right regime. A follow-up paper could map
-out the full scaling curve on multiple datasets (Hooktheory, JSB,
-Wikifonia) and quantify "how small is small enough?" for music
-generation. This would generalise the "compact language" argument
-currently buried in §5 Discussion into a standalone empirical claim.
+## Stage 4: Directed Harmonic Structure
 
-### Tonnetz-aware loss
+**Goal:** model functional direction and long-range form beyond Tonnetz.
 
-Current model uses standard cross-entropy over the chord vocabulary.
-An alternative: add a loss term that penalises predicted chord positions
-that are "far" in Tonnetz space from the previous chord (encourages
-smooth voice leading). The §4.7 task-grounded evaluation already
-shows that the model achieves *better* voice leading than ground
-truth without this loss; a follow-up could test whether an explicit
-loss term helps or hurts. Risk: it might over-constrain the model
-into too-strict voice leading, killing the cadential motion that
-makes GT interesting.
+- Inject the harmonic relation graph through relational attention or a GNN.
+- Add a lightweight phrase/cadence planner.
+- Predict a tension trajectory rather than hard-coded cadence rewards.
+- Support local-key changes and modulation.
+- Add theory-aware target distance:
 
-### Multi-key training
+```text
+L = L_chord
+  + lambda_change * L_harmonic_rhythm
+  + lambda_equiv * L_transposition
+  + lambda_graph * E[d_graph(prediction, target)]
+  + lambda_key * L_local_key
+  + lambda_cadence * L_cadence
+```
 
-Mix in some songs with mid-song modulations. The current model assumes
-one tonic per song; modulation would require a key-change token (e.g.,
-AutoHarmonizer's `<KEY_CHANGE>` marker). The Tonnetz encoding makes
-this particularly natural — a key change is just an additive shift
-in (F, C) space.
+The graph loss measures distance to the target chord. It must not simply
+reward small motion between consecutive predictions, which would encourage
+static harmony.
 
-### Continuous Tonnetz
+## Stage 5: ACM Multimedia System
 
-Replace the discrete 13×5×16 token grid with a continuous (F, C, Q)
-embedding. The chord token becomes a learned linear projection of these
-coordinates. This combines the geometric inductive bias of Tonnetz
-with the representational flexibility of continuous embeddings, à
-la Aminian et al. 2020 (which used 20-D MDS embeddings for
-*next-chord* prediction but for a predictive LSTM, not a generative
-Transformer). More flexible, but harder to decode back to MIDI.
+**Goal:** turn the scientific model into a complete multimodal system.
 
-### Decoder-only → encoder-decoder
+- Audio/humming input -> melody transcription.
+- MIDI and piano-roll editing.
+- Symbolic chord output plus rendered audio accompaniment.
+- Interactive chord locking, reharmonisation, harmonic density, cadence,
+  and style controls.
+- Tonnetz/relation-graph path visualisation as an analysis view, not a claim
+  that the model literally "thinks" on the grid.
+- Export MIDI, chord chart, and rendered audio.
+- Measure end-to-end latency and interaction quality.
 
-Currently a single decoder sees the melody as conditioning. An
-encoder-decoder (encoder for melody, decoder for chord progression)
-might allow better generalisation across keys and longer contexts,
-especially when the decoder's self-attention budget is split
-between melody recall and chord prediction. The risk is increased
-parameter count, which would undercut the "compact language"
-narrative.
+The ACM MM contribution must include actual cross-modal processing and
+user-facing interaction; a web UI alone is not sufficient scientific
+multimedia novelty.
 
-### Cross-cultural corpora
+## Evaluation
 
-Hooktheory is overwhelmingly Anglophone pop. Wikifonia adds some
-jazz and Latin. JSB Chorales adds Baroque counterpoint. A
-cross-cultural study (e.g., adding traditional Chinese or Indian
-melodies) would stress-test the Tonnetz encoding's universality
-as a music-theoretic prior versus a Western-common-practice
-artefact.
+### Core Objective Metrics
 
----
+- Exact chord, root, quality, and functional accuracy.
+- Harmonic-rhythm boundary precision/recall/F1.
+- Transposition consistency across all 12 keys.
+- Held-out-key and key-imbalance robustness.
+- Graph distance to ground truth.
+- Melody-chord fit with passing/non-chord tones treated explicitly.
+- Voice leading and bass motion.
+- Cadence location/type accuracy.
+- Chord coverage, entropy, repetition, and collapse rate.
+- Constraint-satisfaction rate.
 
-## Quick links
+### Generalisation
 
-- Submission timeline overview: this file
-- JOSS submission gates: https://joss.readthedocs.io/en/latest/submitting.html
-- JOSS 2026 scope update: https://blog.joss.theoj.org/2026/01/preparing-joss-for-a-generative-ai-future
-- ISMIR past-conference proceedings: https://ismir.net/conferences/
+- Hooktheory in-domain test.
+- Wikifonia or a legally distributable lead-sheet corpus.
+- Curated jazz standards for out-of-domain evaluation.
+- JSB Chorales only as a separate style-transfer stress test; extracted
+  pseudo-chords must not be presented as ground-truth lead-sheet harmony.
+
+### Human Evaluation
+
+Run a preregistered, within-subject listening study with:
+
+- the best proposed model;
+- the v1 baseline;
+- a strong published/reimplemented baseline;
+- ground truth;
+- a low-quality anchor.
+
+Rate melody fit, harmonic coherence, interestingness, structural closure,
+and overall preference separately. Report mixed-effects models or paired
+non-parametric tests, confidence intervals, effect sizes, listener musical
+experience, and exclusion criteria.
+
+## Ablation Order
+
+| Priority | Comparison | Scientific question |
+|:--|:--|:--|
+| P0 | 2x2 absolute/relative controls | What caused the v1 gain? |
+| P0 | compact vs factorised chord representation | Does decomposition help? |
+| P1 | augmentation vs consistency vs exact C12 | Does exact symmetry help? |
+| P1 | autoregressive vs masked full-context | Does future melody matter? |
+| P1 | no graph vs Tonnetz graph vs full relation graph | Which theory prior helps? |
+| P2 | no planner vs cadence/phrase planner | Does explicit structure help? |
+| P2 | symbolic input vs audio-transcribed input | How robust is the MM pipeline? |
+
+Preference optimisation such as DPO is deferred until human preferences or
+a validated reward model exist. RoPE, SwiGLU, RMSNorm, and Flash Attention
+are engineering choices, not headline contributions. Scaling beyond roughly
+10-20M parameters is not prioritised until data-scaling evidence supports it.
+
+## Timeline
+
+| Period | Deliverable |
+|:--|:--|
+| 2026 Q3 | Stage 0 benchmark; Stage 1 compact/factorised controls |
+| 2026 Q4 | C12 consistency and exact-equivariant model; held-out-key study |
+| 2027 Q1 | Full-context masked model; harmonic graph and cadence planner |
+| 2027 Q1-Q2 | Cross-dataset experiments, audio front end, interactive system |
+| 2027 Q2 | Human study, paper freeze, supplementary audio/video/demo |
+| ACM MM 2027 deadline | Submit the complete scientific and multimedia system |
+
+Conference dates and policies must be rechecked when the official ACM MM
+2027 call for papers appears. The same manuscript must not be submitted
+simultaneously to overlapping archival venues.
+
+## Paper Narrative
+
+1. Tonic-relative normalisation helps free generation, but flat Tonnetz IDs
+   do not establish a geometric prior.
+2. Controlled representation experiments identify the actual source of the
+   gain.
+3. Exact `C12` equivariance improves robustness across keys and reduces data
+   fragmentation.
+4. Full-context masked harmonisation improves melody use and structural
+   closure.
+5. A directed harmonic graph adds functional and voice-leading relations
+   that Tonnetz alone cannot express.
+6. The complete audio-to-harmony interactive system demonstrates practical
+   multimedia value and is validated by listeners.
+
+## Immediate Implementation Queue
+
+1. Define a versioned `ChordRepresentation` interface.
+2. Implement compact relative root-quality encoding without unused slots.
+3. Build the 2x2 absolute/relative dataset and training configuration matrix.
+4. Add experiment manifests, seed aggregation, and paired confidence
+   intervals.
+5. Regenerate corrected baseline metrics.
+6. Implement factorised chord heads, then C12 consistency loss.

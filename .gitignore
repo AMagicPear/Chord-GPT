@@ -58,3 +58,4 @@ experiments/raw_logs/
 # The final .mp4 outputs under experiments/results/ ARE tracked.
 media/
 .pytest_cache/
+scripts/*lmachine.sh

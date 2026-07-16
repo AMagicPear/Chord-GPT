@@ -23,14 +23,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import mido
 import torch
+import torch.nn.functional as F
 
-import scripts.harmonize as _harmonize_mod
 from src.chord_vocab import CHORD_VOCAB_SIZE, chord_label, decode_chord
 from src.key_detector import detect_key, key_to_str, note_name_to_pitch_class
 from src.melody_parser import (
     CHORD_TOKEN_OFFSET,
+    CHORD_VOCAB_END,
     frames_per_bar_for_meter,
     is_chord_token,
+    song_to_unrolled_sequence,
 )
 from src.model import ChordGPT, GPTConfig
 
@@ -94,6 +96,100 @@ def parse_time_signature(s: str) -> tuple[int, int]:
         raise SystemExit(f"--time-signature must look like '4/4' or '6/8': {exc}")
 
 
+def pick_device(arg: str) -> torch.device:
+    if arg != "auto":
+        return torch.device(arg)
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+
+def build_input_sequence(
+    pitches_per_beat: list[int],
+    beats_per_bar: int,
+    num_bars: int,
+    tonic_pitch_class: int,
+    beat_unit: int = 4,
+) -> list[int]:
+    """Build a sequence from melody samples spaced one quarter note apart."""
+    melody_notes = []
+    for i, pitch in enumerate(pitches_per_beat):
+        if pitch < 0:
+            continue
+        melody_notes.append({
+            "onset": float(i),
+            "offset": float(i + 1),
+            "octave": 0,
+            "pitch_class": int(pitch) % 12,
+        })
+
+    total_quarter_beats = len(pitches_per_beat)
+    placeholder_harmony = [{
+        "onset": 0.0,
+        "offset": float(total_quarter_beats),
+        "root_pitch_class": tonic_pitch_class,
+        "root_position_intervals": [4, 3],
+        "inversion": 0,
+    }]
+    return song_to_unrolled_sequence(
+        melody_notes,
+        placeholder_harmony,
+        total_quarter_beats,
+        tonic_pitch_class=tonic_pitch_class,
+        frames_per_bar=frames_per_bar_for_meter(beats_per_bar, beat_unit),
+    )
+
+
+def quarter_beats_per_bar(beats_per_bar: int, beat_unit: int) -> float:
+    """Return a bar's duration in MIDI quarter-note beats."""
+    return beats_per_bar * 4 / beat_unit
+
+
+@torch.no_grad()
+def generate_melody_conditioned(
+    model: ChordGPT,
+    input_seq: list[int],
+    *,
+    device: torch.device,
+    temperature: float = 0.8,
+    top_k: int | None = 20,
+    chord_token_offset: int = CHORD_TOKEN_OFFSET,
+    chord_vocab_end: int = CHORD_VOCAB_END,
+) -> list[int]:
+    """Replace chord placeholders autoregressively while preserving melody."""
+    if not 0 <= chord_token_offset < chord_vocab_end <= model.config.vocab_size:
+        raise ValueError(
+            "invalid chord vocabulary slice: "
+            f"[{chord_token_offset}, {chord_vocab_end}) for vocab "
+            f"size {model.config.vocab_size}"
+        )
+
+    out = list(input_seq)
+    chord_positions = [
+        chord_token_offset <= token < chord_vocab_end for token in input_seq
+    ]
+    for pos, is_chord_position in enumerate(chord_positions):
+        if not is_chord_position:
+            continue
+        start = max(0, pos - model.config.block_size)
+        idx = torch.tensor([out[start:pos]], dtype=torch.long, device=device)
+        if idx.size(1) == 0:
+            continue
+
+        logits, _ = model(idx)
+        chord_logits = logits[:, -1, chord_token_offset:chord_vocab_end].clone()
+        chord_logits /= max(temperature, 1e-5)
+        if top_k is not None and top_k < chord_logits.size(-1):
+            values, _ = torch.topk(chord_logits, top_k)
+            chord_logits[chord_logits < values[:, [-1]]] = float("-inf")
+        probs = F.softmax(chord_logits, dim=-1)
+        chord_id = int(torch.multinomial(probs, num_samples=1).item())
+        out[pos] = chord_token_offset + chord_id
+    return out
+
+
 def load_melody_mido(
     path: Path,
     track_index: int,
@@ -141,7 +237,7 @@ def load_melody_mido(
     if not note_spans:
         raise SystemExit(f"track {track_index} has no notes")
 
-    total_ticks = max(end for end, _, _ in note_spans)
+    total_ticks = max(end for _, end, _ in note_spans)
     total_beats = max(1, (total_ticks + tpb - 1) // tpb)
 
     # For each beat, pick the latest-starting note covering the beat start.
@@ -212,12 +308,15 @@ def main() -> None:
     pitches, total_beats, durations, raw_pitches, raw_durations = load_melody_mido(
         midi_path, track_index=args.track_index
     )
-    full_bars = max(1, (total_beats + beats_per_bar - 1) // beats_per_bar)
+    bar_quarters = quarter_beats_per_bar(beats_per_bar, beat_unit)
+    full_bars = max(1, int((total_beats + bar_quarters - 1e-9) // bar_quarters))
+    if full_bars * bar_quarters < total_beats:
+        full_bars += 1
 
     if args.num_bars > 0:
-        target_beats = args.num_bars * beats_per_bar
+        target_beats = int(round(args.num_bars * bar_quarters))
     else:
-        target_beats = full_bars * beats_per_bar
+        target_beats = int(round(full_bars * bar_quarters))
 
     if len(pitches) < target_beats:
         if args.num_bars > full_bars:
@@ -238,7 +337,7 @@ def main() -> None:
     print(f"[harmonize-midi] time signature {beats_per_bar}/{beat_unit}")
     print(
         f"[harmonize-midi] melody: {len(pitches)} beats "
-        f"= {len(pitches) // beats_per_bar} bars"
+        f"= {len(pitches) / bar_quarters:.0f} bars"
     )
 
     # Detect key from the user's melody. We pass the raw note-on
@@ -254,12 +353,13 @@ def main() -> None:
         print(f"[harmonize-midi] detected key: {key_to_str(tonic, mode)} "
               f"(correlation {corr:.3f})")
 
-    input_seq = _harmonize_mod.build_input_sequence(
-        pitches, beats_per_bar=beats_per_bar, num_bars=len(pitches) // beats_per_bar,
-        tonic_pitch_class=tonic,
+    input_seq = build_input_sequence(
+        pitches, beats_per_bar=beats_per_bar,
+        num_bars=max(1, int(round(len(pitches) / bar_quarters))),
+        tonic_pitch_class=tonic, beat_unit=beat_unit,
     )
 
-    device = _harmonize_mod.pick_device(args.device)
+    device = pick_device(args.device)
     ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
     config = GPTConfig(**ckpt["config"])
     model = ChordGPT(config).to(device)
@@ -267,7 +367,7 @@ def main() -> None:
     model.eval()
 
     torch.manual_seed(args.seed)
-    output_seq = _harmonize_mod.generate_melody_conditioned(
+    output_seq = generate_melody_conditioned(
         model, input_seq, device=device,
         temperature=args.temperature, top_k=args.top_k,
     )
@@ -277,7 +377,7 @@ def main() -> None:
     # Display count should mirror what we'll write to MIDI: capped at
     # the melody's natural bar count, otherwise 6/8 input would show
     # 2× the bars because the model's frame grid expands the sequence.
-    melody_bars = max(1, len(pitches) // beats_per_bar)
+    melody_bars = max(1, int(round(len(pitches) / bar_quarters)))
     bar_count = max(1, min(len(chord_tokens) // frames_per_bar, melody_bars))
 
     print()
@@ -321,9 +421,10 @@ def main() -> None:
             chord_tokens=chord_tokens,
             beats_per_bar=beats_per_bar,
             frames_per_bar=frames_per_bar,
-            num_melody_bars=len(pitches) // beats_per_bar,
+            num_melody_bars=melody_bars,
             chords_per_bar=args.chords_per_bar,
             tonic_pitch_class=tonic,
+            beat_unit=beat_unit,
         )
         print(f"\n[harmonize-midi] wrote {out_path} "
               f"(2 tracks: melody + generated chords in {key_to_str(tonic, mode)})")
@@ -340,6 +441,7 @@ def write_harmonized_midi(
     num_melody_bars: int,
     chords_per_bar: int = 2,
     tonic_pitch_class: int,
+    beat_unit: int = 4,
 ) -> None:
     """Render a 2-track MIDI: user's melody + generated chord progression.
 
@@ -405,11 +507,14 @@ def write_harmonized_midi(
     # also lines up cleanly because beats_per_bar * tpb is the same
     # total in either unit.
     segment_frames = frames_per_bar // chords_per_bar
-    ticks_per_segment = beats_per_bar * tpb // chords_per_bar
-    if beats_per_bar * tpb % chords_per_bar != 0:
+    ticks_per_bar = beats_per_bar * tpb * 4 // beat_unit
+    if beats_per_bar * tpb * 4 % beat_unit != 0:
+        raise ValueError("time signature does not align to integer MIDI ticks")
+    ticks_per_segment = ticks_per_bar // chords_per_bar
+    if ticks_per_bar % chords_per_bar != 0:
         raise ValueError(
             f"chords_per_bar={chords_per_bar} does not divide "
-            f"beats_per_bar*tpb={beats_per_bar * tpb}; cannot align "
+            f"ticks_per_bar={ticks_per_bar}; cannot align "
             f"MIDI tick boundaries."
         )
 
@@ -418,7 +523,7 @@ def write_harmonized_midi(
     # bar i; each segment is (start_tick, end_tick, frame_offset, frame_span).
     segments_per_bar: list[list[tuple[int, int, int, int]]] = []
     for bar_idx in range(num_bars):
-        bar_start_tick = bar_idx * beats_per_bar * tpb
+        bar_start_tick = bar_idx * ticks_per_bar
         bar_segments = []
         for s in range(chords_per_bar):
             seg_start = bar_start_tick + s * ticks_per_segment

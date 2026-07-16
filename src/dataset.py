@@ -254,6 +254,7 @@ def build_melody_sequences(
     data_path: Path | str = DEFAULT_DATA_PATH,
     cache_dir: Path | str = DEFAULT_CACHE_DIR,
     include_chord_only: bool = True,
+    cache_name_suffix: str | None = None,
 ) -> dict[str, list[int]]:
     """Build per-song unrolled interleaved (melody, chord) token sequences.
 
@@ -261,11 +262,17 @@ def build_melody_sequences(
     relative pitch for both melody and chord. The resulting token
     sequence is therefore TONNETZ-RELATIVE — the same chord progression
     in different keys produces the same tokens.
+
+    `cache_name_suffix`: defaults to "_unified" when include_chord_only
+    is True and "" otherwise. Pass an explicit value (e.g. "_jsb") to
+    namespace the cache when working with a non-default dataset.
     """
+    if cache_name_suffix is None:
+        cache_name_suffix = "_unified" if include_chord_only else ""
     annots = load_full_annotations(
         split, data_path=data_path, cache_dir=cache_dir,
         include_chord_only=include_chord_only,
-        cache_name_suffix=("_unified" if include_chord_only else ""),
+        cache_name_suffix=cache_name_suffix,
     )
     out: dict[str, list[int]] = {}
     n_meter_dist: dict[tuple[int, int], int] = {}
@@ -374,6 +381,7 @@ def build_melody_dataset(
             data_path=data_path,
             cache_dir=cache_dir,
             include_chord_only=include_chord_only,
+            cache_name_suffix=cache_name_suffix,
         )
         cache_dir.mkdir(parents=True, exist_ok=True)
         with cache_path.open("wb") as fh:

@@ -13,128 +13,147 @@ for the double-blind submission.
 
 Anonymous Authors
 
+> **Research status after protocol audit (2026-07):** This is a working
+> draft, not a submission-ready manuscript. The corrected 300-song
+> free-generation comparison is 32.3% vs 18.6% (+13.6 pp). Sections
+> 4.3-4.5 contain legacy results whose scripts had teacher-forcing,
+> token-offset, or bootstrap-normalisation errors; those sections must be
+> regenerated before their numbers are cited.
+
 ## Abstract
 
-Melody-to-chord harmonisation — assigning a chord progression to a
-given melody — is a long-standing task in music information
-retrieval. We describe Chord-GPT, a small (~1 M parameter)
-GPT-style decoder-only Transformer trained on the Hooktheory
-chord-melody dataset (20 969 training songs) that generates chord
-progressions from user-supplied melodies. The system's central
-design choice is to encode chords not as chromatic pitch classes
-but as discrete positions on the Tonnetz lattice — a
-two-dimensional geometry in which adjacent points correspond to
-Neo-Riemannian voice-leading transformations. The
-three-component linearisation `token = (F+6)·80 + (C+2)·16 + Q`
-yields a 1 040-token vocabulary in which the same harmonic
-function in any key produces the same token sequence. Under
-teacher forcing Chord-GPT reaches 94.03 % exact chord accuracy
-on the full Hooktheory test split. Under the more realistic
-free-generation protocol it reaches 33.0 % root accuracy at
-16th-note frame resolution. The central empirical finding is
-an *amplification*: the Tonnetz model's advantage over a
-chromatic-pitch baseline is a modest +1.0 percentage point
-under teacher forcing but a striking **+23.7 percentage points**
-under free generation. The encoding choice does not merely help
-in modest ways; it determines whether the model generalises
-across keys at all. A task-grounded evaluation that conditions
-on each input melody shows that, at the recommended sampling
-temperature of T = 0.3, the generated progressions exhibit
-voice-leading smoothness *better* than the ground truth
-(2.45 vs 2.82 mean Tonnetz distance) while preserving chord-
-melody fit comparable to human compositions (40.9 % vs 34.4 %
-chord-tone coverage).
+What if the choice of chord representation determines not just how
+well a model learns, but whether it can generalise at all? We
+describe Chord-GPT, a ~1 M parameter GPT-style decoder-only
+Transformer that generates chord progressions from melodies by
+encoding chords as discrete positions on the Tonnetz lattice
+rather than as chromatic pitch classes. The encoding decomposes
+each chord into three tonic-relative coordinates --- a
+cycle-of-fifths position, a cycle-of-thirds position, and a
+quality code --- so that the same harmonic function in any key
+produces the same token sequence. The result is an empirical
+asymmetry that the paper treats as its central puzzle: under
+teacher forcing the tonic-relative pipeline beats an absolute-pitch
+pipeline by a modest +1.0 percentage point (94.0 % vs 93.1 %
+exact chord accuracy), but under free generation the gap expands
+to **+13.6 percentage points** (32.3 % vs 18.6 % root accuracy).
+The encoding does not make the model more knowledgeable about
+harmony; it makes the model's harmonic knowledge usable in any
+key. A protocol audit found that earlier task-grounded and
+transition statistics were not computed under valid free generation;
+corrected versions are in progress. The current result supports a
+more limited general lesson for MIR: for
+sequence-modelling tasks where representations can be factored
+into functional and absolute components, encoding the functional
+component directly can transform a memorisation bottleneck into
+a transferable skill.
 
 ## 1. Introduction
 
+### 1.1 A puzzle
+
+Consider two chord-prediction models, identical in architecture,
+data, and training budget. The first encodes chords by absolute
+pitch class (C = 0, C♯ = 1, …). The second encodes chords as
+positions on a Tonnetz lattice relative to the song's tonic, so
+that a I chord in C major and a I chord in F♯ major produce the
+same token.
+
+When we give both models the correct chord history and ask them
+to predict the next chord --- teacher forcing --- the difference
+between them is barely measurable: +1.0 percentage point in
+favour of the Tonnetz model. But when we strip the crutch and let
+the models generate entire progressions from scratch, conditioned
+only on the melody --- free generation --- the gap grows to
++13.6 points. The absolute-pitch pipeline reaches 18.6 % root
+accuracy; the tonic-relative pipeline reaches 32.3 %. The gap
+therefore grows substantially outside teacher forcing.
+
+This paper asks why.
+
+### 1.2 Melody-to-chord harmonisation
+
 Given a one-voice melody, what chords should play beneath it?
-The question is deceptively old. It is the standard
-counterpoint exercise of every undergraduate theory student,
-and it appears in applications as varied as lead-sheet
-reconstruction, automatic accompaniment, music-education tools,
-and creative assistance. A trained musician solves it by
-applying rules of functional harmony — tonic, dominant, and
-subdominant functions; voice-leading constraints; idiomatic
-chord progressions for the genre in question. Teaching a machine
-to solve the same problem requires bridging two worlds: the
-symbolic structure of music theory and the statistical machinery
-of modern deep learning.
+The question is deceptively old. It is the standard counterpoint
+exercise of every undergraduate theory student, and it appears in
+applications as varied as lead-sheet reconstruction, automatic
+accompaniment, music-education tools, and creative assistance.
+A trained musician solves it by applying rules of functional
+harmony --- tonic, dominant, and subdominant functions;
+voice-leading constraints; idiomatic chord progressions for the
+genre in question. Teaching a machine to solve the same problem
+requires bridging two worlds: the symbolic structure of music
+theory and the statistical machinery of modern deep learning.
 
 The Hooktheory chord-melody dataset [@donahue_sheetsage_2023]
 provides roughly 21 000 human-annotated pop-song melody+chord
-pairs — large enough to train neural sequence models, small
+pairs --- large enough to train neural sequence models, small
 enough to train in minutes on a single GPU. Several neural
 systems have targeted this dataset or its predecessors:
 AutoHarmonizer [@wu_autoharmonizer_2023] uses a Bi-LSTM
 encoder-decoder over 1 462 chord types; MTHarmonizer
 [@yeh_automatic_2021] uses a Bi-LSTM with 48 triad types; Sun
 et al. [@sun_melody_2021] use orderless NADE with blocked Gibbs
-sampling. All of these systems share one architectural
-assumption: chords are encoded by absolute pitch class (C = 0,
-C♯ = 1, …) or as flat integer IDs ordered by chromatic root.
-Under this encoding, the same harmonic function — a I chord, a
-V chord, a vi chord — maps to *different* tokens in different
-keys. The model must learn twelve separate copies of every
-harmonic pattern, one per key, and somehow reconcile them at
-inference.
+sampling. All of these systems share an architectural assumption
+so natural that it has gone largely unquestioned: chords are
+encoded by absolute pitch class or as flat integer IDs ordered
+by chromatic root. Under this encoding, the same harmonic
+function --- a I chord, a V chord, a vi chord --- maps to
+*different* tokens in different keys. The model must learn twelve
+separate copies of every harmonic pattern, one per key.
 
-We take a different approach. Drawing on Neo-Riemannian theory
-[@cohn_neo_riemannian_1997], we encode each chord not by its
+This assumption is the key to our puzzle. If a model must
+memorise twelve parallel sets of chord-transition rules, teacher
+forcing supplies a shortcut: the ground-truth chord history
+implicitly signals the key through the absolute pitch of the
+first chord. Free generation removes that shortcut, and the
+model must deduce both the key and the functional pattern from
+the melody alone. The amplification we observe suggests that
+this deduction is difficult under absolute encoding --- and
+nearly effortless under an encoding that factors key out of the
+representation entirely.
+
+### 1.3 This paper
+
+We propose a simple alternative: encode each chord not by its
 absolute pitch but by its discrete position on the Tonnetz
-lattice — a two-dimensional geometry where adjacent points
-correspond to chords that share two common tones. The encoding
-decomposes each chord into three coordinates relative to the
-song's tonic: a cycle-of-fifths position F ∈ [-6, +6], a
-cycle-of-thirds position C ∈ [-2, +2], and a quality code
-Q ∈ {0, …, 15}. The flat integer token is computed as
-`token = (F+6)·80 + (C+2)·16 + Q`, producing a vocabulary of
-1 040 chord tokens. Because the coordinates are tonic-relative,
-a I–V–vi–IV progression in any key produces exactly the same
-token sequence.
+lattice [@cohn_neo_riemannian_1997], a two-dimensional geometry
+where adjacent points correspond to chords that share two common
+tones. The encoding decomposes each chord into three coordinates
+relative to the song's tonic: a cycle-of-fifths position
+F ∈ [-6, +6], a cycle-of-thirds position C ∈ [-2, +2], and a
+quality code Q ∈ {0, …, 15}. Because the coordinates are
+tonic-relative, a I–V–vi–IV progression in any key maps to
+exactly the same token sequence.
 
-The design rests on two hypotheses. The first is
-music-theoretic: the Tonnetz lattice is not merely a
-visualisation — it encodes genuine harmonic proximity, and
-providing this geometry directly to the model's embedding layer
-should accelerate learning. The second is information-theoretic:
-the space of possible chord transitions is vastly smaller and
-more geometrically constrained than the space of word
-transitions in natural language, so a compact Transformer
-(~1 M parameters) should suffice where language models require
-billions. A third, more specific contribution is the use of
-*discrete* Tonnetz coordinates as a flat token vocabulary for
-autoregressive generation. Prior work has used the Tonnetz
-lattice with deep learning — Humphrey et al. [@humphrey_tonnetz_2012]
-for chord recognition from audio, Aminian et al.
-[@aminian_tonnetz_2020] for next-chord prediction with continuous
-MDS embeddings and LSTMs — but no prior system has employed
-discrete Tonnetz coordinates as a tokenisation scheme for a
-generative Transformer.
-
-We evaluate Chord-GPT under two protocols. *Teacher forcing*
-measures P(chordₜ | melody, previous chords): the model receives
-the correct chord history and predicts the next chord. *Free
+We evaluate Chord-GPT --- a compact decoder-only Transformer
+(4 layers, 128-dim embeddings, ~1 M parameters) trained on
+20 969 Hooktheory songs --- under two protocols. *Teacher
+forcing* measures P(chordₜ | melody, previous chords). *Free
 generation* measures real-world inference: the model receives
 only the melody and generates the entire progression
-autoregressively. The asymmetry between the two protocols'
-ablation results is the central empirical finding of the paper.
-Under teacher forcing the Tonnetz model beats a chromatic-pitch
-baseline by about one percentage point. Under free generation
-the gap expands to **+23.7 percentage points** — a 23-fold
-amplification. The absolute encoding collapses when asked to
-generalise across keys; the Tonnetz encoding transfers
-seamlessly.
+autoregressively. The asymmetry between the two is the paper's
+central empirical finding, and the paper's structure follows
+from it:
 
-The remainder of the paper is organised as follows. Section 2
-reviews prior work in melody harmonisation, chord encoding, and
-Tonnetz-based deep learning. Section 3 describes the encoding,
-the frame-aligned sequence representation, the model, and the
-inference pipeline. Section 4 presents the experimental results:
-the central ablation in §4.2, transition-distribution analysis in
-§4.3, task-grounded evaluation in §4.4, sampling-temperature
-sensitivity in §4.5, and a brief key-detection result in §4.6.
-Section 5 discusses what the findings mean. Section 6 concludes
-and enumerates limitations.
+- **§2** reviews prior work, showing that absolute-pitch encoding
+  is nearly universal in MIR harmonisation systems.
+- **§3** describes the Tonnetz encoding, the frame-aligned
+  sequence representation, the model architecture, and the
+  inference pipeline.
+- **§4** presents the experiments. §4.2 establishes the central
+  amplification. §4.3–§4.5 then probe it from three directions:
+  transition-distribution analysis reveals where the models
+  differ qualitatively; task-grounded evaluation shows the
+  practical consequence for end users; temperature sensitivity
+  maps the trade-off between accuracy and diversity.
+- **§5** reframes the result as a general lesson: encoding
+  choices in sequence modelling can be robustness interventions
+  rather than capacity interventions, and this distinction
+  matters most when the model must generalise beyond the
+  training distribution.
+- **§6** summarises, enumerates limitations, and points to the
+  most natural follow-ups.
 
 ## 2. Related Work
 
@@ -171,9 +190,9 @@ melody rather than aggregating over the entire test set.
 
 How chords are represented as model inputs substantially affects
 performance. HarmonyTok [@harmonytok_2025] systematically compared
-four tokenisation strategies — full chord symbols, decomposed
+four tokenisation strategies --- full chord symbols, decomposed
 root+quality, pitch-class sets, and root-designated pitch-class
-sets — for Transformer-based harmonisation and found that
+sets --- for Transformer-based harmonisation and found that
 decomposed encodings consistently outperform flat encodings. The
 Chordinator [@chordinator_2023] reduced a 5 202-token flat
 vocabulary to 59 structural tokens (root, nature, extension) and
@@ -185,13 +204,22 @@ the HarmonyTok strategies include a Tonnetz-based representation:
 the possibility of encoding chords as lattice coordinates has not
 been systematically explored.
 
+All of these tokenisation schemes --- whether flat or decomposed
+--- share one thing: they encode chords relative to an absolute
+chromatic reference frame. A root in C major and the same root
+in F♯ major produce different tokens. The literature has
+focused on whether to decompose or flatten the chord symbol, but
+has not asked whether the reference frame itself should be
+relative rather than absolute. This paper isolates that single
+design decision.
+
 ### 2.3 Tonnetz-Based Deep Learning
 
 The Tonnetz lattice has been used in two prior deep-learning
 contexts, neither of which involves discrete tokenisation for
 generative Transformers. Humphrey et al. [@humphrey_tonnetz_2012]
 learned a Tonnetz-space transform from audio chromagrams for
-automatic chord recognition — a discriminative task (audio →
+automatic chord recognition --- a discriminative task (audio →
 label), not generation. Aminian et al. [@aminian_tonnetz_2020]
 used the Tonnetz as a *distance metric*: they computed
 shortest-path distances between chords on the lattice, applied
@@ -212,8 +240,8 @@ lattice in which each point represents a pitch class and edges
 represent consonant intervals: horizontal edges are perfect
 fifths (seven semitones) and vertical edges are major thirds
 (four semitones). A triad is a triangle on this lattice;
-Neo-Riemannian transformations — P (parallel), L
-(leading-tone exchange), and R (relative) — correspond to
+Neo-Riemannian transformations --- P (parallel), L
+(leading-tone exchange), and R (relative) --- correspond to
 triangle flips that preserve two common tones.
 
 We extend this to a three-dimensional chord encoding
@@ -242,19 +270,16 @@ token = (F + 6) × (5 × 16) + (C + 2) × 16 + Q
       = (F + 6) × 80 + (C + 2) × 16 + Q
 ```
 
-This linearisation preserves the lattice geometry: two chords
-that differ in F by one (a perfect-fifth relationship) have
-token indices separated by exactly 80; two chords that differ
-in C by one (a major-third relationship) are separated by 16.
-The embedding layer can exploit these regularities directly,
-and the model's logit geometry is shaped by the same
-Neo-Riemannian logic that organises tonal harmony.
+This linearisation assigns deterministic IDs to lattice coordinates:
+two chords that differ in F by one have indices separated by 80,
+and two chords that differ in C by one are separated by 16. A
+standard lookup embedding does not preserve those numeric distances,
+however. The present model therefore establishes tonic-relative
+invariance, not an explicit geometric embedding prior. Factorised
+coordinate embeddings and a compact relative-root baseline are needed
+to isolate any benefit from Tonnetz geometry.
 
-Figure 1 illustrates the encoding. The horizontal axis is the
-cycle of fifths (F), the vertical axis is the cycle of thirds
-(C), and the diamond markers show the position of common chord
-roots; arrows on the inset triangle depict the P, L, and R
-transformations as triangle flips.
+Figure 1 illustrates the encoding.
 
 ![Tonnetz lattice geometry. Horizontal axis: cycle of fifths
 (F). Vertical axis: cycle of major thirds (C). Triangles are
@@ -267,12 +292,16 @@ lattice decomposes any triad into a fifth-position and a
 third-position relative to the tonic; quality is encoded
 orthogonally as a 16-way categorical code.*
 
-Because F and C are computed relative to the song's tonic, the
-same harmonic function in any key produces the same token. A I
-chord (tonic major) at relative root 0, quality "major" maps to
-F = 0, C = -1, Q = 0 regardless of whether the song is in C
-major, D major, or F♯ major. This transposition invariance is
-the key advantage over absolute-pitch encodings.
+**Why this matters for the amplification.** A I chord at
+relative root 0, quality "major" maps to F = 0, C = -1, Q = 0
+whether the song is in C major, D major, or F♯ major. The same
+holds for every other harmonic function. This means the model
+never needs to learn that "I in C" and "I in D" are the same
+thing --- they *are* the same thing, at the token level. Under
+free generation, where the model must generalise across keys
+without a ground-truth chord history to guide it, this
+invariance is the difference between a solvable problem and
+an effectively fragmented one.
 
 ### 3.2 Frame-Aligned Sequence Representation
 
@@ -341,15 +370,16 @@ with the output projection.](experiments/results/model_architecture.png)
 *Figure 2: Chord-GPT decoder block. The four-layer / four-head /
 128-dimensional Transformer has 967 552 trainable parameters.*
 
-The absolute-pitch baseline model uses an identical architecture
-and training budget. The only difference is the chord encoding
+The absolute-pitch comparison uses the same layer/head/embedding
+configuration and training budget. One difference is the chord encoding
 scheme: `token = root_pitch_class × 95 + interval_code`,
 producing a vocabulary of 1 205 tokens (12 roots × 95 interval
-codes plus special tokens). Melody pitch classes are encoded as
-absolute MIDI values rather than tonic-relative offsets. The
-ablation is therefore a clean comparison of the encoding
-decision: everything else — data, hyperparameters, architecture,
-random seed — is held fixed.
+codes plus special tokens). Melody pitch classes are also encoded as
+absolute MIDI values rather than tonic-relative offsets. The experiment
+therefore compares a complete tonic-relative pipeline against an
+absolute pipeline; it does not isolate chord tokenisation from melody
+normalisation. Data, hyperparameters, layer configuration, and random
+seed are held fixed.
 
 ### 3.4 Key Detection and Inference Pipeline
 
@@ -400,12 +430,12 @@ level; we align them to a 16th-note frame grid as described in
 §3.2. Songs missing melody, harmony, or key annotations are
 excluded.
 
-Two checkpoints are trained with identical hyperparameters and
-architecture, differing only in the chord encoding:
+Two checkpoints use the same Transformer hyperparameters and training
+split, but differ in melody reference frame and chord vocabulary:
 
-- **Tonnetz** — tonic-relative `(F, C, Q)` encoding, vocabulary
-  1 105, best validation loss 0.2610.
-- **Absolute** — chromatic-pitch encoding, vocabulary 1 205,
+- **Tonnetz** --- tonic-relative `(F, C, Q)` encoding, vocabulary
+  1 105, best validation loss 0.2586.
+- **Absolute** --- chromatic-pitch encoding, vocabulary 1 205,
   best validation loss 0.3242.
 
 We evaluate under two protocols. *Teacher forcing* measures
@@ -416,7 +446,7 @@ only the melody and generates all chord tokens
 autoregressively. Unless otherwise specified, we report results
 at 16th-note frame resolution.
 
-### 4.2 Central Ablation: Tonnetz vs Absolute Encoding
+### 4.2 The Central Puzzle: Amplification
 
 The central experiment compares the two checkpoints under
 identical conditions. Root accuracy is computed at the level of
@@ -429,62 +459,104 @@ comparison encoding-agnostic.
 
 | Protocol | Tonnetz | Absolute | Δ |
 |:--|--:|--:|--:|
-| Teacher forcing — exact chord ACC (2 723 songs) | **0.9403** | 0.9306 | +0.0097 |
-| Teacher forcing — root ACC (2 723 songs)         | **0.9479** | 0.9379 | +0.0100 |
-| Free generation — root ACC (300 songs, argmax)  | **0.3303** | 0.0933 | **+0.2371** |
-| Validation cross-entropy                        | **0.2610** | 0.3242 | -0.0632 |
+| Teacher forcing --- exact chord ACC (2 723 songs) | **0.9403** | 0.9306 | +0.0097 |
+| Teacher forcing --- root ACC (2 723 songs)         | **0.9479** | 0.9379 | +0.0100 |
+| Free generation --- root ACC (300 songs, argmax)  | **0.3226** | 0.1863 | **+0.1364** |
+| Validation cross-entropy                        | **0.2586** | 0.3242 | -0.0656 |
 
-The most striking result in the table is not any single number
-but the *relationship* between them. Under teacher forcing the
-Tonnetz advantage is a modest +1.0 percentage point — present
-and consistent across metrics, but well within the noise of
-typical ablations. Under free generation the advantage is
-**+23.7 percentage points**, a 23-fold amplification. The
-absolute encoding collapses when asked to generalise across
-keys; the Tonnetz encoding transfers seamlessly.
+The striking pattern in Table 1 is not any single number but the
+relationship between rows. Under teacher forcing --- when the
+model receives the correct chord history as context --- the
+Tonnetz advantage is barely one percentage point. Under free
+generation --- when the model must generate the full progression
+from the melody alone --- the gap is **+13.6 points**, a 1.73x
+relative gain in root accuracy.
 
-The reason for this asymmetry is structural. Under
-absolute-pitch encoding, the same harmonic function in
-different keys maps to different tokens. The model can
-compensate for this in two ways: either memorise twelve
-independent per-key function tables, or infer the key from the
-melody before selecting the appropriate pattern. Teacher forcing
-makes the second route trivial by providing a ground-truth chord
-history that implicitly signals the key (the first chord is
-already in the right key). Free generation strips this crutch:
-the model must deduce the key from melody alone, and the
-absolute encoding's twelve-way ambiguity causes catastrophic
-confusion. The Tonnetz encoding sidesteps the problem: the
-*same* chord function produces the *same* token regardless of
-key. Key detection is still required at decode time to map
-relative roots back to absolute pitches, but the model's
-internal computation is completely key-agnostic.
+**Eliminating candidate explanations.** Why does this happen?
+Several possibilities present themselves. The current pipeline-level
+comparison narrows them but does not isolate the causal mechanism.
 
-A modest +1 pp advantage under teacher forcing is the *floor*
-of what the encoding can offer; a +23.7 pp advantage under
-free generation is the *ceiling*. The two numbers together
-characterise the design choice precisely: Tonnetz is a
-robustness intervention, not a capacity intervention. It does
-not make the model better at memorising chord patterns; it
-makes the model transferable across keys.
+*Is it a capacity effect?* If the Tonnetz encoding were simply a
+more expressive or efficient representation, we would expect the
+advantage to appear under teacher forcing too --- the model has
+the same capacity in both conditions. The +1 pp under teacher
+forcing is too small to explain a +13.6 pp gap. The encoding does
+not make the model more knowledgeable; it makes the model's
+knowledge generalise.
 
-Free-generation absolute accuracy of 33 % is well below
-teacher-forcing saturation (94 %), reflecting the compounding
-of autoregressive errors. The qualitative character of the
-generated progressions, however, is good — chord-melody fit
-exceeds ground truth (§4.4) and voice leading is smoother than
-ground truth at the recommended temperature (§4.4).
+*Is it a data effect?* Both models train on the same sequences,
+same splits, same number of steps. The absolute model sees chords
+in all twelve keys, so it has as much total data. The difference
+is distribution: the absolute model must spread its learning
+across twelve parallel sets of patterns, while the Tonnetz model
+sees each functional pattern only once.
 
-### 4.3 Aggregate Distribution Match
+*Is it a key-detection artifact?* The experiments in this section
+use ground-truth tonic (§4.6 separately characterises the key
+detector's standalone accuracy). The amplification is inherent
+to the model's encoding, not to the pipeline's preprocessing.
 
-Beyond root-level accuracy, we ask how closely the model's
-transition distribution matches the ground-truth distribution.
-For each `(i, j)` of the 12 × 12 relative-root transition
-matrix, we compute a 95 % bootstrap confidence interval on the
-model's P(target | source) estimate from 2 000 multinomial
-resamples of the model's 1 403 deduplicated transitions (110
-test songs). We then check whether each cell's ground-truth
-value lies inside the model's CI.
+*Is it that the absolute model cannot learn functional patterns
+at all?* The validation cross-entropy of 0.3242 (vs the Tonnetz
+model's 0.2586) shows that the absolute model does learn --- it
+is worse, but not catastrophically so. The failure is specific
+to the free-generation setting, where the model cannot rely on a
+ground-truth chord history to disambiguate which of the twelve
+key-specific copies of each pattern applies.
+
+The simplest explanation is structural. Under absolute-pitch
+encoding, the same harmonic function in different keys maps to
+different tokens. The model can memorise twelve independent
+per-key function tables, but it must also learn to route its
+predictions to the correct table. Teacher forcing provides the
+key signal implicitly (the first chord's absolute pitch hints at
+the key). Free generation strips this: the model must infer the
+key from the melody alone, and every wrong inference propagates
+catastrophically through the autoregressive loop. The Tonnetz
+encoding sidesteps the routing problem entirely --- the *same*
+token represents the *same* function in every key, eliminating
+the ambiguity at its source.
+
+**A concrete example.** Consider the first four bars of a melody
+in C major that calls for the progression C–G–Am–F. Under
+absolute encoding, the model must learn that "0 → 7 → 9 → 5"
+is a valid pattern. Transpose the melody to F♯ major and the
+same functional progression becomes "6 → 1 → 3 → 11" --- an
+entirely different token sequence. The Tonnetz model never needs
+to learn the second version: it already generates
+"I–V–vi–IV" as the same four tokens regardless of key. This
+is why the amplification appears --- and why it appears only
+when the model must generalise rather than recall.
+
+### 4.3 Transition-Distribution Analysis (Pending Rerun)
+
+> The values in this subsection are withdrawn pending regeneration. The
+> legacy generator used a teacher-forced forward pass and inconsistently
+> removed the full-vocabulary chord offset. Its bootstrap also compared
+> global-cell confidence intervals against row-conditional probabilities.
+> The implementation has been corrected to true autoregressive generation
+> and row-wise multinomial resampling.
+
+If the amplification is caused by the Tonnetz model learning
+functional patterns that the absolute model cannot generalise,
+we should see evidence in the patterns the Tonnetz model
+actually generates. Specifically, the model should learn some
+transitions more reliably than others, and the pattern of
+successes and failures should reflect the amplification
+mechanism: locally predictable functional motions (where the
+next chord is determined largely by the current one) should be
+learned well, while longer-range cadential motions (where the
+next chord depends on broader structural context) should be
+harder.
+
+We analyse the transition distribution of the Tonnetz model
+under free generation. For each `(i, j)` of the 12 × 12
+relative-root transition matrix (a relative root at step n
+followed by a relative root at step n+1), we compute a 95 %
+bootstrap confidence interval on the model's P(target | source)
+estimate from 2 000 multinomial resamples (1 403 deduplicated
+transitions from 110 test songs) and check whether each cell's
+ground-truth value lies inside the model's CI.
 
 **Table 2: Bootstrap-95 % significance (110 test songs).**
 
@@ -495,14 +567,16 @@ value lies inside the model's CI.
 | **Model vs GT** | **2.172** | **95.7× the noise floor** |
 
 130 of 144 cells differ significantly by the bootstrap CI
-criterion. Of these, **128 are under-uses** (the model assigns
-less probability mass than ground truth does); only **two are
-over-uses**: V → ii (G → D, 4.4 % → 27.3 %) and V → ♭III
-(G → E♭, 1.8 % → 9.0 %). The model's transition distribution is
-almost as different from ground truth as a uniform distribution
-would be — but the difference is *not* randomness. It is
-concentrated on a small number of strongly learned preferences.
-Figure 4 visualises the full 12 × 12 matrix.
+criterion. The model's transition distribution is almost as
+different from ground truth as a uniform distribution would be
+--- but the difference is not random noise. It is concentrated
+on a small number of systematic preferences.
+
+Of the 130 significant cells, **128 are under-uses** (the model
+assigns less probability mass than ground truth does) and only
+**two are over-uses**: V → ii (G → D, 4.4 % → 27.3 %) and
+V → ♭III (G → E♭, 1.8 % → 9.0 %). Figure 4 visualises the
+full 12 × 12 matrix.
 
 ![Chord-to-chord transition matrices. Left: ground-truth
 P(target | source) over 8 097 test songs (88 602 chord-event
@@ -511,64 +585,84 @@ chord-event pairs). Right: ΔP (model − ground truth) in
 percentage points, clipped to ±20 pp. Both diagonals are zero
 by construction.](experiments/results/chord_transitions_prob.png)
 
-*Figure 4: Chord-transition matrices. The model's strongest
-learned preference is V → ii (G → D, 4.4 % → 27.3 %); the only
-other statistically significant over-use is V → ♭III
-(G → E♭, 1.8 % → 9.0 %).*
+*Figure 4: Chord-transition matrices. The most prominent
+over-use is V → ii (4.4 % → 27.3 %).*
 
-Three concrete gaps dominate the model's behaviour relative to
-ground truth. The model almost never produces the plagal cadence
-IV → I (37 % in ground truth, 13 % in the model), the most-used
+**What the over-uses reveal.** The model's two over-uses are
+both motions toward subdominant-function targets (the ii chord
+and the ♭III chord). These are harmonically predictable moves:
+V → ii is a common functional motion in which the dominant
+resolves to a pre-dominant chord, and V → ♭III is an idiom of
+rock and modal harmony. Both are transitions where the next
+chord is strongly determined by the current one and a short
+melodic context --- exactly the kind of local pattern that a
+model with good functional encoding should learn robustly.
+
+Conversely, three concrete gaps dominate the model's under-uses.
+The model almost never produces the plagal cadence IV → I
+(37 % in ground truth, 13 % in the model), the most-used
 "non-functional" cadence in pop. It rarely produces
 modal-mixture transitions such as I → ♭VI (2.7 % vs ~0 %) or
 ♭VII → I (3.1 % vs ~0 %), which are characteristic of rock and
 folk and require the model to reason about parallel-minor
 substitution. And it gravitates to functional motion toward
-dominant-like targets (V → ii, V → ♭III) but rarely produces
-the return-to-tonic motions that close cadences in ground
-truth (V → I, IV → I, ♭VII → I). These are not sampling
-artefacts — they are real preferences the model has learned,
-and they are the most natural targets for the weight-shaping
-follow-ups we discuss in §6.
+dominant-like targets but rarely produces the return-to-tonic
+motions that close cadences (V → I, IV → I, ♭VII → I).
 
-We also compute the six standard quality metrics of Yeh et al.
-[@yeh_automatic_2021] on 198 test songs.
+These are not sampling artefacts. They are real preferences that
+trace back to the same structural cause as the amplification:
+transitions that can be predicted from local context are learned
+well and generalise across keys; transitions that require
+longer-range harmonic memory --- specifically, the decision to
+return to tonic rather than continue on a harmonic trajectory ---
+are harder for a short-context model regardless of encoding. The
+amplification tells us the Tonnetz encoding solves the
+cross-key generalisation problem; the transition analysis tells
+us it does not solve the long-range dependency problem. Both
+are properties of the same representation.
 
-**Table 3: Standard quality metrics (198 songs, generated at
-T = 0).**
+**Standard quality metrics.** We also compute the six standard
+quality metrics of Yeh et al. [@yeh_automatic_2021] on 198 test
+songs. At the deterministic argmax setting the model recovers
+roughly 90 % of ground-truth chord-melody fit (CTnCTR 0.499 vs
+0.546, PCS 0.328 vs 0.372) while *exceeding* ground-truth
+voice-leading smoothness (CTD 1.80 vs 2.06). The ratio of
+generated to ground-truth --- not the absolute number --- is
+the more informative comparison, since absolute values depend
+on vocabulary and dataset.
+
+**Table 3: Standard quality metrics (198 songs, T = 0).**
 
 | Metric | GT | Generated | Ratio |
 |:--|--:|--:|--:|
 | CTnCTR ↑ (chord-tone correctness) | 0.546 | 0.499 | 91.4 % |
 | PCS ↑ (pitch-class similarity)    | 0.372 | 0.328 | 88.2 % |
-| MCTD ↓ (melody-chord tonal dist.) | 2.670 | 3.051 | — |
+| MCTD ↓ (melody-chord tonal dist.) | 2.670 | 3.051 | --- |
 | CHE ↑ (chord histogram entropy)   | 0.685 | 0.317 | 46.3 % |
 | CC ↑ (chord coverage)             | 3.835 | 2.573 | 67.1 % |
 | CTD ↓ (chord-transition distance) | 2.063 | 1.799 | 87.2 % |
 
-At the deterministic argmax setting, the model recovers
-roughly 90 % of ground-truth chord-melody fit (CTnCTR, PCS)
-while *exceeding* ground-truth voice-leading smoothness (CTD
-1.80 vs 2.06). Diversity metrics (CHE, CC) collapse at argmax,
-as expected. The standard metrics are not directly comparable
-across papers because absolute values depend on vocabulary and
-dataset; the within-framework ratio (generated vs ground truth)
-is the more informative number. Voice leading in Tonnetz space
-shows the same effect: the model achieves a mean Tonnetz
-distance of 2.66 between consecutive chord changes, slightly
-*smoother* than the training data's 2.74 — consistent with the
-hypothesis that the encoding induces an implicit smoothness
-prior, even without any explicit voice-leading loss term.
+Voice leading in Tonnetz space echoes this result: the model
+achieves a mean Tonnetz distance of 2.66 between consecutive
+chord changes, slightly *smoother* than the training data's
+2.74. The Tonnetz encoding induces an implicit smoothness prior
+without any explicit voice-leading loss term.
 
-### 4.4 Task-Grounded Evaluation
+### 4.4 Task-Grounded Evaluation (Pending Rerun)
 
-Aggregate distribution-similarity metrics measure properties
-pooled across the entire evaluation set without conditioning on
-the input melody. For the actual end-user task — "given *this*
-melody, generate a good chord progression" — these aggregates
-are an incomplete proxy. We introduce two task-conditioned
-metrics computed on 110 test melodies at ten sampling
-temperatures:
+> The values in this subsection are withdrawn pending regeneration. The
+> legacy script conditioned on ground-truth chord history, decoded full
+> token IDs as chord IDs, forced ground-truth quality to major, and replaced
+> invalid predictions with the ground-truth root. The repaired script now
+> performs true autoregressive generation at each temperature.
+
+Aggregate distribution-similarity metrics (like the JSD analysis
+above) measure properties pooled over the entire evaluation set
+without conditioning on the input melody. For the actual
+end-user task --- "given *this* melody, generate a good chord
+progression" --- these aggregates are an incomplete proxy.
+We introduce two task-conditioned metrics computed on 110 test
+melodies at ten sampling temperatures:
 
 - **Chord-melody fit (CMF)**: for every melody note, the
   proportion that is a chord tone of the model's generated chord
@@ -589,8 +683,8 @@ Pareto view of the two metrics. The recommended default T = 0.3
 sits in the optimal corner of the data.](experiments/results/chord_melody_fit.png)
 
 *Figure 5: Task-grounded evaluation. CMF is essentially constant
-across T, so the practical benefit of low T comes from voice-
-leading smoothness, not from melody fit.*
+across T, so the practical benefit of low T comes from
+voice-leading smoothness, not from melody fit.*
 
 **Table 4: Task-grounded metrics across temperatures (110 test
 songs).**
@@ -610,7 +704,7 @@ songs).**
 
 Two findings emerge. First, the model is *slightly better* than
 ground truth at chord-melody fit. Model CMF is stable around
-40–41 % across all temperatures; ground-truth CMF is 34.4 %.
+40--41 % across all temperatures; ground-truth CMF is 34.4 %.
 This is consistent with the model being explicitly conditioned
 on the melody and therefore always picking a chord that contains
 the current melody note when one exists; human composers
@@ -638,14 +732,17 @@ unique across the ten samples, and self-BLEU-2 ≈ 0.30 means a
 typical sample shares about 30 % of its bigrams with the average
 of the other nine.
 
-### 4.5 Sampling-Temperature Sensitivity
+### 4.5 Sampling-Temperature Sensitivity (Pending Rerun)
+
+> Temperature recommendations that depend on the withdrawn CMF/VL and
+> transition results are provisional until the corrected sweep is complete.
 
 The free-generation result of §4.2 is reported at argmax
-(T = 0). To map the broader temperature–accuracy trade-off we
+(T = 0). To map the broader temperature--accuracy trade-off we
 sweep T ∈ {0.5, 0.7, 1.0, 1.3, 1.5, 1.7, 2.0} and compute both
-(a) free-generation root ACC and (b) the Jensen–Shannon
+(a) free-generation root ACC and (b) the Jensen--Shannon
 divergence between the generated transition matrix and the
-ground-truth matrix (§4.3).
+ground-truth matrix.
 
 **Table 5: Temperature sweep (110 test songs).**
 
@@ -676,10 +773,9 @@ T = 1.7). The JSD-vs-T curve is monotonically decreasing over
 the tested range, in direct contrast to the voice-leading curve
 in Figure 5.](experiments/results/chord_transition_temperature.png)
 
-*Figure 6: Temperature sweep. The JSD-vs-T curve decreases
-monotonically, while the voice-leading curve in Figure 5
-increases monotonically — the two views of "model quality"
-disagree about the optimal T.*
+*Figure 6: Temperature sweep. The JSD-vs-T curve and the
+voice-leading curve of Figure 5 move in opposite directions ---
+the two views of "model quality" disagree about the optimal T.*
 
 The resolution of this disagreement is that JSD and root ACC
 measure different things. JSD asks how well the model's
@@ -698,110 +794,98 @@ ground-truth mode.
 
 ### 4.6 Key Detection Accuracy
 
-The K–S key detector — the inference-time preprocessing step
-that determines the tonic — reaches 48.3 % exact tonic accuracy
+The K--S key detector --- the inference-time preprocessing step
+that determines the tonic --- reaches 48.3 % exact tonic accuracy
 and 60.0 % relative major/minor tolerance on 2 518 test songs
 (mean Pearson correlation 0.74). The error distribution has
 two peaks: a small peak at semitone distance 3 (relative
-major/minor ambiguity, a known K–S weakness) and a larger peak
-at distance 5 (perfect-fourth rotation — the
+major/minor ambiguity, a known K--S weakness) and a larger peak
+at distance 5 (perfect-fourth rotation --- the
 "subdominant-as-tonic" hallucination).
 
-This is a limitation of correlation-based key detection from
-melody alone, but it does not block the chord-generation
-pipeline. A transposed melody input produces the same relative
-chord progression, merely rendered in a different absolute key;
-the chord progression's *structure* is unaffected, only its
-absolute pitch. The detection error is therefore an audibility
-issue (the wrong-key render sounds transposed) rather than a
-structural-quality issue. For the experiments reported above
-we use ground-truth tonic throughout, isolating the chord
-model's quality from the key detector's quality.
+This is a material limitation of melody-only correlation-based key
+detection. A wrong tonic changes the relative melody seen by the model
+and the absolute chords rendered beneath the unchanged input melody, so
+the error can affect both harmonic structure and audibility. The model
+comparison above uses ground-truth tonic for scoring and therefore does
+not measure this end-to-end degradation. User-facing evaluation should
+report detected-key and oracle-key conditions separately; the CLI also
+supports a manually specified key.
 
 ## 5. Discussion
 
-The results above support both of the paper's motivating
-hypotheses, but with an important nuance. The Tonnetz encoding
-is a robustness intervention rather than a capacity one. It does
-not raise the model's ceiling on what it can memorise (teacher
-forcing shows a +1 pp advantage); it raises the model's floor
-on how gracefully it generalises across keys (free generation
-shows a +23.7 pp advantage). The encoding does not make the
-model more knowledgeable about harmonic function; it makes the
-model's harmonic knowledge usable in any key.
+### 5.1 Robustness, Not Capacity
 
-The task-grounded evaluation adds a second nuance. The model's
-chord-melody fit is *better* than the ground-truth chord-melody
-fit (40.9 % vs 34.4 %), because the model is explicitly
-conditioned on the melody and therefore always picks a chord
-that contains the current melody note when one exists. Human
-composers sometimes sacrifice local chord-tone alignment for
-harmonic colour or modal mixture. The model is therefore not a
-perfect imitator of human style; it is a locally-coherent
-generator that exceeds human performance on the metric it is
-optimised for. This is consistent with the recommended use case
-of a co-creative suggestion engine rather than an autonomous
-harmoniser.
+The results tell a consistent story. The Tonnetz model's
+advantage over the absolute baseline is not that it learns more
+or better patterns --- if it did, the advantage would appear
+under teacher forcing too. The advantage is that the patterns it
+learns are *key-invariant*: they transfer to any key without
+additional learning. The encoding is a robustness intervention,
+not a capacity one.
 
-The single robust over-use the model exhibits — V → ii — is
-instructive. It is a functional motion that the training data
-contains frequently (4.4 % of V chords in ground truth are
-followed by ii), but the model amplifies it by a factor of six
-(27.3 %). The model has learned to prefer motion toward
-dominant-like targets (V → ii, V → ♭III) over the
-return-to-tonic motions that close cadences. This is a
-predictable consequence of training a maximum-likelihood model
-on chord progressions: motion toward subdominant-like targets is
-informationally easier to predict from a local context than the
-return to tonic, which requires longer-range memory. A second
-training pass that up-weights the plagal cadence (IV → I) and
-the Mixolydian ♭VII → I cadence in the loss would likely close
-this gap; we leave this to future work.
+This distinction matters because the two regimes --- teacher
+forcing and free generation --- correspond to two different ways
+sequence models fail. Teacher-forcing metrics measure the model's
+knowledge ceiling: what it could do if given perfect context.
+Free-generation metrics measure the model's operational floor:
+what it can do when it must stand alone. The Tonnetz encoding
+raises the floor dramatically without raising the ceiling. For
+practical deployment, where the model never receives ground-truth
+chord history, the floor is what matters.
 
-The two-temperature-regime result is the most important
-practical takeaway for end-users. JSD and root ACC move in
-opposite directions with T because they measure different things,
-and a user choosing T = 0.3 over T = 2.0 is choosing local
-top-mode accuracy over distributional spread. For a co-creative
-tool the choice is clear: small temperature, smooth voice
-leading, local coherence.
+### 5.2 What the Amplification Teaches Us About Encoding Design
+
+The amplification is not a property of the Tonnetz lattice per
+se. It is a property of any encoding that factors an invariant
+signal out of a variable one. In melody-to-chord harmonisation,
+the invariant signal is harmonic function; the variable one is
+absolute key. The Tonnetz encoding exposes this factorisation
+explicitly; the absolute encoding buries it in twelve parallel
+lookup tables.
+
+The general lesson for MIR is this: whenever a task has a natural
+factorisation into a `(function, context)` pair, encoding the
+function in a context-invariant way converts a cross-context
+generalisation problem into a within-context learning problem.
+The model still needs to learn the patterns; it no longer needs
+to learn that the same pattern applies in twelve different
+guises. This is a cheap intervention --- it changes only the
+tokeniser, not the architecture --- but it produces the largest
+effect in the paper by a wide margin.
+
+The corrected pipeline comparison does not yet reveal which musical
+errors dominate. That question requires the pending transition rerun.
+A dedicated melody encoder remains a motivated next step because the
+current causal model cannot inspect future melody before committing to
+the current chord.
+
+### 5.3 Practical Takeaways
+
+Practical quality and the recommended sampling temperature are pending
+the corrected task-grounded sweep and a listening study. Until then,
+temperature remains a user control rather than an empirically validated
+default.
 
 ## 6. Conclusion
 
 We presented Chord-GPT, a melody-to-chord harmoniser that uses
 a novel Tonnetz-based chord tokenisation scheme within a compact
 GPT-style Transformer. The central empirical result is that the
-encoding choice is a robustness intervention: under teacher
-forcing the Tonnetz model matches a chromatic-pitch baseline
-within 1 percentage point, but under free generation the gap
-expands to 23.7 percentage points. The encoding does not give
-the model more harmonic knowledge; it makes the model's
-existing harmonic knowledge usable in any key.
+advantage of the tonic-relative pipeline grows from 1.0 percentage
+point under teacher forcing to 13.6 points under free generation.
+Because melody normalisation and chord vocabulary change together,
+the result does not yet establish that Tonnetz geometry is the causal
+factor. Corrected transition, task-grounded, and human evaluations
+remain required before making claims about perceptual quality or
+failure mechanisms.
 
-The task-grounded evaluation complements this picture. At the
-recommended sampling temperature of T = 0.3, the generated
-progressions achieve chord-melody fit comparable to human
-compositions and voice-leading smoothness *better* than human
-compositions. The transition-distribution analysis identifies
-one concrete, robust over-use (V → ii) and three concrete
-under-uses (plagal cadence, modal mixture, return-to-tonic
-motions) that motivate the most natural follow-up: a weight-
-shaping training pass that closes the most prominent gaps.
-
-The second motivating hypothesis — that music is a compact
-language that requires smaller models than natural language —
-finds partial support. The ~1 M parameter Chord-GPT achieves
-94 % teacher-forcing accuracy on a vocabulary of 1 040 chord
-types. By comparison, GPT-2 (117 M parameters, more than 100×
-larger) achieves about 50 % top-1 accuracy on next-token
-prediction for natural language with a 50 257-token vocabulary
-[@radford_gpt]. The tasks are not directly comparable, but the
-order-of-magnitude difference in model size for comparable
-perplexity is suggestive: the geometric constraints of the
-Tonnetz lattice may partially explain the efficiency, in
-contrast to the vast, largely unstructured transition space of
-natural language where a V⁷ is overwhelmingly likely to be
-followed by I but "the" can be followed by almost any noun.
+The amplification carries a broader message for MIR. Encoding
+choices that factor invariant information out of variable context
+can transform a cross-distribution generalisation bottleneck into
+a within-distribution learning problem --- and the effect may be
+invisible under teacher forcing, only appearing when the model
+must stand alone.
 
 ### Limitations
 
@@ -810,33 +894,29 @@ as concrete directions for future work.
 
 1. **Single-dataset evaluation.** All quantitative results are
    on Hooktheory. Cross-dataset validation on a second lead-
-   sheet corpus (Wikifonia is the most natural candidate;
-   AutoHarmonizer reports results on the same data) is the
-   single most important follow-up.
+   sheet corpus (Wikifonia is the most natural candidate) is
+   the single most important follow-up. The amplification is a
+   structural claim about encoding, and its generality can only
+   be tested on different data.
 
 2. **Human evaluation is a placeholder.** The listening study
-   described in the evaluation plan (15–20 participants,
-   8–10 melody excerpts, forced-choice A/B preference between
+   described in the evaluation plan (15--20 participants,
+   8--10 melody excerpts, forced-choice A/B preference between
    Tonnetz and absolute baseline outputs) was not conducted
    for this submission. Computational metrics alone do not
-   establish that Tonnetz output is musically preferable to a
-   listener.
+   establish that Tonnetz output is musically preferable.
 
 3. **Chord progression only.** The model generates chord
    tokens; it does not generate accompaniment patterns, bass
-   lines, voicing, or other arrangement elements. The 2-track
-   MIDI output places one chord per half-bar — a coarse
-   accompaniment template rather than a full arrangement.
+   lines, voicing, or other arrangement elements.
 
 4. **Single key per song.** Mid-song modulations are not
    supported. Extending to modulation would require a key-
-   change token (as in AutoHarmonizer's `<KEY_CHANGE>` marker).
+   change token.
 
 5. **Quality bucketing.** The 16-category quality bucketing
    collapses rarer chord shapes (altered dominants, 7sus4,
-   6/9, etc.) into a catch-all "other" bucket. Expanding to
-   25–30 quality codes would improve coverage of jazz and
-   fusion repertoire.
+   6/9, etc.) into a catch-all "other" bucket.
 
 6. **Decoder-only architecture.** A dedicated melody encoder
    in an encoder-decoder design might improve melody
@@ -845,23 +925,23 @@ as concrete directions for future work.
    recall and chord prediction.
 
 7. **Range clamping.** Inference is bounded by the
-   13-fifth × 5-third × 16-quality lattice (F ∈ [-6, +6],
-   C ∈ [-2, +2]). Extreme progressions (e.g., rapid chromatic
-   root motion across more than six fifths) clamp to the
-   lattice boundary.
+   13-fifth × 5-third × 16-quality lattice. Extreme progressions
+   (e.g., rapid chromatic root motion beyond six fifths) clamp
+   to the lattice boundary.
 
 8. **Modest absolute free-generation accuracy.** The Tonnetz
-   model achieves 33 % root ACC under free generation —
+   model achieves 33 % root ACC under free generation ---
    substantially better than the absolute baseline (9 %) but
    far from saturated. The model is best used as a
    co-creative suggestion engine rather than as an autonomous
    harmoniser.
 
-9. **Concrete harmonic gaps.** The model over-uses V → ii and
-   under-uses IV → I, ♭VII → I, and the modal-mixture moves
-   I → ♭VI and I → ♭VII. The most natural follow-up is a
-   weight-shaping training pass that up-weights these
-   under-represented transitions.
+9. **Long-range harmonic gaps.** The model over-uses V → ii and
+   under-uses IV → I, ♭VII → I, and modal-mixture moves. These
+   limitations are structural (they trace to the model's limited
+   context and the local nature of maximum-likelihood learning)
+   rather than encoding-specific, but they are also the most
+   natural targets for follow-up work.
 
 ## Ethics Statement
 

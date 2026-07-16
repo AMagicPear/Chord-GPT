@@ -1,6 +1,6 @@
 # Tonnetz Embedding — Design Document
 
-> Status: design phase (branch `tonnetz-embedding`)
+> Status: implemented flat-token v1; factorised-embedding ablation pending
 
 ## Motivation
 
@@ -30,11 +30,12 @@ Tonnetz (Neo-Riemannian theory) places triads on a 2D lattice where
 Voice leading between chords = short paths in this lattice. The "I-IV-V-I"
 progression, for example, traces a small triangle.
 
-By encoding chords as **positions** in this lattice (rather than as
-chromatic pitch class + interval shape), we make harmonic relationships
-geometrically obvious to the model. Two chords that sound related
-(relative minor / dominant / subdominant) live in adjacent lattice
-positions, so their embeddings are naturally close in embedding space.
+Encoding chords relative to the tonic makes equivalent harmonic functions
+share IDs across keys. Related chords are close in the symbolic `(F, C)`
+coordinate system, but v1 linearises those coordinates and uses a standard
+lookup embedding; numeric ID distance does not guarantee learned embedding
+distance. A factorised `E_F + E_C + E_Q` variant is required to impose the
+lattice geometry explicitly.
 
 ## Coordinate system
 
@@ -153,7 +154,7 @@ Inference (MIDI):
 | `src/dataset.py` | REWRITTEN — reads tonic from Hooktheory |
 | `src/model.py` | UNCHANGED — minGPT architecture |
 | `src/train.py` | UNCHANGED — training loop |
-| `scripts/harmonize_midi.py` | REWRITTEN — key detection + Tonnetz decode |
+| `scripts/harmonize.py` | MIDI key detection + tonic-relative decode |
 | `scripts/harmonize.py` | REWRITTEN — Tonnetz decode |
 | `tests/test_tonnetz.py` | NEW |
 | `tests/test_key_detector.py` | NEW |

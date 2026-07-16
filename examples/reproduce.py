@@ -1,6 +1,6 @@
 """Reproduce the bundled example MIDIs.
 
-This is a thin wrapper around scripts.harmonize_midi.main(). It can
+This is a thin wrapper around scripts.harmonize.main(). It can
 either process a single (input, output) pair, or run all bundled
 examples in sequence.
 
@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT))
 # All bundled (input, output) MIDI pairs in examples/. The harmoniser
 # is invoked once per pair.
 #
-# Each entry is (input_path, output_path, kwargs_for_harmonize_midi).
+    # Each entry is (input_path, output_path, kwargs_for_harmonize).
 # Example 2 (Greensleeves) is run at temperature 0.7 so the
 # progression shows the i-VII-VI implied harmony rather than a
 # collapsed V-pedal.
@@ -72,14 +72,14 @@ def parse_args():
 def run_one(checkpoint, input_path, output_path, *,
             time_signature, num_bars, temperature, top_k, device, seed,
             key=None, mod="major"):
-    """Invoke scripts.harmonize_midi.main() on one (input, output) pair."""
-    from scripts.harmonize_midi import main as hm_main
+    """Invoke scripts.harmonize.main() on one (input, output) pair."""
+    from scripts.harmonize import main as hm_main
 
     backup_argv = sys.argv
     sys.argv = [
-        "harmonize_midi.py",
+        "harmonize.py",
         "--midi", input_path,
-        "--out", output_path,
+        "--output", output_path,
         "--num-bars", str(num_bars),
         "--temperature", str(temperature),
         "--top-k", str(top_k),

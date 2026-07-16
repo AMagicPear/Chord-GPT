@@ -9,7 +9,7 @@ table and figure in `paper-joss.md` (the JOSS software paper) and
 ```
 experiments/
   README.md                          this file
-  scripts/                           21 numbered scripts (see below)
+  scripts/                           evaluation/training scripts (02-09)
   results/                           JSON outputs + figure PNGs / MP4s
   PAPER_RESULTS.md                    aggregated tables (JOSS submission)
   raw_logs/                          [gitignored] raw training logs
@@ -17,7 +17,7 @@ experiments/
 
 ## Script numbering
 
-The scripts are numbered in two tiers. **Scripts 01–09 are the
+The scripts are numbered in two tiers. **Scripts 02–09 are the
 "headline reproducibles"** — they re-derive every number reported
 in the papers from the two released checkpoints
 (`checkpoints/best_unified.pt` and `checkpoints/best_absolute_unified.pt`).
@@ -26,18 +26,18 @@ produce the figures in the papers and the additional analyses
 (bootstrap CIs, temperature sweeps, task-grounded evaluation,
 Tonnetz visualisations).
 
-### 01–09: Headline reproducibles
+### 02–09: Headline reproducibles
 
 | Script | Re-derives |
 |:--|:--|
 | `02_train_absolute_baseline.py` | Re-trains the chromatic-pitch baseline |
-| `03_ablation_eval.py`         | Free-generation ablation, Tonnetz vs absolute (`§4.2`) |
+| `03_ablation_eval.py`         | Teacher-forced pipeline comparison (`§4.2`) |
 | `04_voice_leading.py`         | Voice-leading statistics (`§4.3`, `§4.4`) |
 | `05_diversity.py`             | Diversity metrics (`§4.4`) |
 | `06_key_detection_eval.py`    | Key detection accuracy (`§4.6`) |
 | `07_free_generation_eval.py`  | Free-generation accuracy across temperatures (`§4.5`) |
 | `08_standard_metrics.py`      | Six standard melody/chord quality metrics (`§4.3`) |
-| `09_free_gen_ablation.py`     | Free-generation ablation, full vs teacher-forced (`§4.2`) |
+| `09_free_gen_ablation.py`     | Corrected free-generation relative vs absolute comparison (`§4.2`) |
 
 ### 10–21: Paper-figure and analysis reproducibles
 

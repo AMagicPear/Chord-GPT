@@ -5,10 +5,10 @@ title: "Chord-GPT: A Tonnetz-relative melody-to-chord harmoniser"
 abstract: >-
   Chord-GPT is a small GPT-style Transformer trained on the Hooktheory
   chord-melody dataset to generate chord progressions for user melodies.
-  On the Tonnetz-embedding branch the chord vocabulary is laid out on the
-  Tonnetz lattice so that common voice-leading operations (parallel,
-  leading-tone, relative) correspond to short paths in the embedding
-  space. The release ships with two pre-trained checkpoints (Tonnetz and
+  Chords are assigned tonic-relative IDs derived from Tonnetz coordinates,
+  making equivalent harmonic functions share tokens across keys. The flat
+  embedding does not explicitly preserve lattice distance. The release
+  ships with two pre-trained checkpoints (tonic-relative and
   chromatic-pitch baselines), MIDI melody→chord inference, Krumhansl-
   Schmuckler key detection, and a reproducible paper-ready evaluation
   suite.

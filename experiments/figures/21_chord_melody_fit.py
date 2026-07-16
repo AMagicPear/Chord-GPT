@@ -120,10 +120,12 @@ def evaluate_song(model, device, song: dict):
     temperature, in frame order.
     """
     import torch
-    from src.melody_parser import (song_to_unrolled_sequence,
-                                   CHORD_TOKEN_OFFSET, CHORD_VOCAB_END,
-                                   MELODY_TOKEN_OFFSET, MELODY_VOCAB_END,
-                                   MEL_REST, MELODY_OCTAVE_MIN)
+    from src.melody_parser import (
+        CHORD_TOKEN_OFFSET,
+        CHORD_VOCAB_END,
+        song_to_unrolled_sequence,
+    )
+    from scripts.harmonize import generate_melody_conditioned
 
     melody = song.get("melody", [])
     harmony = song.get("harmony", [])
@@ -139,9 +141,21 @@ def evaluate_song(model, device, song: dict):
     except Exception:
         return None
     seq = seq[:BLOCK_SIZE]
-    x = torch.tensor([seq], dtype=torch.long, device=device)
+
+    placeholder = [{
+        "onset": 0.0,
+        "offset": float(song.get("num_beats", 16)),
+        "root_pitch_class": tonic,
+        "root_position_intervals": [4, 3],
+        "inversion": 0,
+    }]
     try:
-        logits, _ = model(x)
+        input_seq = song_to_unrolled_sequence(
+            melody,
+            placeholder,
+            song.get("num_beats", 16),
+            tonic_pitch_class=tonic,
+        )[:BLOCK_SIZE]
     except Exception:
         return None
 
@@ -162,26 +176,19 @@ def evaluate_song(model, device, song: dict):
     if not frames:
         return None
 
-    # For each temperature, run the model autoregressively at each chord
-    # position (i+1) — model's prediction at position i (the melody token)
-    # is what predicts the chord at i+1.
+    # Generate a complete progression independently at each temperature.
     results = {}
     for T in TEMPERATURES:
-        scaled = logits[0] / max(T if T > 0 else 1e-5, 1e-5)
-        probs = torch.softmax(scaled, dim=-1)
-        pred_chord_tokens = []
-        for mel_tok, gt_chord_tok, mel_pos, chord_pos in frames:
-            # Use the model's distribution at mel_pos (the last observation
-            # before the chord) to predict the chord at chord_pos.
-            if T == 0:
-                tok = int(torch.argmax(probs[mel_pos]).item())
-            else:
-                topk_vals, topk_idx = torch.topk(probs[mel_pos], TOP_K)
-                topk_probs = topk_vals / topk_vals.sum()
-                choice = int(torch.multinomial(topk_probs, 1).item())
-                tok = int(topk_idx[choice].item())
-            pred_chord_tokens.append(tok)
-        results[T] = pred_chord_tokens
+        generated = generate_melody_conditioned(
+            model,
+            input_seq,
+            device=device,
+            temperature=1e-5 if T == 0 else T,
+            top_k=None if T == 0 else TOP_K,
+            chord_token_offset=CHORD_TOKEN_OFFSET,
+            chord_vocab_end=CHORD_VOCAB_END,
+        )
+        results[T] = [generated[chord_pos] for *_, chord_pos in frames]
     return {
         "seq": seq,
         "frames": frames,
@@ -199,32 +206,49 @@ def chord_melody_fit(seq: list[int], frames: list, pred_tokens: list[int],
         - coverage:  fraction of chord-tone notes used by melody (avg)
     """
     from src.chord_vocab import decode_chord
+    from src.melody_parser import CHORD_TOKEN_OFFSET, CHORD_VOCAB_END
 
     if len(frames) < 2:
         return None
 
     fits_gt = []
     fits_pred = []
-    cov_pred = []
+    coverage_values = []
     pred_roots = []
+    segment_token = None
+    segment_pcs: set[int] = set()
+    segment_used: set[int] = set()
+
+    def finish_segment() -> None:
+        if segment_pcs:
+            coverage_values.append(len(segment_used & segment_pcs) / len(segment_pcs))
 
     for k, (mel_tok, gt_chord_tok, mel_pos, chord_pos) in enumerate(frames):
         # GT chord at this frame
         try:
-            gt_rel, _, _ = decode_chord(gt_chord_tok, scale_pitch=0)
+            gt_rel, gt_q, _ = decode_chord(
+                gt_chord_tok - CHORD_TOKEN_OFFSET, scale_pitch=0
+            )
             pred_tok = pred_tokens[k]
-            # Predicted chord may not be a valid chord token (if model's
-            # top-k happened to pick a melody index). Clamp.
-            if pred_tok < 64 or pred_tok >= 1104:
-                # Invalid — treat as random fallback for fair comparison
-                pred_rel, pred_q = gt_rel, 0
-            else:
-                pred_rel, pred_q, _ = decode_chord(pred_tok, scale_pitch=0)
+            pred_valid = CHORD_TOKEN_OFFSET <= pred_tok < CHORD_VOCAB_END
+            if pred_valid:
+                pred_rel, pred_q, _ = decode_chord(
+                    pred_tok - CHORD_TOKEN_OFFSET, scale_pitch=0
+                )
         except Exception:
             continue
 
-        gt_pcs = chord_pitch_classes(gt_rel, 0, tonic)
-        pred_pcs = chord_pitch_classes(pred_rel, pred_q, tonic)
+        gt_pcs = chord_pitch_classes(gt_rel, gt_q, tonic)
+        pred_pcs = (
+            chord_pitch_classes(pred_rel, pred_q, tonic) if pred_valid else set()
+        )
+        if pred_tok != segment_token:
+            finish_segment()
+            segment_token = pred_tok
+            segment_pcs = pred_pcs
+            segment_used = set()
+        if pred_valid:
+            pred_roots.append(pred_rel)
 
         # Melody note at this frame: mel_tok. Decode relative pitch class.
         if mel_tok == 3:  # MEL_REST — skip
@@ -236,8 +260,9 @@ def chord_melody_fit(seq: list[int], frames: list, pred_tokens: list[int],
 
         fits_gt.append(1 if mel_abs in gt_pcs else 0)
         fits_pred.append(1 if mel_abs in pred_pcs else 0)
-        cov_pred.append(1.0 if mel_abs in pred_pcs else 0.0)
-        pred_roots.append(pred_rel)
+        segment_used.add(mel_abs)
+
+    finish_segment()
 
     if not pred_roots:
         return None
@@ -254,7 +279,7 @@ def chord_melody_fit(seq: list[int], frames: list, pred_tokens: list[int],
     return {
         "cmf_gt":   float(np.mean(fits_gt)) if fits_gt else 0.0,
         "cmf_pred": float(np.mean(fits_pred)) if fits_pred else 0.0,
-        "coverage": float(np.mean(cov_pred)) if cov_pred else 0.0,
+        "coverage": float(np.mean(coverage_values)) if coverage_values else 0.0,
         "vl_mean":  float(np.mean(vl_distances)) if vl_distances else 0.0,
         "n_frames": len(fits_gt),
     }
@@ -284,10 +309,8 @@ def main() -> int:
         model.load_state_dict(ckpt)
     model.eval()
 
-    from src.melody_parser import MELODY_TOKEN_OFFSET
     print(f"loading {N_SONGS} songs…")
     songs = load_test_songs(N_SONGS)
-    MELODY_TOKEN_OFFSET = MELODY_TOKEN_OFFSET  # alias for clarity below
 
     # Per-T aggregates: list of per-song metrics
     per_t: dict[float, list[dict]] = {T: [] for T in TEMPERATURES}

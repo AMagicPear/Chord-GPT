@@ -1,7 +1,7 @@
 # Pinned ranges that match the API surface this code expects.
 torch>=2.1,<3.0
 musicpy>=2.2,<3.0
-mido>=1.3,<2.0     # MIDI I/O for scripts/harmonize_midi.py
+mido>=1.3,<2.0     # MIDI I/O for scripts/harmonize.py
 
 # These are optional but recommended for nicer output / dev workflow.
 #
