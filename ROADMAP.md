@@ -1,339 +1,80 @@
-# Chord-GPT Research Roadmap
+# EquiHarm Research & Publication Roadmap
 
-> **Primary target:** ACM Multimedia 2027.
-> **Secondary target:** ISMIR 2027 if the final contribution is primarily
-> MIR methodology rather than a multimodal interactive system.
+> **Updated:** December 2026 (post-EquiHarm v2 completion).
+> **Primary Conference Target:** **ISMIR 2027** (expected deadline: March–April 2027).
+> **Journal Track:** **TISMIR** (*Transactions of ISMIR*) or **IEEE/ACM TASLP**.
+> **Parallel Software Track:** **JOSS** (*Journal of Open Source Software*, independent of algorithmic paper).
+> **Optional Multimedia Track:** **ACM Multimedia 2027** (if Stage 5 audio-to-harmony interactive front end is added).
+
+---
 
 ## Research Thesis
 
-Chord-GPT will evolve from a flat-token autoregressive baseline into a
-**harmonic-function-aware, transposition-equivariant, full-context melody
-harmoniser**.
-
-The central question is:
-
-> Can exact transposition equivariance, structured harmonic relations, and
-> full-melody inference improve out-of-key generalisation, harmonic
-> coherence, and controllability in melody harmonisation?
-
-Tonnetz remains useful as one source of voice-leading relations, but it is
-not treated as a complete theory of harmony. The proposed model separates:
-
-1. **Symmetry:** global pitch transposition (`C12`).
-2. **Function:** scale degree, chromatic alteration, quality, and local key.
-3. **Relation:** voice leading, common tones, fifth motion, dominant
-   resolution, modal mixture, and secondary function.
-4. **Structure:** harmonic rhythm, phrase role, cadence, repetition, and
-   tension/release.
-
-## Current Baseline
-
-The v1 system is a compact decoder-only Transformer trained on Hooktheory.
-After the 2026 protocol audit:
-
-- Teacher-forced root accuracy: `0.9479` relative vs `0.9379` absolute.
-- Corrected free-generation root accuracy: `0.3226` relative vs `0.1863`
-  absolute (`+13.64 pp`, protocol v2).
-- The comparison is pipeline-level: melody normalisation and chord
-  vocabulary both change.
-- The 1,040-way flat Tonnetz vocabulary does not impose geometric distance
-  on `nn.Embedding`; only 174 chord IDs appear in the test split.
-- CMF, voice-leading, transition, and temperature results require corrected
-  autoregressive regeneration before paper use.
-
-This baseline establishes a promising tonic-relative effect, not yet a
-causal Tonnetz result.
-
-## Target Model
-
-Working name: **Harmonic Equivariant Masked Transformer (HEMT)**.
-
-### Inputs
-
-- Complete melody at beat or sixteenth-note resolution.
-- Pitch-class activation with octave/range features.
-- Meter, bar, beat, phrase, and optional style controls.
-- Optional locked chords or cadence constraints.
-- Later: hummed/audio melody transcribed with Basic Pitch or an equivalent
-  audio-to-note front end.
-
-### Structured Chord Representation
-
-Each chord is represented as a factorised object:
-
-```text
-Chord = {
-  local_key,
-  scale_degree,
-  chromatic_alteration,
-  quality,
-  extension,
-  inversion_or_bass
-}
-```
-
-The initial compact baseline predicts `relative_root x quality`. Later
-models use separate conditional heads so rare and unseen combinations can
-share statistical strength.
-
-### Harmonic Relation Graph
-
-Nodes are structured chord types. Directed, typed edges include:
-
-- fifth-up / fifth-down;
-- Neo-Riemannian `P`, `L`, and `R` where applicable;
-- common-tone and parsimonious voice-leading relations;
-- predominant -> dominant -> tonic motion;
-- secondary dominant and tonicisation;
-- modal mixture and borrowed-chord relations;
-- bass and inversion movement.
-
-The graph may contribute node embeddings, relation-aware attention biases,
-or a target-distance loss. Flat token index distance is never treated as
-musical geometry.
-
-### Architecture
-
-```text
-complete melody
-    -> bidirectional / masked melody encoder
-    -> harmonic-rhythm and phrase-anchor heads
-    -> masked structured-chord decoder
-    -> iterative global refinement
-    -> inversion / voicing / audio renderer
-```
-
-The preferred generation objective is masked iterative refinement rather
-than strictly left-to-right decoding. This lets every chord inspect the
-complete melody and supports user-locked harmonic constraints.
-
-## Stage 0: Trustworthy Benchmark
-
-**Goal:** freeze a measurement suite before changing the model.
-
-- [x] Repair shared autoregressive generation and MIDI CLI.
-- [x] Correct the absolute-baseline input protocol.
-- [x] Re-run the 300-song relative-vs-absolute free-generation comparison.
-- [x] Repair token offsets, matched-window voice leading, CMF, MCTD, and
-      row-conditional transition bootstrap.
-- [ ] Regenerate every withdrawn result from corrected scripts.
-- [ ] Add bootstrap confidence intervals and per-song paired tests.
-- [ ] Run all central training conditions with at least three seeds.
-- [ ] Record dataset hashes, checkpoint hashes, protocol versions, and
-      machine-readable experiment manifests.
-
-**Exit gate:** one command reproduces the baseline tables from clean data
-and checkpoints without relying on stale caches.
-
-## Stage 1: Representation Controls
-
-**Goal:** determine what caused the v1 improvement.
-
-Train a controlled 2x2 matrix:
-
-| Melody frame | Chord frame |
-|:--|:--|
-| absolute | absolute root-quality |
-| relative | absolute root-quality |
-| absolute | relative root-quality |
-| relative | relative root-quality |
-
-Then compare these chord representations:
-
-1. Flat absolute root-quality IDs.
-2. Compact relative `12 x quality` IDs.
-3. Factorised root + quality embeddings and heads.
-4. Factorised Tonnetz-coordinate embeddings.
-5. Harmonic-relation graph embeddings.
-
-All conditions use matched parameter budgets, data, training tokens,
-optimisation steps, seeds, and evaluation protocols.
-
-**Exit gate:** identify whether the gain comes from melody normalisation,
-relative chord function, Tonnetz relations, or their interaction.
-
-## Stage 2: C12 Transposition Equivariance
-
-**Goal:** replace key-dependent canonicalisation with a measurable musical
-symmetry.
-
-Required property:
-
-```text
-f(transpose_k(melody)) = transpose_k(f(melody))
-```
-
-Implementation sequence:
-
-1. Add transposition augmentation and an equivariance-consistency loss.
-2. Represent pitch classes as circular channels.
-3. Implement shared/circular root prediction so root logits rotate exactly
-   with the input while quality and function remain invariant.
-4. Compare learned approximate equivariance against exact architectural
-   equivariance.
-
-Use `C12` as the primary symmetry group. Reflection from `D12` is an
-optional ablation because it is not universally style-preserving.
-
-**Key experiments:** held-out keys, imbalanced-key training, all-12-key
-consistency, transposed-pair calibration, and oracle-vs-detected-key tests.
-
-## Stage 3: Full-Context Masked Harmonisation
-
-**Goal:** let every chord use the complete melody and both harmonic sides.
-
-- Build separate melody and chord streams.
-- Start with all harmony positions masked.
-- Predict high-confidence chord-change and cadence anchors first.
-- Iteratively unmask or refine remaining structured chord fields.
-- Support locked user chords and partial reharmonisation.
-- Compare autoregressive encoder-decoder, single-encoder masked modelling,
-  and full-to-full masking curricula.
-
-Joint prediction heads:
-
-- harmonic-change boundary;
-- scale degree and alteration;
-- quality and extension;
-- local key / tonicisation;
-- cadence type and phrase role.
-
-**Exit gate:** improve melody utilisation, cadence accuracy, and OOD
-generalisation without reducing harmonic diversity.
-
-## Stage 4: Directed Harmonic Structure
-
-**Goal:** model functional direction and long-range form beyond Tonnetz.
-
-- Inject the harmonic relation graph through relational attention or a GNN.
-- Add a lightweight phrase/cadence planner.
-- Predict a tension trajectory rather than hard-coded cadence rewards.
-- Support local-key changes and modulation.
-- Add theory-aware target distance:
-
-```text
-L = L_chord
-  + lambda_change * L_harmonic_rhythm
-  + lambda_equiv * L_transposition
-  + lambda_graph * E[d_graph(prediction, target)]
-  + lambda_key * L_local_key
-  + lambda_cadence * L_cadence
-```
-
-The graph loss measures distance to the target chord. It must not simply
-reward small motion between consecutive predictions, which would encourage
-static harmony.
-
-## Stage 5: ACM Multimedia System
-
-**Goal:** turn the scientific model into a complete multimodal system.
-
-- Audio/humming input -> melody transcription.
-- MIDI and piano-roll editing.
-- Symbolic chord output plus rendered audio accompaniment.
-- Interactive chord locking, reharmonisation, harmonic density, cadence,
-  and style controls.
-- Tonnetz/relation-graph path visualisation as an analysis view, not a claim
-  that the model literally "thinks" on the grid.
-- Export MIDI, chord chart, and rendered audio.
-- Measure end-to-end latency and interaction quality.
-
-The ACM MM contribution must include actual cross-modal processing and
-user-facing interaction; a web UI alone is not sufficient scientific
-multimedia novelty.
-
-## Evaluation
-
-### Core Objective Metrics
-
-- Exact chord, root, quality, and functional accuracy.
-- Harmonic-rhythm boundary precision/recall/F1.
-- Transposition consistency across all 12 keys.
-- Held-out-key and key-imbalance robustness.
-- Graph distance to ground truth.
-- Melody-chord fit with passing/non-chord tones treated explicitly.
-- Voice leading and bass motion.
-- Cadence location/type accuracy.
-- Chord coverage, entropy, repetition, and collapse rate.
-- Constraint-satisfaction rate.
-
-### Generalisation
-
-- Hooktheory in-domain test.
-- Wikifonia or a legally distributable lead-sheet corpus.
-- Curated jazz standards for out-of-domain evaluation.
-- JSB Chorales only as a separate style-transfer stress test; extracted
-  pseudo-chords must not be presented as ground-truth lead-sheet harmony.
-
-### Human Evaluation
-
-Run a preregistered, within-subject listening study with:
-
-- the best proposed model;
-- the v1 baseline;
-- a strong published/reimplemented baseline;
-- ground truth;
-- a low-quality anchor.
-
-Rate melody fit, harmonic coherence, interestingness, structural closure,
-and overall preference separately. Report mixed-effects models or paired
-non-parametric tests, confidence intervals, effect sizes, listener musical
-experience, and exclusion criteria.
-
-## Ablation Order
-
-| Priority | Comparison | Scientific question |
-|:--|:--|:--|
-| P0 | 2x2 absolute/relative controls | What caused the v1 gain? |
-| P0 | compact vs factorised chord representation | Does decomposition help? |
-| P1 | augmentation vs consistency vs exact C12 | Does exact symmetry help? |
-| P1 | autoregressive vs masked full-context | Does future melody matter? |
-| P1 | no graph vs Tonnetz graph vs full relation graph | Which theory prior helps? |
-| P2 | no planner vs cadence/phrase planner | Does explicit structure help? |
-| P2 | symbolic input vs audio-transcribed input | How robust is the MM pipeline? |
-
-Preference optimisation such as DPO is deferred until human preferences or
-a validated reward model exist. RoPE, SwiGLU, RMSNorm, and Flash Attention
-are engineering choices, not headline contributions. Scaling beyond roughly
-10-20M parameters is not prioritised until data-scaling evidence supports it.
-
-## Timeline
-
-| Period | Deliverable |
-|:--|:--|
-| 2026 Q3 | Stage 0 benchmark; Stage 1 compact/factorised controls |
-| 2026 Q4 | C12 consistency and exact-equivariant model; held-out-key study |
-| 2027 Q1 | Full-context masked model; harmonic graph and cadence planner |
-| 2027 Q1-Q2 | Cross-dataset experiments, audio front end, interactive system |
-| 2027 Q2 | Human study, paper freeze, supplementary audio/video/demo |
-| ACM MM 2027 deadline | Submit the complete scientific and multimedia system |
-
-Conference dates and policies must be rechecked when the official ACM MM
-2027 call for papers appears. The same manuscript must not be submitted
-simultaneously to overlapping archival venues.
-
-## Paper Narrative
-
-1. Tonic-relative normalisation helps free generation, but flat Tonnetz IDs
-   do not establish a geometric prior.
-2. Controlled representation experiments identify the actual source of the
-   gain.
-3. Exact `C12` equivariance improves robustness across keys and reduces data
-   fragmentation.
-4. Full-context masked harmonisation improves melody use and structural
-   closure.
-5. A directed harmonic graph adds functional and voice-leading relations
-   that Tonnetz alone cannot express.
-6. The complete audio-to-harmony interactive system demonstrates practical
-   multimedia value and is validated by listeners.
-
-## Immediate Implementation Queue
-
-- [x] Define a versioned `ChordRepresentation` interface.
-- [x] Implement matched compact absolute/relative root-quality codecs.
-- [x] Build the aligned 2x2 sequence/configuration matrix and isolated cache
-      namespaces.
-- [ ] Connect the matrix to the shared trainer and run the three-seed sweep.
-- [ ] Add seed aggregation and paired confidence intervals.
-- [ ] Regenerate corrected baseline metrics.
-- [ ] Implement factorised chord heads, then C12 consistency loss.
+> **Can exact $C_{12}$ pitch-class transposition equivariance combined with dual-paradigm bidirectional masked and cross-attention autoregressive decoding eliminate key-detection failure modes and substantially improve full-context melody harmonization?**
+
+---
+
+## Completed Milestones (Stages 0–3: DONE as of Dec 2026)
+
+### Stage 0 — Rigorous Full-Test Benchmark [DONE]
+- [x] Official artist-disjoint Hooktheory split verified (0 artist overlap, 0 song overlap across 20,969 TRAIN / 1,957 VALID / 2,493 TEST).
+- [x] Unified 16th-note evaluation suite (`harmonizer/metrics.py`): true free generation (zero teacher forcing), frame & song-macro Root / MajMin / Exact26 / Chroma F1 / Bass-Inversion / Harmonic Rhythm F1, plus Yeh et al. (ISMIR 2021) musicality metrics (CTnCTR, PCS, MCTD, CHE, CC, CTD, root-motion JSD1/JSD2) and neural key-detection accuracy.
+- [x] Full 2,493-song TEST evaluation of legacy `Chord-GPT v1` (both K-S detected key `0.2698` Root and Oracle GT key `0.3368` Root) archived in `experiments/results/equiharm_test_full/`.
+
+### Stage 1 — Exact $C_{12}$ Equivariance vs. Augmentation Control [DONE]
+- [x] Implemented `EquiHarm-AR` (`[B, T, 12, D]` axial fibers, CircularPitchConv, relative-interval pitch attention, hybrid local + global $C_{12}$-invariant RoPE temporal attention).
+- [x] Verified exact mathematical $C_{12}$ equivariance across all 12 transpositions and all 5 output heads (`< 8.4e-7` max float32 error) via `tests/test_harmonizer_v2.py`.
+- [x] Controlled ablation against 7× larger modern non-equivariant `BiEnc-AR` (22.66M params + 12-key transposition augmentation): 3.22M `EquiHarm-AR` beats 22.66M `BiEnc-AR` on every accuracy metric on full 2,493-song TEST (`0.3973` vs `0.3905` Root, `0.3634` vs `0.3572` MajMin, `0.6264` vs `0.6216` Chroma F1, `0.3731` vs `0.3681` Bass).
+- [x] Resolution ablation (`chord_stride=2` 8th-note vs `chord_stride=1` 16th-note, both with 16th-note melody encoder).
+
+### Stage 2 — Full-Context Bidirectional Masked & Cross-Attention Conformer v2 [DONE]
+- [x] `EquiHarm-Masked` with chord-event span masking (eliminating adjacent held-frame leakage) beats AR on full TEST (`0.4259` Root, `0.3895` MajMin, `0.6396` Chroma F1, `0.4001` Bass).
+- [x] `EquiHarm-v2`: added multi-scale Conformer temporal conv (kernels 3+9), exact $C_{12}$-equivariant decoder cross-attention (`EquiHarm-AR-V2`), chroma-similarity soft targets, encoder onset head, and musical augmentations (bar-aligned phrase cropping + sparse ornament dropout). `EquiHarm-AR-V2` improves +1.54 pp Root over `EquiHarm-AR v1` and achieves best harmonic rhythm (`HR F1 = 0.7244`) and transition grammar (`JSD2 = 0.0546`).
+- [x] Music-aware **Root-Marginal Confidence Unmasking** + **Confidence-Guided Re-Masking** (+1.04 pp Root zero-cost inference gain).
+- [x] Dual-paradigm **Hybrid `M4 + AR-V2` Equivariant Ensemble** achieves **0.4427 Root / 0.4058 MajMin / 0.3437 Exact26 / 0.6525 Chroma F1 / 0.4186 Bass / 0.6973 HR F1 / 0.8795 CTnCTR / 0.7131 Key Tonic** on all 2,493 blind TEST songs with **100.00% exact transposition consistency** (`F.mid` vs `F_C.mid`).
+
+### Stage 3 — Voice-Leading Renderer & Interactive A/B Showcase [DONE]
+- [x] DP minimum-voice-leading piano/bass renderer (`harmonizer/voicing.py`) respecting predicted inversions and melody register.
+- [x] Production CLI (`scripts/harmonize_equiharm.py`) + offline Web Audio A/B/C comparison page (`demo/index.html`) with synchronized piano roll and chord timeline.
+
+---
+
+## Remaining Milestones Before Submission (Target: Jan–Mar 2027)
+
+### Milestone A — Held-Out-Keys Zero-Shot Equivariance Stress Test (Priority: P0, ~1 day)
+- [ ] Hold out 3–4 keys (e.g., F#, Db, Ab, B) from Hooktheory TRAIN (`~20%` of keys unseen during training).
+- [ ] Train `BiEnc-AR` (without/with partial augmentation) vs `EquiHarm-Masked` / `EquiHarm-AR` on the key-restricted split.
+- [ ] Evaluate separately on seen keys vs unseen held-out keys. **Expected headline result:** non-equivariant baseline degrades sharply on held-out keys while `EquiHarm` maintains **0.00 pp degradation** by exact symmetry.
+
+### Milestone B — External Published Baselines & Multi-Seed Statistics (Priority: P0, ~1 week)
+- [ ] Reimplement / run 2–3 established harmonization baselines on the **exact same 2,493-song Hooktheory TEST split**:
+  1. **MTHarmonizer** (Yeh et al., ISMIR 2021 — BiLSTM + melody-chord fit metrics);
+  2. **BiLSTM-CRF** (classic structured sequence baseline);
+  3. **Standard Seq2Seq / Encoder-Decoder Transformer** (matched parameter count to `EquiHarm` and to `BiEnc-AR`).
+- [ ] Run 3 random seeds for core single-model comparisons (`BiEnc-AR`, `EquiHarm-AR-V2`, `EquiHarm-Masked`) and compute paired bootstrap 95% confidence intervals and Wilcoxon signed-rank p-values on per-song TEST metrics.
+
+### Milestone C — Cross-Dataset Zero-Shot Generalization (Priority: P1, ~2 days)
+- [ ] Evaluate frozen Hooktheory-trained models zero-shot on **POP909** (lead-sheet melody + chords) and/or **Wikifonia** to demonstrate out-of-domain robustness across genres and annotation conventions.
+
+### Milestone D — Double-Blind Human Listening Study (Priority: P0 for ISMIR/TASLP, ~2 weeks)
+- [ ] Adapt `demo/index.html` into an anonymous within-subject listening survey (20–30 listeners, stratified by musical training).
+- [ ] Compare 4 systems on 12–16 randomly sampled test melodies (blindly randomized order):
+  1. `Chord-GPT v1` (legacy anchor),
+  2. `BiEnc-AR` (22.66M non-equivariant baseline),
+  3. `EquiHarm` (`Hybrid-M4+ARV2-Equi-Ens`),
+  4. Human Ground Truth (Hooktheory).
+- [ ] Rate **Melody Fit**, **Harmonic Coherence**, **Voice-Leading / Bass Naturalness**, and **Overall Musical Preference** (5-point Likert + forced A/B preference); report paired Wilcoxon tests & effect sizes.
+
+### Milestone E — Optional Multimodal Extension (Only if targeting ACM MM 2027)
+- [ ] Connect an audio-to-MIDI melody transcription front end (e.g., Spotify Basic Pitch) + interactive chord-locking UI (already supported natively in `decode_masked_ensemble_batch` via `locked_chord_id` / `locked_mask`!) + FluidSynth/WebAudio accompaniment export.
+
+---
+
+## Execution Schedule (Dec 2026 – Apr 2027)
+
+| Window | Deliverable |
+|---|---|
+| **Dec 2026** | Finalize JOSS software release (`v2.0.0`, Zenodo DOI) and submit `paper-joss.md`. Run Milestone A (Held-Out-Keys stress test). |
+| **Jan 2027** | Run Milestone B (published baselines + 3-seed CIs) and Milestone C (POP909/Wikifonia zero-shot OOD). |
+| **Feb 2027** | Run Milestone D (double-blind listening study) and generate publication figures/tables. |
+| **Mar 2027** | Freeze `paper-ismir.md` and submit to **ISMIR 2027** (or **TISMIR** / **ACM MM 2027**). |

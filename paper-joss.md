@@ -1,401 +1,67 @@
-# Chord-GPT: A Tonnetz-Relative Melody-to-Chord Harmoniser
+---
+title: 'EquiHarm: An Exact C12-Equivariant Full-Context Melody Harmonization Toolkit'
+tags:
+  - Python
+  - PyTorch
+  - music information retrieval
+  - melody harmonization
+  - equivariant neural networks
+  - symbolic music
+authors:
+  - name: Li Shen
+    orcid: 0009-0003-8626-5885
+    affiliation: 1
+affiliations:
+  - name: School of Computer Science & Technology, Soochow University, Suzhou, China
+    index: 1
+date: 13 December 2026
+bibliography: paper.bib
+---
 
-## Authors
+# Summary
 
-- [Perry Shen](https://orcid.org/0009-0003-8626-5885) — School of
-  Computer Science & Technology, Soochow University, Suzhou, China.
-  Contact: <20265227115@stu.suda.edu.cn>.
+`EquiHarm` (the v2 architecture of the `Chord-GPT` repository) is an open-source PyTorch software package for symbolic melody-to-chord harmonization trained on the Hooktheory lead-sheet dataset [@donahue2022sheetsage]. Unlike earlier harmonizers that depend on error-prone external key detectors or fixed-beat causal Transformers, `EquiHarm` operates directly on full 16th-note melodies across arbitrary time signatures (`4/4`, `3/4`, `6/8`, `6/4`, `5/4`, `12/8`, etc.) using **exact $C_{12}$ pitch-class transposition equivariant Axial Conformer-Transformers**.
 
-## Summary
+The repository ships as a self-contained research and production toolkit providing:
 
-`Chord-GPT` is a small open-source Python toolkit that learns chord
-progressions from the Hooktheory chord-melody dataset (~21,000 pop
-songs) and harmonises user-supplied melodies in their actual musical
-key. The system centres on a Tonnetz-based chord tokenisation scheme
-in which every chord is encoded as a discrete position on a
-two-dimensional harmonic lattice rather than as an absolute pitch
-class. This tonic-relative vocabulary is paired with a compact
-(~1 M parameter) GPT-style decoder-only Transformer that is small
-enough to train in minutes on a single GPU. The repository ships
-with a complete inference pipeline (MIDI input, Krumhansl-Schmuckler
-key detection, autoregressive chord generation, and 2-track MIDI
-output), **69 unit tests** across the encoding / key-detection /
-vocabulary / model subsystems, **9 reproducible evaluation scripts**
-that re-derive the headline accuracy / voice-leading / diversity
-numbers from the two pre-trained checkpoints, and **12 additional
-visualisation and analysis scripts** that produce publication-
-quality figures for the paper. The software is released under the
-MIT license with archived releases on Zenodo (DOI: [TODO: Zenodo
-DOI after upload]).
+1. **Exact $C_{12}$-Equivariant Model Family (`harmonizer/models/`):** Reusable PyTorch implementations of `CircularPitchConv`, `EquivariantPitchAttention`, hybrid local/global $C_{12}$-invariant RoPE `EquivariantTemporalAttention`, multi-scale `EquivariantTemporalConv`, `EquivariantCrossAttention`, `EquiHarmAR`, `EquiHarmMasked`, `EquiHarmARV2`, `EquiHarmMaskedV2`, and a matched non-equivariant `BiEncAR` baseline.
+2. **Lossless 16th-Note Data & Evaluation Suite (`harmonizer/data.py`, `harmonizer/vocab.py`, `harmonizer/metrics.py`):** 26 canonical chord qualities (98.7% exact Hooktheory coverage) with inversion/bass tracking, exact chroma, local key/mode supervision, and true free-generation evaluation across reference and musicality metrics (Root, MajMin, Exact-26, Chroma F1, Bass/Inversion ACC, Harmonic Rhythm F1, CTnCTR, PCS, MCTD, CHE, CC, CTD, and root-motion JSD).
+3. **Dual-Paradigm Inference & DP Voice-Leading Renderer (`harmonizer/decoding.py`, `harmonizer/advanced_decode.py`, `harmonizer/voicing.py`):** Supports root-marginal confidence masked unmasking, confidence-guided re-masking, beam search, hybrid Masked+AR ensembling, user-locked chord constraints, and Viterbi dynamic-programming piano/bass MIDI rendering.
+4. **Pre-Trained Checkpoints, CLI, Tests & Interactive A/B Demo:** Five slim LFS-tracked champion checkpoints (`checkpoints/equiharm/`), a one-command MIDI CLI (`scripts/harmonize_equiharm.py`), automated machine-precision equivariance and integration tests (`tests/test_harmonizer_v2.py`), and an offline Web Audio A/B listening showcase (`demo/index.html`).
 
-## Statement of Need
+# Statement of Need
 
-Researchers and educators who work with melody-to-chord harmonisation
-— a task with applications in music education, lead-sheet
-reconstruction, accompaniment prototyping, and computational music
-analysis — currently lack a single lightweight reference
-implementation that (a) is small enough to inspect and modify, (b)
-trains end-to-end on a publicly available chord-melody corpus in
-minutes rather than days, and (c) operates in the user's musical
-key rather than the model's implicit key. The closest prior systems
-each miss at least one of these properties. The Hooktheory dataset
-[@donahue_sheetsage_2023] is the standard corpus for this task,
-but published models trained on it (AutoHarmonizer
-[@wu_autoharmonizer_2023], MTHarmonizer [@yeh_automatic_2021], the
-orderless NADE of Sun et al. [@sun_melody_2021]) are large
-Bi-LSTM / Transformer encoder-decoders with tens of millions of
-parameters and chord vocabularies ordered by chromatic pitch —
-vocabularies that bake in a 12-way key ambiguity and require the
-model to learn 12 independent copies of every harmonic function.
-These systems are also difficult to install, lack public releases
-of their training scripts, and do not include key detection.
+Researchers, educators, and music-technology developers working on symbolic melody harmonization lack a clean, modern, reproducible Python codebase that simultaneously offers: (a) **exact architectural transposition equivariance** without brittle key-detection front ends; (b) **both** bidirectional masked iterative harmonization (supporting partial reharmonization and chord locking) and cross-attention autoregressive harmonization within a unified API; (c) **explicit harmonic rhythm and chord inversion/bass modeling** across non-4/4 meters; and (d) **end-to-end MIDI usability** with smooth voice-leading rendering and zero-dependency browser playback.
 
-`Chord-GPT` fills this gap by providing a self-contained Python
-package (~3 k lines of source) with the following properties:
+Existing academic repositories are frequently tied to legacy framework versions, restricted to 4/4 major/minor triads without inversions, or require external key normalization that fails on roughly half of pop melodies. `EquiHarm` fills this gap with modular, well-tested PyTorch components and reproducible full-dataset benchmarks.
 
-- **Small and inspectable.** The model is a 4-layer / 4-head
-  / 128-dimensional Transformer (~967 k parameters) implemented in
-  ~150 lines of PyTorch. Training completes in approximately three
-  minutes on an NVIDIA A800 GPU.
-- **Tonnetz-aware by design.** Chord tokens are positions on the
-  Tonnetz lattice, yielding tonic-relative chord IDs. The current flat
-  embedding does not make numeric token proximity an explicit geometric
-  prior; factorised coordinate embeddings are planned as an ablation.
-  The vocabulary has 1,040 chord tokens but the same I-V-vi-IV
-  progression in any key produces the same token sequence.
-- **Key-aware at inference time.** A Krumhansl-Schmuckler key
-  detector identifies the user's tonic from the melody alone; the
-  pipeline then re-anchors the generated relative chord progression
-  to that key before writing MIDI.
-- **Fully reproducible.** 21 evaluation and visualisation scripts
-  re-derive every table and figure in the companion ISMIR paper
-  [@shen_chord_gpt_ismir] from the two released checkpoints
-  (`best_unified.pt` and `best_absolute_unified.pt`). 69 unit tests
-  verify the coordinate math, key detector, vocabulary encoding, and
-  model forward / backward / generation shapes.
-- **Task-grounded evaluation suite.** Beyond aggregate
-  distribution-similarity metrics, the release includes a script
-  that, for every test melody, computes (a) the proportion of
-  melody notes that are chord tones of the model's generated chord
-  and (b) the voice-leading smoothness of the *actually generated*
-  progression. These task-conditioned metrics are more faithful to
-  the end-user experience than aggregate transition-distribution
-  statistics, and we recommend that downstream melody-to-chord
-  systems report them as standard practice.
+# Architecture and Verification
 
-We see three primary downstream uses. First, **researchers** can
-use the code as a baseline against which to compare new
-chord-encoding or tokenisation schemes (the absolute-pitch model is
-released alongside the Tonnetz model precisely to support such
-ablation studies). Second, **music-IR educators** can use the
-inference pipeline as a teaching tool — the Tonnetz visualisations
-in `docs/TONNETZ_DESIGN.md` and the generated figures
-make the connection between harmonic
-function and lattice geometry concrete. Third, **creative-coding
-practitioners** can plug the model into MIDI-based composition
-workflows via the command-line harmonisation tool (`scripts/harmonize.py`).
+Every equivariant layer operates on 12 pitch-class fibers $[B, T, 12, D]$ and commutes strictly with cyclic pitch-class shifts $\pi_k \in C_{12}$. Automated tests (`tests/test_harmonizer_v2.py`) verify across all 12 transpositions that all five output heads (harmonic rhythm action, 312 joint root$\times$quality logits, conditional bass logits, 12-dim chord chroma, and 84-way local key/mode) satisfy exact equivariance with maximum float32 error $< 8.4 \times 10^{-7}$.
 
-## State of the Field
+On the complete **2,493-song artist-disjoint Hooktheory test split** under true free generation (zero teacher forcing), `EquiHarm` substantially outperforms both the legacy `Chord-GPT v1` baseline and a 7$\times$ larger 22.66M non-equivariant modern Transformer (`BiEnc-AR` trained with 12-key transposition augmentation):
 
-The chord-melody harmonisation task has a roughly fifteen-year
-history, with neural approaches emerging around 2017.
+- **Legacy `Chord-GPT v1` (K-S detected key):** 0.2698 Root / 0.1724 MajMin / 0.4782 Chroma F1 / 0.3740 HR F1.
+- **`BiEnc-AR` (22.66M, 12-key aug):** 0.3905 Root / 0.3572 MajMin / 0.6216 Chroma F1 / 0.7195 HR F1.
+- **`EquiHarm-AR v1` (3.22M, exact $C_{12}$):** 0.3973 Root / 0.3634 MajMin / 0.6264 Chroma F1 / 0.7186 HR F1.
+- **`EquiHarm-Masked v1` (3.22M, exact $C_{12}$):** 0.4259 Root / 0.3895 MajMin / 0.6396 Chroma F1 / 0.4001 Bass.
+- **`Hybrid-M4+ARV2-Equi-Ens` (5-model exact $C_{12}$ ensemble):** **0.4427 Root / 0.4058 MajMin / 0.3437 Exact-26 / 0.6525 Chroma F1 / 0.4186 Bass / 0.6973 HR F1 / 0.8795 CTnCTR / 0.7131 Key Tonic**.
 
-### Pre-neural systems
+# Usage
 
-Early work used probabilistic context-free grammars and metrical
-Markov models to capture controllable chord generation. These
-rule-based systems are expressive but limited in the harmonic
-vocabulary they can cover.
+```bash
+# Harmonize a MIDI melody using the 5-model Hybrid C12-Equivariant Ensemble
+python scripts/harmonize_equiharm.py --midi examples/second_melody.mid
 
-### Neural melody-to-chord systems
+# Fast single-model mode (13 MB checkpoint)
+python scripts/harmonize_equiharm.py --midi examples/second_melody.mid --fast
 
-The first neural system was CGSM [@lim_cgsm_2017], a Bi-LSTM
-generating 24 triad types at one-chord-per-bar resolution.
-MTHarmonizer [@yeh_automatic_2021] established a benchmark with a
-Bi-LSTM on 48 triad types across a 9,226-song dataset, reporting
-38 % exact chord accuracy. Sun et al. [@sun_melody_2021]
-introduced orderless NADE with blocked Gibbs sampling on the
-Hooktheory Lead Sheet Dataset (HLSD, 17,505 training songs) and
-introduced the six quality metrics (CTnCTR, PCS, MCTD, CHE, CC,
-CTD) that are now standard for the task. STHarm and VTHarm
-[@rhyu_translating_2022] applied Transformer encoder-decoder
-architectures but are restricted to 4/4 time signatures.
-AutoHarmonizer [@wu_autoharmonizer_2023] is the closest prior
-system to ours: a Bi-LSTM encoder-decoder with 1,462 chord types
-trained on Wikifonia (4,689 songs), achieving 31.4 % frame-level
-chord accuracy under free generation with controllable harmonic
-density via gamma sampling. AutoHarmonizer accepts manually
-specified key and time signature information; our system
-auto-detects both.
+# Launch the offline A/B audio comparison showcase
+python3 -m http.server 8765 --directory demo
+```
 
-### Chord tokenisation
+# Acknowledgements
 
-How chords are represented as model inputs significantly affects
-performance. HarmonyTok [@harmonytok_2025] systematically compared
-four tokenisation strategies (full chord symbols, decomposed
-root+quality, pitch-class sets, root-designated pitch-class sets)
-for Transformer-based harmonisation and found that decomposed
-encodings consistently outperformed flat encodings. The
-Chordinator [@chordinator_2023] reduced a 5,202-token flat
-vocabulary to 59 structural tokens and reported lower validation
-loss. Lahnala et al. [@lahnala_chord_2021] showed that word2vec-style
-chord embeddings spontaneously learn the circle of fifths,
-suggesting that geometric priors can accelerate learning.
-Critically, none of these prior works include a Tonnetz-based
-representation — the possibility of encoding chords as lattice
-coordinates was not explored.
+We thank the creators of the Hooktheory / SheetSage dataset [@donahue2022sheetsage] for making aligned symbolic melody-harmony annotations publicly available for research.
 
-### Tonnetz-based deep learning
-
-The Tonnetz lattice has been used in two prior deep learning
-contexts, neither of which involves discrete tokenisation for
-generative Transformers. Humphrey et al. [@humphrey_tonnetz_2012]
-learned a Tonnetz-space transform from audio chromagrams for
-automatic chord recognition (a discriminative task, not generation).
-Aminian et al. [@aminian_tonnetz_2020] used the Tonnetz lattice
-as a distance metric: they computed shortest-path distances
-between chords on the lattice, applied MDS to produce continuous
-20-dimensional embeddings for 529 chord types, and fed these to a
-2-layer LSTM for next-chord prediction in Bach chorales (50.4 %
-accuracy). Their approach uses the Tonnetz for *continuous*
-embeddings in a *predictive* LSTM; ours uses the Tonnetz for
-*discrete* tokens in a *generative* Transformer. The
-three-component linearisation `F · 80 + C · 16 + Q` that we
-introduce has, to our knowledge, no precedent in the literature.
-
-## Software Design
-
-### Tonnetz-based chord encoding
-
-Chord-GPT's defining design decision is to encode chords as
-positions on the Tonnetz lattice rather than as chromatic pitch
-classes. Each chord is decomposed into three coordinates relative
-to the song's tonic:
-
-- `F ∈ [-6, +6]`: cycle-of-fifths position
-- `C ∈ [-2, +2]`: cycle-of-thirds position
-- `Q ∈ {0, ..., 15}`: chord quality bucket (major, minor, dom7,
-  maj7, min7, dim, dim7, aug, sus2, sus4, m7b5, maj9, min9, dom9,
-  add9, other)
-
-These are linearised into a flat integer token via
-`token = (F+6) · 80 + (C+2) · 16 + Q`, producing a vocabulary of
-1,040 chord tokens. Because the coordinates are tonic-relative,
-a I-V-vi-IV progression in any key produces exactly the same
-token sequence. The implementation lives in `src/tonnetz.py`
-(13 tests on coordinate math) and `src/chord_vocab.py`
-(8 tests on chord encode / decode round-trips). The Tonnetz
-lattice is visualised with all 1,040 chord positions annotated
-(see `docs/TONNETZ_DESIGN.md` for the full design rationale) where the
-C-major I-IV-V-I progression traces a small triangle.
-
-### Frame-aligned sequence representation
-
-Songs are tokenised at a 16th-note frame resolution: each 4/4 bar
-contributes 33 tokens (16 melody frames + 16 chord frames + 1
-BAR-token separator). Time signatures other than 4/4 (3/4, 6/8)
-use 12 frames per bar. Melody pitch classes are encoded relative
-to the detected tonic. The implementation lives in
-`src/melody_parser.py` (24 tests).
-
-### Model architecture
-
-Chord-GPT uses a standard GPT-style decoder-only Transformer
-based on Karpathy's minGPT. The configuration is intentionally
-compact:
-
-| Parameter | Value |
-|:--|:--|
-| Layers | 4 |
-| Attention heads | 4 |
-| Embedding dimension | 128 |
-| Feed-forward dimension | 512 |
-| Vocabulary size | 1,105 (Tonnetz) / 1,205 (absolute baseline) |
-| Block size | 256 tokens |
-| Dropout | 0.2 |
-| Total parameters | 967,552 |
-
-The model uses pre-norm Transformer blocks, GELU activation, and
-weight tying between the token embedding and the output projection.
-PyTorch's `scaled_dot_product_attention` selects FlashAttention or
-memory-efficient kernels automatically on supported hardware.
-
-### Key detection and inference pipeline
-
-At inference time, the melody's key is unknown. Chord-GPT applies
-the Krumhansl-Schmuckler algorithm [@krumhansl_1986]: the
-melody's duration-weighted pitch-class histogram is correlated
-against the 24 canonical K-S major and minor profiles, each
-rotated to a candidate tonic, and the highest-correlation
-candidate is selected. The full inference pipeline is:
-
-1. Read input MIDI, extract melody pitches with `mido`.
-2. Detect key via K-S correlation → tonic, mode.
-3. Subtract tonic from melody pitch classes to obtain relative
-   pitches.
-4. Build frame-aligned sequence with dummy I-chord placeholders.
-5. Run autoregressive generation: at each chord position, the
-   model predicts the next token using the melody context and
-   previously generated chords. Top-k filtering and temperature
-   sampling control output diversity.
-6. Decode chord tokens to `musicpy` chord objects by adding the
-   detected tonic back, producing absolute-pitch MIDI notes.
-7. Write a 2-track MIDI file: track 1 carries the original melody
-   verbatim; track 2 carries the generated chord progression at
-   half-bar resolution.
-
-The K-S detector is implemented in `src/key_detector.py`
-(19 tests on the algorithm).
-
-## Quality Control
-
-The repository ships with **69 unit tests** across the encoding
-subsystems and **21 reproducible scripts** that produce every
-reported number and figure.
-
-### Test suite
-
-| Test module | Tests | What it verifies |
-|:--|--:|:--|
-| `tests/test_tonnetz.py` | 13 | Coordinate math: `(F, C, Q)` linearisation, lattice neighbours, edge cases |
-| `tests/test_key_detector.py` | 19 | K-S algorithm: correlation profiles, rotation, tie-breaking, mode detection |
-| `tests/test_melody_parser.py` | 24 | Frame alignment, relative-pitch parsing, multi-metre handling |
-| `tests/test_chord_vocab.py` | 8 | Encode/decode round-trips, interval signatures, quality buckets |
-| `tests/test_model.py` | 5 | Forward, backward, generate shapes, length cap |
-
-### Reproducible evaluation and visualisation scripts
-
-The code repository includes 20 reproduction scripts.
-Eight evaluation scripts re-derive every quantitative table from
-the released checkpoints (teacher-forcing accuracy, free-generation
-ablation, voice-leading statistics, diversity metrics, key-detection
-accuracy, standard quality metrics, and free-generation ablation).
-Twelve visualisation scripts produce every publication-quality figure
-in the companion ISMIR paper [@shen_chord_gpt_ismir], including loss
-curves, Tonnetz visualisations, inference-pipeline and architecture
-diagrams, chord-transition heatmaps, temperature-sensitivity analyses,
-task-grounded chord-melody fit, and a Manim key-transposition
-animation. All scripts are single-file, self-documenting, and run in
-under 30 minutes on a consumer laptop.
-
-### Task-grounded evaluation
-
-The default evaluation protocol for melody-to-chord systems
-computes aggregate transition-distribution statistics over the
-generated progressions. While useful, these statistics do not
-condition on the input melody and can mask the user-facing quality
-of the output (a progression that matches GT frequencies by
-chance but ignores the melody is not useful).
-
-To address this, the task-grounded evaluation script
-implements a task-grounded evaluation that, for every test
-melody:
-
-- Computes **chord-melody fit** (CMF): the proportion of melody
-  notes that are chord tones of the model's generated chord at
-  that frame.
-- Computes **per-progression voice leading** (VL): the mean
-  Tonnetz distance between consecutive chords in the *actually
-  generated* progression.
-
-These two metrics are reported at multiple sampling temperatures
-so that downstream users can pick a default temperature matching
-their preference for chord-melody fit vs progression smoothness.
-
-### Headline numbers
-
-The two checkpoints use the same Transformer hyperparameters, but differ
-in melody reference frame, chord vocabulary, and output-vocabulary size.
-Headline numbers (full analysis in the companion ISMIR paper
-[@shen_chord_gpt_ismir]):
-
-| Model | Best val loss | Teacher-forcing root ACC | Free-generation root ACC |
-|:--|--:|--:|--:|
-| Tonic-relative pipeline | **0.2586** | **0.9479** | **0.3226** |
-| Absolute-pitch pipeline | 0.3242 | 0.9379 | 0.1863 |
-| Δ (relative − absolute) | −0.0656 | +0.0100 | **+0.1364** |
-
-The free-generation result uses protocol v2, under which each checkpoint
-receives inputs in its own training vocabulary. Because melody and chord
-reference frames both differ, this result compares complete pipelines; it
-does not isolate Tonnetz geometry from tonic-relative normalisation.
-
-The larger free-generation gap motivates a controlled follow-up that
-separates tonic-relative normalisation from coordinate tokenisation.
-
-### Reproducibility
-
-- Randomness: the released checkpoints record seed 42. Current trainers
-  seed both PyTorch and Python's dataset sampler; checkpoint-based
-  evaluation additionally records its sampling seed and protocol version.
-- Hardware: training completes in ~3 minutes on an NVIDIA A800
-  GPU; on a CPU the same script runs in ~45 minutes for 8 000 steps.
-- Software stack: Python ≥ 3.10, PyTorch ≥ 2.1, `musicpy ≥ 2.2`,
-  `mido ≥ 1.3`. All dependencies are pinned in `requirements.txt`.
-- Hardware for the analyses in the companion paper: evaluation scripts
-  support CPU, CUDA, or Apple MPS where noted. Runtime depends strongly on
-  the number of autoregressive conditions and is reported per experiment.
-
-## Software Availability
-
-- **Source code**:
-  [`https://github.com/AMagicPear/Chord-GPT`](https://github.com/AMagicPear/Chord-GPT)
-- **License**: MIT (see `LICENSE` in the repository root)
-- **Archived release**: Zenodo DOI [TODO: add DOI after Zenodo
-  upload of the v0.3.0 tagged release]
-- **Programming language**: Python ≥ 3.10
-- **Operating system**: cross-platform (tested on macOS 14 and
-  Ubuntu 22.04)
-- **Companion paper**: detailed experimental analysis is in the
-  companion ISMIR 2027 paper [@shen_chord_gpt_ismir].
-
-## AI Usage Disclosure
-
-In line with the [JOSS AI Usage
-Policy](https://joss.readthedocs.io/en/latest/policies.html#ai-usage-policy)
-we disclose the following use of generative AI tools during the
-development of Chord-GPT:
-
-- **Tool use**: Large language models (ChatGPT / Claude) were
-  used for *some* code refactoring suggestions, generating
-  initial drafts of unit-test scaffolding, copy-editing the
-  Markdown documentation, drafting prose in `paper-joss.md` and
-  `paper-ismir.md`, and producing the visualisations (PNG / SVG /
-  MP4 figures) and accompanying analysis code. The model code in
-  `src/model.py`,
-  `src/tonnetz.py`, `src/key_detector.py`, and `src/chord_vocab.py`
-  was authored by hand based on the music-theoretic design
-  described in `docs/TONNETZ_DESIGN.md`.
-- **Nature and scope**: AI assistance covered (a) writing the
-  12 visualisation scripts,
-  (b) drafting the figure captions and statistical analysis
-  prose in the companion ISMIR paper, and (c) iterative
-  editing of the video-script and B-station titles during the
-  public-release preparation. All design decisions (Tonnetz
-  coordinate choice, three-component linearisation, K-S profile
-  selection, evaluation-metric selection, default sampling
-  temperature) were made by the human author based on the
-  music-theory literature and empirical experimentation.
-- **Confirmation of review**: every AI-suggested change was
-  reviewed, edited, and validated by the human author. All
-  evaluative claims in the companion ISMIR paper (accuracy
-  numbers, bootstrap CIs, JSD figures, chord-melody fit
-  percentages, voice-leading distances) were verified against
-  the actual experimental outputs by re-running the
-  corresponding evaluation scripts.
-
-## Acknowledgements
-
-We thank the Hooktheory team for making their chord-melody
-dataset publicly available, the creators of Karpathy's minGPT
-for the reference Transformer implementation, and the musicpy
-project for chord-interval utilities.
-
-## References
-
-<!--
-Run: pandoc --cite --bibliography=paper.bib paper-joss.md -o paper-joss.pdf
-Or hand-render the entries from paper.bib in the JOSS house style
-(author-year-title-journal-DOI).
-The empty list below is the placeholder — fill before submission.
--->
+# References

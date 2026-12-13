@@ -1,17 +1,17 @@
 cff-version: 1.2.0
-message: "If you use Chord-GPT in academic work, please cite it as below."
+message: "If you use EquiHarm / Chord-GPT in academic work, please cite it as below."
 type: software
-title: "Chord-GPT: A Tonnetz-relative melody-to-chord harmoniser"
+title: "EquiHarm: Exact C12-Equivariant Full-Context Melody Harmonization"
 abstract: >-
-  Chord-GPT is a small GPT-style Transformer trained on the Hooktheory
-  chord-melody dataset to generate chord progressions for user melodies.
-  Chords are assigned tonic-relative IDs derived from Tonnetz coordinates,
-  making equivalent harmonic functions share tokens across keys. The flat
-  embedding does not explicitly preserve lattice distance. The release
-  ships with two pre-trained checkpoints (tonic-relative and
-  chromatic-pitch baselines), MIDI melody→chord inference, Krumhansl-
-  Schmuckler key detection, and a reproducible paper-ready evaluation
-  suite.
+  EquiHarm (Chord-GPT v2) is an open-source PyTorch toolkit for symbolic
+  melody harmonization built around exact C12 pitch-class transposition
+  equivariant Axial Conformer-Transformers. Operating directly on 16th-note
+  melodies without an external key detector, EquiHarm combines bidirectional
+  event-span masked harmonization (with root-marginal confidence unmasking)
+  and cross-attention autoregressive decoding to predict harmonic rhythm,
+  26 canonical chord qualities, chord inversions / bass pitch classes, and
+  local keys across arbitrary time signatures, paired with a dynamic-programming
+  minimum-voice-leading MIDI renderer and an interactive A/B audio showcase.
 authors:
   - family-names: "Shen"
     given-names: "Li"
@@ -19,21 +19,21 @@ authors:
     orcid: "https://orcid.org/0009-0003-8626-5885"
     email: "20265227115@stu.suda.edu.cn"
 keywords:
-  - music
-  - chord harmonisation
-  - transformer
-  - tonnetz
   - music information retrieval
+  - melody harmonization
+  - equivariant neural networks
+  - C12 symmetry
+  - masked transformer
+  - symbolic music generation
 license: MIT
-version: "0.3.0"
-date-released: "2025-07-05"
+version: "2.0.0"
+date-released: "2026-12-13"
 repository-code: "https://github.com/AMagicPear/Chord-GPT"
 url: "https://github.com/AMagicPear/Chord-GPT"
 preferred-citation:
   type: article
-  title: "Chord-GPT: A Tonnetz-relative melody-to-chord harmoniser"
+  title: "EquiHarm: Exact C12-Equivariant Full-Context Melody Harmonization via Dual-Paradigm Masked and Cross-Attention Transformers"
   authors:
     - family-names: "Shen"
       given-names: "Li"
-  journal: "Journal of Open Source Software"
-  year: 2025
+  year: 2027
