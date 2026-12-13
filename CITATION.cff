@@ -14,7 +14,7 @@ abstract: >-
   suite.
 authors:
   - family-names: "Shen"
-    given-names: "Perry"
+    given-names: "Li"
     affiliation: "School of Computer Science & Technology, Soochow University, Suzhou, China"
     orcid: "https://orcid.org/0009-0003-8626-5885"
     email: "20265227115@stu.suda.edu.cn"
@@ -34,6 +34,6 @@ preferred-citation:
   title: "Chord-GPT: A Tonnetz-relative melody-to-chord harmoniser"
   authors:
     - family-names: "Shen"
-      given-names: "Perry"
+      given-names: "Li"
   journal: "Journal of Open Source Software"
   year: 2025

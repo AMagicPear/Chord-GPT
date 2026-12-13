@@ -231,7 +231,7 @@ If you use Chord-GPT in academic work, please cite the software:
 
 ```bibtex
 @software{shen_chordgpt_2025,
-  author    = {Shen, Perry},
+  author    = {Li Shen},
   title     = {{Chord-GPT}: A Tonnetz-relative melody-to-chord harmoniser},
   year      = {2025},
   version   = {0.3.0},
