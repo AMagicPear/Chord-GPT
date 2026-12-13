@@ -4,7 +4,17 @@ A small GPT-style Transformer that learns chord progressions from
 **Hooktheory's sheetsage** dataset (~21K pop songs) and harmonises user
 melodies in a detected or manually specified musical key.
 
-> **Status:** the `tonnetz-embedding` work has been merged into `main` and is
+> **New (EquiHarm v2):** An exact $C_{12}$-equivariant full-context melody
+> harmonizer (`harmonizer/`, `scripts/harmonize_equiharm.py`) is now available
+> with zero external key-detector dependency, inversion/bass prediction,
+> arbitrary meters (4/4, 3/4, 6/8, etc.), DP voice-leading MIDI rendering, and
+> an interactive A/B audio showcase (`demo/index.html`). On the full 2,493-song
+> Hooktheory test split (true free generation), `Hybrid-M4+ARV2-Equi-Ens`
+> reaches **0.4427 Root ACC / 0.4058 MajMin / 0.6525 Chroma F1 / 0.6973 HR F1**
+> (vs v1's 0.2698 / 0.1724 / 0.4782 / 0.3740 with K-S key detection). See
+> [`docs/EQUIHARM.md`](docs/EQUIHARM.md) for full details and benchmarks.
+
+> **Status (v1):** the `tonnetz-embedding` work has been merged into `main` and is
 > the default branch. Chord tokens are positions in the Tonnetz lattice.
 > See [`docs/TONNETZ_DESIGN.md`](docs/TONNETZ_DESIGN.md) for the design
 > rationale and [`ROADMAP.md`](ROADMAP.md) for the rollout plan. The
