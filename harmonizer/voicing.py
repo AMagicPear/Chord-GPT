@@ -268,10 +268,15 @@ def write_harmonized_midi(
                 prev_t = t
         out_mid.tracks.append(mel_tr)
 
-    # Build Chord Accompaniment track (Channel 1, Acoustic Grand / Electric Piano)
+    # Keep source instruments' program changes and expression independent.
+    used_channels = {msg.channel for track in out_mid.tracks for msg in track if hasattr(msg, "channel")}
+    chord_channel = next((c for c in range(16) if c != 9 and c not in used_channels), None)
+    if chord_channel is None:
+        raise ValueError("No free MIDI channel for accompaniment")
+    # Build Chord Accompaniment track (Acoustic Grand / Electric Piano)
     chord_tr = mido.MidiTrack()
     chord_tr.append(mido.MetaMessage("track_name", name="EquiHarm Chords", time=0))
-    chord_tr.append(mido.Message("program_change", channel=1, program=0, time=0))
+    chord_tr.append(mido.Message("program_change", channel=chord_channel, program=0, time=0))
 
     raw_c_msgs: list[tuple[int, int, Any]] = []
     for ev, bass_midi, upper in voiced:
@@ -287,8 +292,8 @@ def write_harmonized_midi(
             if p != bass_midi:
                 pitches.append((p, chord_velocity))
         for p, vel in pitches:
-            raw_c_msgs.append((st, 2, mido.Message("note_on", channel=1, note=int(p), velocity=vel, time=0)))
-            raw_c_msgs.append((en, 1, mido.Message("note_off", channel=1, note=int(p), velocity=0, time=0)))
+            raw_c_msgs.append((st, 2, mido.Message("note_on", channel=chord_channel, note=int(p), velocity=vel, time=0)))
+            raw_c_msgs.append((en, 1, mido.Message("note_off", channel=chord_channel, note=int(p), velocity=0, time=0)))
 
     raw_c_msgs.sort(key=lambda x: (x[0], x[1]))
     prev_t = 0

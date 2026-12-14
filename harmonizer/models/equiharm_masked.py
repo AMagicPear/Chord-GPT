@@ -26,6 +26,7 @@ from typing import Any
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.utils.checkpoint import checkpoint
 
 from ..vocab import (
     ACTION_NEW_CHORD,
@@ -198,7 +199,10 @@ class EquiHarmMasked(nn.Module):
         x = self.mel_input(mel_pc, mel_prev_iv, mel_next_iv, scalar_feats, meter_ids)
         cos, sin = self._get_rope(x.size(1), x.device)
         for blk in self.enc_blocks:
-            x = blk(x, cos, sin, pad_mask=mel_pad_mask)
+            if self.training and getattr(self, 'gradient_checkpointing', False):
+                x = checkpoint(blk, x, cos, sin, pad_mask=mel_pad_mask, use_reentrant=False)
+            else:
+                x = blk(x, cos, sin, pad_mask=mel_pad_mask)
         x = self.enc_norm(x)
 
         s = self.cfg.chord_stride
@@ -224,7 +228,10 @@ class EquiHarmMasked(nn.Module):
         h = self.dec_fuse(torch.cat([enc_c, c_emb], dim=-1))
         cos, sin = self._get_rope(h.size(1), h.device)
         for blk in self.dec_blocks:
-            h = blk(h, cos, sin, pad_mask=chord_pad_mask)
+            if self.training and getattr(self, 'gradient_checkpointing', False):
+                h = checkpoint(blk, h, cos, sin, pad_mask=chord_pad_mask, use_reentrant=False)
+            else:
+                h = blk(h, cos, sin, pad_mask=chord_pad_mask)
         h = self.dec_norm(h)
 
         h_pool = torch.cat([h.mean(dim=2), h.max(dim=2).values], dim=-1)

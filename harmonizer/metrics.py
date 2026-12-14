@@ -1,6 +1,7 @@
 """Comprehensive, rigorous MIR & musicality evaluation suite for melody harmonization.
 
-All predictions are evaluated against exact 16th-note Hooktheory ground truth
+All predictions are evaluated against the native Hooktheory grid (four frames
+per notated beat, which is a sixteenth note in 4/4 and a thirty-second in 6/8)
 in TRUE FREE-GENERATION mode (zero teacher forcing!).
 
 Metrics implemented:
@@ -343,7 +344,18 @@ def evaluate_predictions(
         tp_ex += a; np_ex += b; ng_ex += c
         a, b, c = _boundary_f1(p_on, g_on, tol=2)
         tp_t2 += a; np_t2 += b; ng_t2 += c
-        tot_bars += T / 16.0
+        # Hooktheory counts notated beats; MIDI-derived grids count quarters.
+        # A 6/8 bar therefore spans 24 dataset frames or 12 MIDI-grid frames.
+        meters = sorted(song.get("meters") or [], key=lambda m: float(m.get("beat", 0)))
+        if not meters or float(meters[0].get("beat", 0)) > 0:
+            meters = [{"beat": 0, "beats_per_bar": 4, "beat_unit": 4}] + meters
+        for mi, meter in enumerate(meters):
+            start = max(0, min(T, round(float(meter.get("beat", 0)) * 4)))
+            stop = max(start, min(T, round(float(meters[mi + 1].get("beat", 0)) * 4))) if mi + 1 < len(meters) else T
+            numerator = max(1, int(meter.get("beats_per_bar", 4) or 4))
+            denominator = max(1, int(meter.get("beat_unit", 4) or 4))
+            bar_frames = numerator * 4. if song.get("time_unit") == "notated_beat" else numerator * 16. / denominator
+            tot_bars += (stop - start) / max(1., bar_frames)
         tot_pred_changes += int((p_on > 0).sum())
         tot_gt_changes += int((g_on > 0).sum())
 

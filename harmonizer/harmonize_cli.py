@@ -63,6 +63,21 @@ def load_checkpoint_model(ckpt_path: str | Path, device: torch.device) -> tuple[
         model = BiEncAR(BiEncARConfig(**cfg_d))
     elif arch == "equiharm_masked":
         model = EquiHarmMasked(EquiHarmMaskedConfig(**cfg_d))
+    elif arch == "equiharm_structured":
+        from .models.equiharm_structured import EquiHarmStructured
+        count=ckpt.get('ensemble_members',1)
+        if count>1:
+            from .models.equiharm_ensemble import EquiHarmStructuredEnsemble
+            model=EquiHarmStructuredEnsemble([EquiHarmStructured(EquiHarmMaskedConfig(**cfg_d)) for _ in range(count)],
+                                            ckpt.get('ensemble_weights'))
+        else:
+            model = EquiHarmStructured(EquiHarmMaskedConfig(**cfg_d))
+    elif arch == "equiharm_packed":
+        from .models.equiharm_packed import EquiHarmPacked
+        model = EquiHarmPacked(EquiHarmMaskedConfig(**cfg_d))
+    elif arch == "equiharm_quarter":
+        from .models.equiharm_packed import EquiHarmQuarter
+        model = EquiHarmQuarter(EquiHarmMaskedConfig(**cfg_d))
     elif arch == "equiharm_masked_v2":
         model = EquiHarmMaskedV2(EquiHarmV2Config(**cfg_d))
     elif arch == "equiharm_ar_v2":
@@ -70,6 +85,7 @@ def load_checkpoint_model(ckpt_path: str | Path, device: torch.device) -> tuple[
     else:
         raise ValueError(f"Unknown arch in checkpoint: {arch}")
     model.load_state_dict(ckpt["model_state_dict"])
+    model.data_time_unit = ckpt.get("data_time_unit", "legacy_quarter")
     model.to(device).eval()
     return model, arch, cfg_d
 
@@ -124,6 +140,7 @@ def harmonize_midi_file(
     onset_bias: float = 0.0,
     seed: int = 42,
     device_str: str = "auto",
+    clip_to_source_end: bool = False,
 ) -> dict[str, Any]:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -150,6 +167,15 @@ def harmonize_midi_file(
     a_loaded = [load_checkpoint_model(p, device) for p in ar_checkpoints]
     m_models = [x[0] for x in m_loaded]
     a_models = [x[0] for x in a_loaded]
+    if any(arch in ("equiharm_structured", "equiharm_packed", "equiharm_quarter") for _, arch, _ in m_loaded + a_loaded):
+        raise ValueError("Use scripts/harmonize_structured.py for structured checkpoints")
+    units = {m.data_time_unit for m in m_models + a_models}
+    if len(units) > 1:
+        raise ValueError("Cannot ensemble checkpoints with different training time units")
+    clock = None
+    if units == {"notated_beat"}:
+        from .timebase import midi_grid_to_notated
+        grid, clock = midi_grid_to_notated(melody_notes, num_beats, meters)
     m_weights = masked_weights or [1.0] * len(m_models)
     a_weights = ar_weights or [1.0] * len(a_models)
 
@@ -173,7 +199,7 @@ def harmonize_midi_file(
 
     forced_onset = None
     if chords_per_bar > 0:
-        fpb = frames_per_bar_from_meter(meters[0]["beats_per_bar"], meters[0]["beat_unit"])
+        fpb = meters[0]["beats_per_bar"] * 4 if clock is not None else frames_per_bar_from_meter(meters[0]["beats_per_bar"], meters[0]["beat_unit"])
         steps_per_bar = max(1, fpb // stride)
         step_gap = max(1, steps_per_bar // chords_per_bar)
         forced_onset = torch.zeros((1, Lc), dtype=torch.bool, device=device)
@@ -216,6 +242,13 @@ def harmonize_midi_file(
             cid, bass, onset = pc[0].cpu().numpy(), pb[0].cpu().numpy(), pon[0].cpu().numpy().astype(np.int8)
 
     events = grid_to_chord_events(cid, bass, onset, stride=stride, frames_per_beat=FRAMES_PER_BEAT)
+    if clock is not None:
+        for event in events:
+            event.onset_beat = clock.notated_to_quarter(event.onset_beat)
+            event.offset_beat = clock.notated_to_quarter(event.offset_beat)
+    if clip_to_source_end:
+        from .timebase import clip_events_to_source
+        events,num_beats=clip_events_to_source(events,midi_path)
     use_flats = det_tonic in (1, 3, 5, 8, 10)
     names = PC_NAMES_FLAT if use_flats else PC_NAMES_SHARP
     key_str = f"{names[det_tonic]} {MODE_NAMES[det_mode]}"
