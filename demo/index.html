@@ -523,10 +523,10 @@
           <button class="mode-btn" data-mode="adaptive">
             <span class="dot"></span>Adaptive 版<span class="kbd">2</span>
           </button>
-          <button class="mode-btn active" data-mode="structured">
+          <button class="mode-btn" data-mode="structured">
             <span class="dot"></span>融合版 Structured<span class="kbd">3</span>
           </button>
-          <button class="mode-btn" data-mode="equiharm">
+          <button class="mode-btn active" data-mode="equiharm">
             <span class="dot"></span>原 EquiHarm v2<span class="kbd">4</span>
           </button>
         </div>
@@ -638,7 +638,7 @@
 
       // State
       let songIdx = 0;
-      let mode = "structured";
+      let mode = "equiharm";
       let isPlaying = false;
       let isLooping = true;
       let bpm = DATA.songs[0].default_bpm || 100;
