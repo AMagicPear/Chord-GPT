@@ -8,6 +8,8 @@ checkpoints/*.pt filter=lfs diff=lfs merge=lfs -text
 # experiments). Stored in LFS to keep the git working tree small and
 # avoid diffs of opaque binary blobs.
 experiments/results/*.png filter=lfs diff=lfs merge=lfs -text
+experiments/results/**/*.png filter=lfs diff=lfs merge=lfs -text
 experiments/results/*.svg filter=lfs diff=lfs merge=lfs -text
+experiments/results/**/*.svg filter=lfs diff=lfs merge=lfs -text
 experiments/results/*.mp4 filter=lfs diff=lfs merge=lfs -text
 experiments/results/*.npz filter=lfs diff=lfs merge=lfs -text

@@ -59,3 +59,6 @@ experiments/raw_logs/
 media/
 .pytest_cache/
 scripts/*lmachine.sh
+
+# Rendered listening audio (regenerable via experiments/study/render.py)
+outputs/harmony-study/audio/

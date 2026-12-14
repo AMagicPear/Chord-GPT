@@ -1,0 +1,7022 @@
+[
+  {
+    "model": "structured",
+    "midi_in": "data/\u73e0\u7389.mid",
+    "midi_out": "outputs/harmony-study/\u73e0\u7389_structured.mid",
+    "inference_seconds": 2.2609184169996297,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "6/8",
+    "num_quarter_beats": 48.0,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 6.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 9.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 15.0,
+        "chord": "A#m"
+      },
+      {
+        "onset_quarter": 15.0,
+        "offset_quarter": 18.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 24.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 33.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 33.0,
+        "offset_quarter": 36.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 39.0,
+        "chord": "A#m"
+      },
+      {
+        "onset_quarter": 39.0,
+        "offset_quarter": 42.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 42.0,
+        "offset_quarter": 48.0,
+        "chord": "F"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 3.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 3.0,
+        "offset_quarter": 6.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 9.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 15.0,
+        "chord": "A#m"
+      },
+      {
+        "onset_quarter": 15.0,
+        "offset_quarter": 18.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 21.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 21.0,
+        "offset_quarter": 24.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 27.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 27.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 33.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 33.0,
+        "offset_quarter": 36.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 39.0,
+        "chord": "A#m"
+      },
+      {
+        "onset_quarter": 39.0,
+        "offset_quarter": 42.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 42.0,
+        "offset_quarter": 48.0,
+        "chord": "F"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/\u73e0\u7389.mid",
+    "midi_out": "outputs/harmony-study/\u73e0\u7389_equiharm.mid",
+    "inferred_key": "F minor",
+    "meter": "6/8",
+    "num_beats": 48.0,
+    "events": [
+      [
+        0.0,
+        3.0,
+        "Fm"
+      ],
+      [
+        3.0,
+        6.0,
+        "Fm"
+      ],
+      [
+        6.0,
+        9.0,
+        "Db"
+      ],
+      [
+        9.0,
+        12.0,
+        "Bbm"
+      ],
+      [
+        12.0,
+        15.0,
+        "Bbm"
+      ],
+      [
+        15.0,
+        18.0,
+        "Bbm"
+      ],
+      [
+        18.0,
+        21.0,
+        "Eb"
+      ],
+      [
+        21.0,
+        24.0,
+        "Eb"
+      ],
+      [
+        24.0,
+        24.5,
+        "Fm"
+      ],
+      [
+        24.5,
+        27.0,
+        "F"
+      ],
+      [
+        27.0,
+        30.0,
+        "F"
+      ],
+      [
+        30.0,
+        33.0,
+        "Db"
+      ],
+      [
+        33.0,
+        36.0,
+        "Bbm"
+      ],
+      [
+        36.0,
+        39.0,
+        "Bbm"
+      ],
+      [
+        39.0,
+        42.0,
+        "Eb"
+      ],
+      [
+        42.0,
+        48.0,
+        "F"
+      ]
+    ],
+    "raw_chord_id": [
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      131,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      261,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130
+    ],
+    "raw_bass_pc": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/\u73e0\u7389.mid",
+    "midi_out": "outputs/harmony-study/\u73e0\u7389_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 6.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 12.0,
+        "chord": "A#m"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 18.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 24.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 36.0,
+        "chord": "A#m"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 39.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 39.0,
+        "offset_quarter": 42.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 42.0,
+        "offset_quarter": 48.0,
+        "chord": "Fm"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/DD.mid",
+    "midi_out": "outputs/harmony-study/DD_structured.mid",
+    "inference_seconds": 3.374893041996984,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "6/8",
+    "num_quarter_beats": 68.25,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 9.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 15.0,
+        "chord": "D7"
+      },
+      {
+        "onset_quarter": 15.0,
+        "offset_quarter": 18.0,
+        "chord": "Em"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 21.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 21.0,
+        "offset_quarter": 24.0,
+        "chord": "A7"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 27.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 27.0,
+        "offset_quarter": 29.0,
+        "chord": "F#m"
+      },
+      {
+        "onset_quarter": 29.0,
+        "offset_quarter": 30.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 36.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 39.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 39.0,
+        "offset_quarter": 43.5,
+        "chord": "Em"
+      },
+      {
+        "onset_quarter": 43.5,
+        "offset_quarter": 45.0,
+        "chord": "A7"
+      },
+      {
+        "onset_quarter": 45.0,
+        "offset_quarter": 48.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 68.25,
+        "chord": "C"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 3.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 3.0,
+        "offset_quarter": 6.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 9.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 15.0,
+        "chord": "D7"
+      },
+      {
+        "onset_quarter": 15.0,
+        "offset_quarter": 18.0,
+        "chord": "Em"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 21.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 21.0,
+        "offset_quarter": 24.0,
+        "chord": "A7"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 27.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 27.0,
+        "offset_quarter": 29.0,
+        "chord": "F#m"
+      },
+      {
+        "onset_quarter": 29.0,
+        "offset_quarter": 30.0,
+        "chord": "C#"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 36.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 39.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 39.0,
+        "offset_quarter": 43.5,
+        "chord": "Em"
+      },
+      {
+        "onset_quarter": 43.5,
+        "offset_quarter": 45.0,
+        "chord": "A7"
+      },
+      {
+        "onset_quarter": 45.0,
+        "offset_quarter": 48.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 51.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 51.0,
+        "offset_quarter": 60.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 68.25,
+        "chord": "C"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/DD.mid",
+    "midi_out": "outputs/harmony-study/DD_equiharm.mid",
+    "inferred_key": "D major",
+    "meter": "6/8",
+    "num_beats": 68.25,
+    "events": [
+      [
+        0.0,
+        6.0,
+        "D"
+      ],
+      [
+        6.0,
+        7.0,
+        "G"
+      ],
+      [
+        7.0,
+        9.0,
+        "D"
+      ],
+      [
+        9.0,
+        12.0,
+        "G"
+      ],
+      [
+        12.0,
+        15.0,
+        "G"
+      ],
+      [
+        15.0,
+        18.0,
+        "G"
+      ],
+      [
+        18.0,
+        21.0,
+        "G"
+      ],
+      [
+        21.0,
+        24.0,
+        "A"
+      ],
+      [
+        24.0,
+        30.0,
+        "D"
+      ],
+      [
+        30.0,
+        33.0,
+        "G"
+      ],
+      [
+        33.0,
+        36.0,
+        "G"
+      ],
+      [
+        36.0,
+        45.0,
+        "A"
+      ],
+      [
+        45.0,
+        48.0,
+        "G"
+      ],
+      [
+        48.0,
+        68.25,
+        "C"
+      ]
+    ],
+    "raw_chord_id": [
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      182,
+      182,
+      52,
+      52,
+      52,
+      52,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "raw_bass_pc": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/DD.mid",
+    "midi_out": "outputs/harmony-study/DD_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 1.5,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 1.5,
+        "offset_quarter": 3.0,
+        "chord": "F#m"
+      },
+      {
+        "onset_quarter": 3.0,
+        "offset_quarter": 6.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 7.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 7.0,
+        "offset_quarter": 9.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 13.5,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 13.5,
+        "offset_quarter": 14.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 14.5,
+        "offset_quarter": 15.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 15.0,
+        "offset_quarter": 16.5,
+        "chord": "Em"
+      },
+      {
+        "onset_quarter": 16.5,
+        "offset_quarter": 18.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 21.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 21.0,
+        "offset_quarter": 22.0,
+        "chord": "E"
+      },
+      {
+        "onset_quarter": 22.0,
+        "offset_quarter": 24.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 27.0,
+        "chord": "F#m"
+      },
+      {
+        "onset_quarter": 27.0,
+        "offset_quarter": 29.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 29.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 33.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 33.0,
+        "offset_quarter": 36.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 39.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 39.0,
+        "offset_quarter": 42.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 42.0,
+        "offset_quarter": 45.0,
+        "chord": "Em"
+      },
+      {
+        "onset_quarter": 45.0,
+        "offset_quarter": 48.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 51.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 51.0,
+        "offset_quarter": 54.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 54.0,
+        "offset_quarter": 57.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 57.0,
+        "offset_quarter": 60.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 63.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 63.0,
+        "offset_quarter": 66.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 66.0,
+        "offset_quarter": 68.25,
+        "chord": "C"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/F.mid",
+    "midi_out": "outputs/harmony-study/F_structured.mid",
+    "inference_seconds": 1.5078081669998937,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "4/4",
+    "num_quarter_beats": 64.0,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 8.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 24.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 32.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 40.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 40.0,
+        "offset_quarter": 44.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 44.0,
+        "offset_quarter": 48.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 52.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 52.0,
+        "offset_quarter": 56.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 56.0,
+        "offset_quarter": 60.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 64.0,
+        "chord": "A"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 8.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 24.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 32.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 40.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 40.0,
+        "offset_quarter": 44.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 44.0,
+        "offset_quarter": 48.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 52.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 52.0,
+        "offset_quarter": 56.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 56.0,
+        "offset_quarter": 60.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 64.0,
+        "chord": "A"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/F.mid",
+    "midi_out": "outputs/harmony-study/F_equiharm.mid",
+    "inferred_key": "D major",
+    "meter": "4/4",
+    "num_beats": 64.0,
+    "events": [
+      [
+        0.0,
+        8.0,
+        "Bm"
+      ],
+      [
+        8.0,
+        11.5,
+        "G"
+      ],
+      [
+        11.5,
+        16.0,
+        "A"
+      ],
+      [
+        16.0,
+        24.0,
+        "D"
+      ],
+      [
+        24.0,
+        27.5,
+        "G"
+      ],
+      [
+        27.5,
+        32.0,
+        "A"
+      ],
+      [
+        32.0,
+        40.0,
+        "Bm"
+      ],
+      [
+        40.0,
+        43.5,
+        "G"
+      ],
+      [
+        43.5,
+        48.0,
+        "A"
+      ],
+      [
+        48.0,
+        52.0,
+        "D"
+      ],
+      [
+        52.0,
+        56.0,
+        "D"
+      ],
+      [
+        56.0,
+        59.5,
+        "G"
+      ],
+      [
+        59.5,
+        64.0,
+        "A"
+      ]
+    ],
+    "raw_chord_id": [
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234
+    ],
+    "raw_bass_pc": [
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/F.mid",
+    "midi_out": "outputs/harmony-study/F_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 4.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 22.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 22.0,
+        "offset_quarter": 24.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 32.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 36.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 40.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 40.0,
+        "offset_quarter": 44.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 44.0,
+        "offset_quarter": 48.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 52.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 52.0,
+        "offset_quarter": 54.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 54.0,
+        "offset_quarter": 56.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 56.0,
+        "offset_quarter": 60.0,
+        "chord": "D"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 62.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 62.0,
+        "offset_quarter": 64.0,
+        "chord": "A"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/F_C.mid",
+    "midi_out": "outputs/harmony-study/F_C_structured.mid",
+    "inference_seconds": 1.6471789589995751,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "4/4",
+    "num_quarter_beats": 64.0,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 8.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 12.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 24.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 32.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 40.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 40.0,
+        "offset_quarter": 44.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 44.0,
+        "offset_quarter": 48.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 52.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 52.0,
+        "offset_quarter": 56.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 56.0,
+        "offset_quarter": 60.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 64.0,
+        "chord": "G"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 8.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 12.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 24.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 32.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 40.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 40.0,
+        "offset_quarter": 44.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 44.0,
+        "offset_quarter": 48.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 52.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 52.0,
+        "offset_quarter": 56.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 56.0,
+        "offset_quarter": 60.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 64.0,
+        "chord": "G"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/F_C.mid",
+    "midi_out": "outputs/harmony-study/F_C_equiharm.mid",
+    "inferred_key": "C major",
+    "meter": "4/4",
+    "num_beats": 64.0,
+    "events": [
+      [
+        0.0,
+        8.0,
+        "Am"
+      ],
+      [
+        8.0,
+        11.5,
+        "F"
+      ],
+      [
+        11.5,
+        16.0,
+        "G"
+      ],
+      [
+        16.0,
+        24.0,
+        "C"
+      ],
+      [
+        24.0,
+        27.5,
+        "F"
+      ],
+      [
+        27.5,
+        32.0,
+        "G"
+      ],
+      [
+        32.0,
+        40.0,
+        "Am"
+      ],
+      [
+        40.0,
+        43.5,
+        "F"
+      ],
+      [
+        43.5,
+        48.0,
+        "G"
+      ],
+      [
+        48.0,
+        52.0,
+        "C"
+      ],
+      [
+        52.0,
+        56.0,
+        "C"
+      ],
+      [
+        56.0,
+        59.5,
+        "F"
+      ],
+      [
+        59.5,
+        64.0,
+        "G"
+      ]
+    ],
+    "raw_chord_id": [
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182
+    ],
+    "raw_bass_pc": [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/F_C.mid",
+    "midi_out": "outputs/harmony-study/F_C_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 4.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 22.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 22.0,
+        "offset_quarter": 24.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 32.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 36.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 40.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 40.0,
+        "offset_quarter": 44.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 44.0,
+        "offset_quarter": 48.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 48.0,
+        "offset_quarter": 52.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 52.0,
+        "offset_quarter": 54.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 54.0,
+        "offset_quarter": 56.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 56.0,
+        "offset_quarter": 60.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 60.0,
+        "offset_quarter": 62.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 62.0,
+        "offset_quarter": 64.0,
+        "chord": "G"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/hate.mid",
+    "midi_out": "outputs/harmony-study/hate_structured.mid",
+    "inference_seconds": 0.5144828340016829,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "4/4",
+    "num_quarter_beats": 16.0,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 2.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 2.0,
+        "offset_quarter": 4.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 14.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 14.0,
+        "offset_quarter": 16.0,
+        "chord": "A#"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 2.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 2.0,
+        "offset_quarter": 4.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 14.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 14.0,
+        "offset_quarter": 16.0,
+        "chord": "A#"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/hate.mid",
+    "midi_out": "outputs/harmony-study/hate_equiharm.mid",
+    "inferred_key": "Eb major",
+    "meter": "4/4",
+    "num_beats": 16.0,
+    "events": [
+      [
+        0.0,
+        2.0,
+        "Eb"
+      ],
+      [
+        2.0,
+        4.0,
+        "Ab"
+      ],
+      [
+        4.0,
+        6.0,
+        "Eb"
+      ],
+      [
+        6.0,
+        7.0,
+        "Ab"
+      ],
+      [
+        7.0,
+        8.0,
+        "Ab"
+      ],
+      [
+        8.0,
+        10.0,
+        "Cm"
+      ],
+      [
+        10.0,
+        10.5,
+        "Ab"
+      ],
+      [
+        10.5,
+        12.0,
+        "Bb"
+      ],
+      [
+        12.0,
+        14.0,
+        "Cm"
+      ],
+      [
+        14.0,
+        14.5,
+        "Ab"
+      ],
+      [
+        14.5,
+        15.5,
+        "Bb"
+      ],
+      [
+        15.5,
+        16.0,
+        "Cm"
+      ]
+    ],
+    "raw_chord_id": [
+      78,
+      78,
+      78,
+      78,
+      208,
+      208,
+      208,
+      208,
+      78,
+      78,
+      78,
+      78,
+      208,
+      208,
+      208,
+      208,
+      1,
+      1,
+      1,
+      1,
+      208,
+      260,
+      260,
+      260,
+      1,
+      1,
+      1,
+      1,
+      208,
+      260,
+      260,
+      1
+    ],
+    "raw_bass_pc": [
+      3,
+      3,
+      3,
+      3,
+      8,
+      8,
+      8,
+      8,
+      3,
+      3,
+      3,
+      3,
+      8,
+      8,
+      8,
+      8,
+      0,
+      0,
+      0,
+      0,
+      8,
+      10,
+      10,
+      10,
+      0,
+      0,
+      0,
+      0,
+      8,
+      10,
+      10,
+      0
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/hate.mid",
+    "midi_out": "outputs/harmony-study/hate_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 2.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 2.0,
+        "offset_quarter": 4.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 14.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 14.0,
+        "offset_quarter": 16.0,
+        "chord": "A#"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/seeyou.mid",
+    "midi_out": "outputs/harmony-study/seeyou_structured.mid",
+    "inference_seconds": 1.171302790997288,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "4/4",
+    "num_quarter_beats": 40.0,
+    "chord_regions": [
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 5.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 5.5,
+        "offset_quarter": 8.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 9.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 9.5,
+        "offset_quarter": 12.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 14.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 14.0,
+        "offset_quarter": 16.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 17.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 17.5,
+        "offset_quarter": 20.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 21.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 21.5,
+        "offset_quarter": 24.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 25.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 25.5,
+        "offset_quarter": 28.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 32.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 33.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 33.5,
+        "offset_quarter": 36.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 37.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 37.5,
+        "offset_quarter": 40.0,
+        "chord": "C"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 5.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 5.5,
+        "offset_quarter": 8.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 9.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 9.5,
+        "offset_quarter": 12.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 14.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 14.0,
+        "offset_quarter": 16.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 17.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 17.5,
+        "offset_quarter": 20.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 21.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 21.5,
+        "offset_quarter": 24.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 25.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 25.5,
+        "offset_quarter": 28.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 32.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 33.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 33.5,
+        "offset_quarter": 36.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 37.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 37.5,
+        "offset_quarter": 40.0,
+        "chord": "C"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/seeyou.mid",
+    "midi_out": "outputs/harmony-study/seeyou_equiharm.mid",
+    "inferred_key": "C major",
+    "meter": "4/4",
+    "num_beats": 40.0,
+    "events": [
+      [
+        4.0,
+        5.5,
+        "F"
+      ],
+      [
+        5.5,
+        8.0,
+        "C"
+      ],
+      [
+        8.0,
+        9.5,
+        "G"
+      ],
+      [
+        9.5,
+        12.0,
+        "Am"
+      ],
+      [
+        12.0,
+        13.5,
+        "F"
+      ],
+      [
+        13.5,
+        16.0,
+        "C"
+      ],
+      [
+        16.0,
+        17.5,
+        "G"
+      ],
+      [
+        17.5,
+        20.0,
+        "Am"
+      ],
+      [
+        20.0,
+        21.5,
+        "F"
+      ],
+      [
+        21.5,
+        24.0,
+        "C"
+      ],
+      [
+        24.0,
+        25.5,
+        "G"
+      ],
+      [
+        25.5,
+        28.0,
+        "Am"
+      ],
+      [
+        28.0,
+        29.5,
+        "F"
+      ],
+      [
+        29.5,
+        32.0,
+        "C"
+      ],
+      [
+        32.0,
+        33.5,
+        "G"
+      ],
+      [
+        33.5,
+        36.0,
+        "Am"
+      ],
+      [
+        36.0,
+        37.5,
+        "F"
+      ],
+      [
+        37.5,
+        40.0,
+        "C"
+      ]
+    ],
+    "raw_chord_id": [
+      312,
+      312,
+      312,
+      312,
+      312,
+      312,
+      312,
+      312,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "raw_bass_pc": [
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/seeyou.mid",
+    "midi_out": "outputs/harmony-study/seeyou_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 5.5,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 5.5,
+        "offset_quarter": 8.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 9.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 9.5,
+        "offset_quarter": 12.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 14.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 14.0,
+        "offset_quarter": 16.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 22.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 22.0,
+        "offset_quarter": 24.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 25.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 25.5,
+        "offset_quarter": 28.0,
+        "chord": "C"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 32.0,
+        "chord": "Am"
+      },
+      {
+        "onset_quarter": 32.0,
+        "offset_quarter": 36.0,
+        "chord": "F"
+      },
+      {
+        "onset_quarter": 36.0,
+        "offset_quarter": 37.5,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 37.5,
+        "offset_quarter": 40.0,
+        "chord": "C"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/\u975b\u8272.mid",
+    "midi_out": "outputs/harmony-study/\u975b\u8272_structured.mid",
+    "inference_seconds": 1.1572980409982847,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "6/8",
+    "num_quarter_beats": 22.0,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 1.5,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 1.5,
+        "offset_quarter": 3.0,
+        "chord": "D7"
+      },
+      {
+        "onset_quarter": 3.0,
+        "offset_quarter": 4.5,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 4.5,
+        "offset_quarter": 6.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 18.0,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 19.5,
+        "chord": "Asus4"
+      },
+      {
+        "onset_quarter": 19.5,
+        "offset_quarter": 22.0,
+        "chord": "A"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 1.5,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 1.5,
+        "offset_quarter": 3.0,
+        "chord": "D7"
+      },
+      {
+        "onset_quarter": 3.0,
+        "offset_quarter": 4.5,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 4.5,
+        "offset_quarter": 6.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 9.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "G"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 18.0,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 19.5,
+        "chord": "Asus4"
+      },
+      {
+        "onset_quarter": 19.5,
+        "offset_quarter": 22.0,
+        "chord": "A"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/\u975b\u8272.mid",
+    "midi_out": "outputs/harmony-study/\u975b\u8272_equiharm.mid",
+    "inferred_key": "Bb major",
+    "meter": "6/8",
+    "num_beats": 22.0,
+    "events": [
+      [
+        0.0,
+        1.5,
+        "Bb"
+      ],
+      [
+        1.5,
+        3.0,
+        "D"
+      ],
+      [
+        3.0,
+        4.5,
+        "Gm"
+      ],
+      [
+        4.5,
+        6.0,
+        "Gb"
+      ],
+      [
+        6.0,
+        9.0,
+        "B"
+      ],
+      [
+        9.0,
+        10.0,
+        "Bb"
+      ],
+      [
+        10.0,
+        12.0,
+        "D"
+      ],
+      [
+        12.0,
+        15.0,
+        "Gm"
+      ],
+      [
+        15.0,
+        18.0,
+        "Gm"
+      ],
+      [
+        18.0,
+        19.5,
+        "Gm"
+      ],
+      [
+        19.5,
+        21.0,
+        "Gb"
+      ],
+      [
+        21.0,
+        22.0,
+        "Gb"
+      ]
+    ],
+    "raw_chord_id": [
+      260,
+      260,
+      260,
+      52,
+      52,
+      52,
+      183,
+      183,
+      183,
+      156,
+      156,
+      156,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      260,
+      260,
+      52,
+      52,
+      52,
+      52,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      156,
+      156,
+      156,
+      156,
+      156,
+      156,
+      156,
+      156,
+      156
+    ],
+    "raw_bass_pc": [
+      10,
+      10,
+      10,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      6,
+      6,
+      6,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      10,
+      10,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/\u975b\u8272.mid",
+    "midi_out": "outputs/harmony-study/\u975b\u8272_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 1.5,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 1.5,
+        "offset_quarter": 3.0,
+        "chord": "D7"
+      },
+      {
+        "onset_quarter": 3.0,
+        "offset_quarter": 4.5,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 4.5,
+        "offset_quarter": 6.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 9.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 9.0,
+        "offset_quarter": 12.0,
+        "chord": "Bm"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 15.0,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 15.0,
+        "offset_quarter": 18.0,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 18.0,
+        "offset_quarter": 19.5,
+        "chord": "Gm"
+      },
+      {
+        "onset_quarter": 19.5,
+        "offset_quarter": 21.0,
+        "chord": "A"
+      },
+      {
+        "onset_quarter": 21.0,
+        "offset_quarter": 22.0,
+        "chord": "A"
+      }
+    ]
+  },
+  {
+    "model": "structured",
+    "midi_in": "data/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86.mid",
+    "midi_out": "outputs/harmony-study/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86_structured.mid",
+    "inference_seconds": 0.8043934999986959,
+    "model_dir": "checkpoints/equiharm-structured",
+    "arch": "equiharm_structured",
+    "n_params": 9741720,
+    "ensemble_members": 3,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "source_run": "structured96_ensemble",
+    "decoder": {
+      "change_weight": 2.0,
+      "change_bias": 0.0,
+      "transition_weight": 0.2,
+      "melody_weight": 0.3,
+      "key_weight": 0.0,
+      "pooled_key_weight": 0.0,
+      "top_k": 6,
+      "reattack_threshold": 0.7
+    },
+    "meter": "4/4",
+    "num_quarter_beats": 31.75,
+    "chord_regions": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 4.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 24.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 31.75,
+        "chord": "G"
+      }
+    ],
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 4.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 8.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 10.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 10.0,
+        "offset_quarter": 12.0,
+        "chord": "D#"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 24.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 28.0,
+        "chord": "G#"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 31.75,
+        "chord": "G"
+      }
+    ]
+  },
+  {
+    "model": "EquiHarm_CLI_5",
+    "midi_in": "data/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86.mid",
+    "midi_out": "outputs/harmony-study/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86_equiharm.mid",
+    "inferred_key": "C minor",
+    "meter": "4/4",
+    "num_beats": 31.75,
+    "events": [
+      [
+        0.0,
+        2.0,
+        "Cm"
+      ],
+      [
+        2.0,
+        4.0,
+        "D#"
+      ],
+      [
+        4.0,
+        6.0,
+        "A#"
+      ],
+      [
+        6.0,
+        8.0,
+        "G"
+      ],
+      [
+        8.0,
+        10.0,
+        "Cm"
+      ],
+      [
+        10.0,
+        12.0,
+        "D#"
+      ],
+      [
+        12.0,
+        14.0,
+        "A#"
+      ],
+      [
+        14.0,
+        16.0,
+        "G"
+      ],
+      [
+        16.0,
+        18.0,
+        "Cm"
+      ],
+      [
+        18.0,
+        20.0,
+        "D#"
+      ],
+      [
+        20.0,
+        22.0,
+        "A#"
+      ],
+      [
+        22.0,
+        24.0,
+        "G"
+      ],
+      [
+        24.0,
+        26.0,
+        "G#"
+      ],
+      [
+        26.0,
+        28.0,
+        "G#"
+      ],
+      [
+        28.0,
+        30.0,
+        "A#"
+      ],
+      [
+        30.0,
+        31.75,
+        "G"
+      ]
+    ],
+    "raw_chord_id": [
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      260,
+      182,
+      182,
+      182,
+      182,
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      260,
+      182,
+      182,
+      182,
+      182,
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      260,
+      182,
+      182,
+      182,
+      182,
+      208,
+      208,
+      208,
+      208,
+      208,
+      208,
+      208,
+      208,
+      260,
+      260,
+      260,
+      260,
+      182,
+      182,
+      182,
+      182
+    ],
+    "raw_bass_pc": [
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      10,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      10,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      10,
+      7,
+      7,
+      7,
+      7,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      10,
+      10,
+      10,
+      10,
+      7,
+      7,
+      7,
+      7
+    ]
+  },
+  {
+    "model": "Adaptive_archive",
+    "midi_in": "data/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86.mid",
+    "midi_out": "outputs/harmony-study/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86_adaptive.mid",
+    "rhythm": "adaptive",
+    "renderer": "shared_DP_piano",
+    "events": [
+      {
+        "onset_quarter": 0.0,
+        "offset_quarter": 4.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 4.0,
+        "offset_quarter": 6.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 6.0,
+        "offset_quarter": 7.5,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 7.5,
+        "offset_quarter": 8.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 8.0,
+        "offset_quarter": 12.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 12.0,
+        "offset_quarter": 16.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 16.0,
+        "offset_quarter": 20.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 20.0,
+        "offset_quarter": 22.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 22.0,
+        "offset_quarter": 24.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 24.0,
+        "offset_quarter": 26.0,
+        "chord": "Fm"
+      },
+      {
+        "onset_quarter": 26.0,
+        "offset_quarter": 28.0,
+        "chord": "A#"
+      },
+      {
+        "onset_quarter": 28.0,
+        "offset_quarter": 30.0,
+        "chord": "Cm"
+      },
+      {
+        "onset_quarter": 30.0,
+        "offset_quarter": 31.75,
+        "chord": "G"
+      }
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/\u73e0\u7389.mid",
+    "midi_out": "outputs/harmony-study/\u73e0\u7389_capacity.mid",
+    "inferred_key": "F minor",
+    "meter": "6/8",
+    "num_beats": 48.0,
+    "events": [
+      [
+        0.0,
+        6.0,
+        "Fm"
+      ],
+      [
+        6.0,
+        9.0,
+        "Db"
+      ],
+      [
+        9.0,
+        12.0,
+        "Eb"
+      ],
+      [
+        12.0,
+        15.0,
+        "Bb"
+      ],
+      [
+        15.0,
+        18.0,
+        "Db"
+      ],
+      [
+        18.0,
+        21.0,
+        "Eb"
+      ],
+      [
+        21.0,
+        24.0,
+        "Cm"
+      ],
+      [
+        24.0,
+        27.0,
+        "Fm"
+      ],
+      [
+        27.0,
+        28.0,
+        "Fsus4"
+      ],
+      [
+        28.0,
+        30.0,
+        "F"
+      ],
+      [
+        30.0,
+        33.0,
+        "Db"
+      ],
+      [
+        33.0,
+        36.0,
+        "Eb"
+      ],
+      [
+        36.0,
+        38.0,
+        "Bb"
+      ],
+      [
+        38.0,
+        38.5,
+        "Bbm"
+      ],
+      [
+        38.5,
+        39.0,
+        "Bb"
+      ],
+      [
+        39.0,
+        42.0,
+        "Cm"
+      ],
+      [
+        42.0,
+        42.25,
+        "Fsus4"
+      ],
+      [
+        42.25,
+        42.75,
+        "F"
+      ],
+      [
+        42.75,
+        44.0,
+        "Fsus4"
+      ],
+      [
+        44.0,
+        44.75,
+        "F"
+      ],
+      [
+        44.75,
+        45.0,
+        "Fsus4"
+      ],
+      [
+        45.0,
+        46.25,
+        "Fsus4"
+      ],
+      [
+        46.25,
+        48.0,
+        "F"
+      ]
+    ],
+    "raw_chord_id": [
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      131,
+      135,
+      135,
+      135,
+      135,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      26,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      261,
+      261,
+      260,
+      260,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      135,
+      130,
+      130,
+      135,
+      135,
+      135,
+      135,
+      135,
+      130,
+      130,
+      130,
+      135,
+      135,
+      135,
+      135,
+      135,
+      135,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130
+    ],
+    "raw_bass_pc": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/DD.mid",
+    "midi_out": "outputs/harmony-study/DD_capacity.mid",
+    "inferred_key": "D major",
+    "meter": "6/8",
+    "num_beats": 68.25,
+    "events": [
+      [
+        0.0,
+        3.0,
+        "D"
+      ],
+      [
+        3.0,
+        9.0,
+        "D"
+      ],
+      [
+        9.0,
+        11.5,
+        "A"
+      ],
+      [
+        11.5,
+        12.0,
+        "G"
+      ],
+      [
+        12.0,
+        13.0,
+        "C"
+      ],
+      [
+        13.0,
+        15.0,
+        "G"
+      ],
+      [
+        15.0,
+        16.0,
+        "A"
+      ],
+      [
+        16.0,
+        17.0,
+        "G"
+      ],
+      [
+        17.0,
+        17.5,
+        "A"
+      ],
+      [
+        17.5,
+        18.0,
+        "G"
+      ],
+      [
+        18.0,
+        19.0,
+        "A"
+      ],
+      [
+        19.0,
+        19.5,
+        "G"
+      ],
+      [
+        19.5,
+        20.5,
+        "A"
+      ],
+      [
+        20.5,
+        21.0,
+        "G"
+      ],
+      [
+        21.0,
+        24.0,
+        "A"
+      ],
+      [
+        24.0,
+        28.0,
+        "D"
+      ],
+      [
+        28.0,
+        28.5,
+        "C#"
+      ],
+      [
+        28.5,
+        29.0,
+        "D"
+      ],
+      [
+        29.0,
+        30.0,
+        "C#"
+      ],
+      [
+        30.0,
+        31.0,
+        "A"
+      ],
+      [
+        31.0,
+        32.0,
+        "G"
+      ],
+      [
+        32.0,
+        32.5,
+        "A"
+      ],
+      [
+        32.5,
+        34.0,
+        "G"
+      ],
+      [
+        34.0,
+        35.5,
+        "A"
+      ],
+      [
+        35.5,
+        36.0,
+        "G"
+      ],
+      [
+        36.0,
+        43.5,
+        "A"
+      ],
+      [
+        43.5,
+        44.0,
+        "G"
+      ],
+      [
+        44.0,
+        46.0,
+        "A"
+      ],
+      [
+        46.0,
+        48.0,
+        "G"
+      ],
+      [
+        48.0,
+        68.25,
+        "C"
+      ]
+    ],
+    "raw_chord_id": [
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      26,
+      26,
+      52,
+      52,
+      26,
+      26,
+      26,
+      26,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "raw_bass_pc": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      1,
+      1,
+      2,
+      2,
+      1,
+      1,
+      1,
+      1,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/F.mid",
+    "midi_out": "outputs/harmony-study/F_capacity.mid",
+    "inferred_key": "B minor",
+    "meter": "4/4",
+    "num_beats": 64.0,
+    "events": [
+      [
+        0.0,
+        3.0,
+        "Bm"
+      ],
+      [
+        3.0,
+        4.0,
+        "G"
+      ],
+      [
+        4.0,
+        6.0,
+        "D"
+      ],
+      [
+        6.0,
+        8.0,
+        "A"
+      ],
+      [
+        8.0,
+        12.0,
+        "G"
+      ],
+      [
+        12.0,
+        14.0,
+        "D"
+      ],
+      [
+        14.0,
+        16.0,
+        "A"
+      ],
+      [
+        16.0,
+        19.0,
+        "Bm"
+      ],
+      [
+        19.0,
+        20.0,
+        "G"
+      ],
+      [
+        20.0,
+        22.0,
+        "D"
+      ],
+      [
+        22.0,
+        24.0,
+        "A"
+      ],
+      [
+        24.0,
+        28.0,
+        "G"
+      ],
+      [
+        28.0,
+        30.0,
+        "D"
+      ],
+      [
+        30.0,
+        32.0,
+        "A"
+      ],
+      [
+        32.0,
+        34.5,
+        "Bm"
+      ],
+      [
+        34.5,
+        36.0,
+        "G"
+      ],
+      [
+        36.0,
+        37.5,
+        "D"
+      ],
+      [
+        37.5,
+        40.0,
+        "A"
+      ],
+      [
+        40.0,
+        44.0,
+        "G"
+      ],
+      [
+        44.0,
+        45.5,
+        "D"
+      ],
+      [
+        45.5,
+        48.0,
+        "A"
+      ],
+      [
+        48.0,
+        50.0,
+        "Bm"
+      ],
+      [
+        50.0,
+        52.0,
+        "G"
+      ],
+      [
+        52.0,
+        53.5,
+        "D"
+      ],
+      [
+        53.5,
+        56.0,
+        "A"
+      ],
+      [
+        56.0,
+        57.0,
+        "Bm"
+      ],
+      [
+        57.0,
+        59.5,
+        "G"
+      ],
+      [
+        59.5,
+        60.0,
+        "D"
+      ],
+      [
+        60.0,
+        61.5,
+        "D"
+      ],
+      [
+        61.5,
+        64.0,
+        "A"
+      ]
+    ],
+    "raw_chord_id": [
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      182,
+      182,
+      52,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      52,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      287,
+      287,
+      287,
+      287,
+      287,
+      287,
+      182,
+      182,
+      52,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      52,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      287,
+      287,
+      287,
+      287,
+      287,
+      182,
+      182,
+      182,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      234,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      182,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      234,
+      287,
+      287,
+      287,
+      287,
+      182,
+      182,
+      182,
+      182,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      234,
+      287,
+      287,
+      182,
+      182,
+      182,
+      182,
+      182,
+      52,
+      52,
+      52,
+      52,
+      234,
+      234,
+      234,
+      234,
+      234
+    ],
+    "raw_bass_pc": [
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      11,
+      11,
+      11,
+      11,
+      11,
+      7,
+      7,
+      7,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      9,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      9,
+      11,
+      11,
+      11,
+      11,
+      7,
+      7,
+      7,
+      7,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      9,
+      11,
+      11,
+      7,
+      7,
+      7,
+      7,
+      7,
+      2,
+      2,
+      2,
+      2,
+      9,
+      9,
+      9,
+      9,
+      9
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/F_C.mid",
+    "midi_out": "outputs/harmony-study/F_C_capacity.mid",
+    "inferred_key": "A minor",
+    "meter": "4/4",
+    "num_beats": 64.0,
+    "events": [
+      [
+        0.0,
+        3.0,
+        "Am"
+      ],
+      [
+        3.0,
+        4.0,
+        "F"
+      ],
+      [
+        4.0,
+        6.0,
+        "C"
+      ],
+      [
+        6.0,
+        8.0,
+        "G"
+      ],
+      [
+        8.0,
+        12.0,
+        "F"
+      ],
+      [
+        12.0,
+        14.0,
+        "C"
+      ],
+      [
+        14.0,
+        16.0,
+        "G"
+      ],
+      [
+        16.0,
+        19.0,
+        "Am"
+      ],
+      [
+        19.0,
+        20.0,
+        "F"
+      ],
+      [
+        20.0,
+        22.0,
+        "C"
+      ],
+      [
+        22.0,
+        24.0,
+        "G"
+      ],
+      [
+        24.0,
+        28.0,
+        "F"
+      ],
+      [
+        28.0,
+        30.0,
+        "C"
+      ],
+      [
+        30.0,
+        32.0,
+        "G"
+      ],
+      [
+        32.0,
+        34.5,
+        "Am"
+      ],
+      [
+        34.5,
+        36.0,
+        "F"
+      ],
+      [
+        36.0,
+        37.5,
+        "C"
+      ],
+      [
+        37.5,
+        40.0,
+        "G"
+      ],
+      [
+        40.0,
+        44.0,
+        "F"
+      ],
+      [
+        44.0,
+        45.5,
+        "C"
+      ],
+      [
+        45.5,
+        48.0,
+        "G"
+      ],
+      [
+        48.0,
+        50.0,
+        "Am"
+      ],
+      [
+        50.0,
+        52.0,
+        "F"
+      ],
+      [
+        52.0,
+        53.5,
+        "C"
+      ],
+      [
+        53.5,
+        56.0,
+        "G"
+      ],
+      [
+        56.0,
+        57.0,
+        "Am"
+      ],
+      [
+        57.0,
+        59.5,
+        "F"
+      ],
+      [
+        59.5,
+        60.0,
+        "C"
+      ],
+      [
+        60.0,
+        61.5,
+        "C"
+      ],
+      [
+        61.5,
+        64.0,
+        "G"
+      ]
+    ],
+    "raw_chord_id": [
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      182,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      182,
+      235,
+      235,
+      235,
+      235,
+      130,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      182,
+      235,
+      235,
+      130,
+      130,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      182,
+      182,
+      182
+    ],
+    "raw_bass_pc": [
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      7,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      5,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      5,
+      5,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      7,
+      7,
+      7
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/hate.mid",
+    "midi_out": "outputs/harmony-study/hate_capacity.mid",
+    "inferred_key": "Eb major",
+    "meter": "4/4",
+    "num_beats": 16.0,
+    "events": [
+      [
+        0.0,
+        2.0,
+        "Eb"
+      ],
+      [
+        2.0,
+        3.5,
+        "Bb"
+      ],
+      [
+        3.5,
+        4.0,
+        "Cm"
+      ],
+      [
+        4.0,
+        6.0,
+        "Eb"
+      ],
+      [
+        6.0,
+        7.5,
+        "Bb"
+      ],
+      [
+        7.5,
+        8.0,
+        "Cm"
+      ],
+      [
+        8.0,
+        9.5,
+        "Ab"
+      ],
+      [
+        9.5,
+        10.0,
+        "Eb"
+      ],
+      [
+        10.0,
+        11.5,
+        "Bb"
+      ],
+      [
+        11.5,
+        12.0,
+        "Cm"
+      ],
+      [
+        12.0,
+        14.0,
+        "Ab"
+      ],
+      [
+        14.0,
+        15.5,
+        "Bb"
+      ],
+      [
+        15.5,
+        16.0,
+        "Cm"
+      ]
+    ],
+    "raw_chord_id": [
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      1,
+      78,
+      78,
+      78,
+      78,
+      260,
+      260,
+      260,
+      1,
+      208,
+      208,
+      208,
+      78,
+      260,
+      260,
+      260,
+      1,
+      208,
+      208,
+      208,
+      208,
+      260,
+      260,
+      260,
+      1
+    ],
+    "raw_bass_pc": [
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      0,
+      3,
+      3,
+      3,
+      3,
+      10,
+      10,
+      10,
+      0,
+      8,
+      8,
+      8,
+      3,
+      10,
+      10,
+      10,
+      0,
+      8,
+      8,
+      8,
+      8,
+      10,
+      10,
+      10,
+      0
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/seeyou.mid",
+    "midi_out": "outputs/harmony-study/seeyou_capacity.mid",
+    "inferred_key": "C major",
+    "meter": "4/4",
+    "num_beats": 40.0,
+    "events": [
+      [
+        0.0,
+        0.5,
+        "G"
+      ],
+      [
+        1.5,
+        4.0,
+        "C"
+      ],
+      [
+        4.0,
+        5.5,
+        "F"
+      ],
+      [
+        5.5,
+        8.0,
+        "C"
+      ],
+      [
+        8.0,
+        9.0,
+        "G"
+      ],
+      [
+        9.0,
+        12.0,
+        "C"
+      ],
+      [
+        12.0,
+        13.5,
+        "F"
+      ],
+      [
+        13.5,
+        16.0,
+        "C"
+      ],
+      [
+        16.0,
+        17.0,
+        "G"
+      ],
+      [
+        17.0,
+        20.0,
+        "C"
+      ],
+      [
+        20.0,
+        21.5,
+        "F"
+      ],
+      [
+        21.5,
+        24.0,
+        "C"
+      ],
+      [
+        24.0,
+        25.0,
+        "G"
+      ],
+      [
+        25.0,
+        28.0,
+        "C"
+      ],
+      [
+        28.0,
+        29.5,
+        "F"
+      ],
+      [
+        29.5,
+        32.0,
+        "C"
+      ],
+      [
+        32.0,
+        33.0,
+        "G"
+      ],
+      [
+        33.0,
+        36.0,
+        "C"
+      ],
+      [
+        36.0,
+        37.5,
+        "F"
+      ],
+      [
+        37.5,
+        40.0,
+        "C"
+      ]
+    ],
+    "raw_chord_id": [
+      182,
+      312,
+      312,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0,
+      182,
+      182,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      130,
+      130,
+      130,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "raw_bass_pc": [
+      7,
+      12,
+      12,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      5,
+      5,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/\u975b\u8272.mid",
+    "midi_out": "outputs/harmony-study/\u975b\u8272_capacity.mid",
+    "inferred_key": "G major",
+    "meter": "6/8",
+    "num_beats": 22.0,
+    "events": [
+      [
+        0.0,
+        1.5,
+        "A#"
+      ],
+      [
+        1.5,
+        3.0,
+        "D"
+      ],
+      [
+        3.0,
+        6.0,
+        "Gm"
+      ],
+      [
+        6.0,
+        9.0,
+        "B"
+      ],
+      [
+        9.0,
+        12.0,
+        "D"
+      ],
+      [
+        12.0,
+        19.5,
+        "Gm"
+      ],
+      [
+        19.5,
+        21.0,
+        "A"
+      ],
+      [
+        21.0,
+        22.0,
+        "A"
+      ]
+    ],
+    "raw_chord_id": [
+      260,
+      260,
+      260,
+      260,
+      260,
+      260,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      286,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      52,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      183,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234,
+      234
+    ],
+    "raw_bass_pc": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      11,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      7,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9,
+      9
+    ]
+  },
+  {
+    "model": "capacity",
+    "midi_in": "data/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86.mid",
+    "midi_out": "outputs/harmony-study/\u6211\u53bb\u770b\u770b\u5357\u4e09\u88c5\u4fee\u5f97\u600e\u4e48\u6837\u4e86_capacity.mid",
+    "inferred_key": "C minor",
+    "meter": "4/4",
+    "num_beats": 31.75,
+    "events": [
+      [
+        0.0,
+        2.0,
+        "Cm"
+      ],
+      [
+        2.0,
+        4.0,
+        "D#"
+      ],
+      [
+        4.0,
+        5.5,
+        "Fm"
+      ],
+      [
+        5.5,
+        8.0,
+        "G"
+      ],
+      [
+        8.0,
+        10.0,
+        "Cm"
+      ],
+      [
+        10.0,
+        12.0,
+        "D#"
+      ],
+      [
+        12.0,
+        13.5,
+        "Fm"
+      ],
+      [
+        13.5,
+        16.0,
+        "G"
+      ],
+      [
+        16.0,
+        18.0,
+        "Cm"
+      ],
+      [
+        18.0,
+        20.0,
+        "D#"
+      ],
+      [
+        20.0,
+        21.5,
+        "Fm"
+      ],
+      [
+        21.5,
+        24.0,
+        "G"
+      ],
+      [
+        24.0,
+        26.0,
+        "Cm"
+      ],
+      [
+        26.0,
+        28.0,
+        "D#"
+      ],
+      [
+        28.0,
+        30.0,
+        "Fm"
+      ],
+      [
+        30.0,
+        31.75,
+        "G"
+      ]
+    ],
+    "raw_chord_id": [
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      131,
+      131,
+      131,
+      182,
+      182,
+      182,
+      182,
+      182,
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      131,
+      131,
+      131,
+      182,
+      182,
+      182,
+      182,
+      182,
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      131,
+      131,
+      131,
+      182,
+      182,
+      182,
+      182,
+      182,
+      1,
+      1,
+      1,
+      1,
+      78,
+      78,
+      78,
+      78,
+      131,
+      131,
+      131,
+      131,
+      182,
+      182,
+      182,
+      182
+    ],
+    "raw_bass_pc": [
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7,
+      7,
+      0,
+      0,
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      5,
+      5,
+      5,
+      5,
+      7,
+      7,
+      7,
+      7
+    ]
+  }
+]

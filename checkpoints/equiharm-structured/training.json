@@ -1,0 +1,35 @@
+{
+  "args": {
+    "arch": "structured_ensemble",
+    "width": 96,
+    "seed": null,
+    "epochs": 0
+  },
+  "n_params": 9741720,
+  "source_members": [
+    {
+      "run": "structured_d96_s42",
+      "checkpoint": "runs/study/structured_d96_s42/best.pt",
+      "epoch": 12,
+      "sha256": "19b3e9c07c76e34d01efe9d9667b83e8b7be67aa86cee535f89c00ee336fd1aa"
+    },
+    {
+      "run": "structured_d96_s17",
+      "checkpoint": "runs/study/structured_d96_s17/best.pt",
+      "epoch": 8,
+      "sha256": "de50d3153e174a0d2c20cf9ffd949ebdaf7fc2e5e20c64f7c3793d5530700a9f"
+    },
+    {
+      "run": "structured_d96_s123",
+      "checkpoint": "runs/study/structured_d96_s123/best.pt",
+      "epoch": 12,
+      "sha256": "8269fa208f2d4319a02908fba29385281f6bce9beb7317850597e1f459664019"
+    }
+  ],
+  "ensemble_weights": [
+    0.3333333432674408,
+    0.3333333432674408,
+    0.3333333432674408
+  ],
+  "selection": "Equal weights fixed before TEST; decoder tuned on VALID"
+}
