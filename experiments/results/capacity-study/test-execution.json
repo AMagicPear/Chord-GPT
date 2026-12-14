@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-14T08:23:47.338528+00:00",
+  "equiharm_shard_pids": [
+    149398,
+    149399,
+    149400,
+    149401
+  ],
+  "reason": "Fixed original baseline distributed by round-robin complete batches of eight sorted songs; original model, code, batch membership, padding and decoding unchanged. Merge per-song counts and predictions in official order.",
+  "status": "complete",
+  "merged_songs": 2493,
+  "batch_membership_verified": true,
+  "frozen_source_and_weight_checksums_verified_before_cleanup": true
+}

@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/chrisdonahue/sheetsage",
+  "commit": "bbdd7b7b6a5fb845828f82790acdceb03a197779",
+  "file": "notebooks/Dataset.ipynb",
+  "relevant_cells": [
+    "# Interpret annotation as MIDI\n\nCHORD_OCTAVE = 4\nMELODY_OCTAVE = 5\n\nimport pretty_midi\n\nmidi = pretty_midi.PrettyMIDI()\n\n# Create click track\nclick = pretty_midi.Instrument(program=0, is_drum=True)\nmidi.instruments.append(click)\nbeats_per_bar = example['annotations']['meters'][0]['beats_per_bar']\nfor b in range(num_beats + 1):\n    downbeat = b % beats_per_bar == 0\n    click.notes.append(pretty_midi.Note(\n        100 if downbeat else 75,\n        37 if downbeat else 31,\n        beat_to_time_fn(b),\n        beat_to_time_fn(b + 1)))\n\n# Create harmony track\nharmony = pretty_midi.Instrument(program=24)  # Acoustic Guitar (nylon)\nmidi.instruments.append(harmony)\nfor c in example['annotations']['harmony']:\n    root_position_pitches = [c['root_pitch_class']]\n    for interval in c['root_position_intervals']:\n        root_position_pitches.append(root_position_pitches[-1] + interval)\n    for p in root_position_pitches:\n        harmony.notes.append(pretty_midi.Note(\n            67,\n            p + CHORD_OCTAVE * 12,\n            beat_to_time_fn(c['onset']),\n            beat_to_time_fn(c['offset'])\n        ))\n\n# Create melody track\nmelody = pretty_midi.Instrument(program=0)\nmidi.instruments.append(melody)\nfor n in example['annotations']['melody']:\n    melody.notes.append(pretty_midi.Note(\n        100,\n        n['pitch_class'] + (MELODY_OCTAVE + n['octave']) * 12,\n        beat_to_time_fn(n['onset']),\n        beat_to_time_fn(n['offset'])\n    ))\n\nmidi.write('annotations.midi')"
+  ]
+}

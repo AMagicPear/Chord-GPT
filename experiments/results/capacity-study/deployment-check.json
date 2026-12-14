@@ -1,0 +1,22 @@
+{
+  "structured": {
+    "events": 14,
+    "transpose_semitones": 2,
+    "timing_and_chord_quality_preserved": true
+  },
+  "capacity": {
+    "events": 30,
+    "transpose_semitones": 2,
+    "timing_and_chord_quality_preserved": true
+  },
+  "equiharm-capacity": {
+    "n_params": 3223431,
+    "model_sha256": "01f285d8f93d47c9ac8fc3b9c36182b6abfeece87ccc0d838c1d36911edb5e81",
+    "manifest_checksums_verified": true
+  },
+  "equiharm-structured": {
+    "n_params": 9741720,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "manifest_checksums_verified": true
+  }
+}

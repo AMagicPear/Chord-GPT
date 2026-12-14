@@ -1,0 +1,16 @@
+{
+  "candidates": [
+    {
+      "checkpoint": "best.pt",
+      "epoch": 16,
+      "score": 0.5084098643422275
+    },
+    {
+      "checkpoint": "last.pt",
+      "epoch": 24,
+      "score": 0.5026559089029133
+    }
+  ],
+  "best_score": 0.5084098643422275,
+  "selection_metric": "chroma40_majmin30_exact20_actual_change_tol2_10"
+}

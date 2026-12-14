@@ -1,0 +1,29 @@
+{
+  "split": "valid",
+  "n_songs": 96,
+  "checkpoint": "runs/study/structured96_ensemble/best.pt",
+  "decoder": {
+    "change_weight": 2.0,
+    "change_bias": 0.0,
+    "transition_weight": 0.2,
+    "melody_weight": 0.3,
+    "key_weight": 0.0,
+    "pooled_key_weight": 0.0,
+    "top_k": 6,
+    "reattack_threshold": 0.7
+  },
+  "variants": {
+    "transferred_6_8": {
+      "frames": 27652,
+      "exact_agreement": 0.926442933603356,
+      "root_agreement": 0.9303486185447707,
+      "change_agreement_f1_tol2": 0.9504541701073493
+    },
+    "rebarred_6_8_common_clock": {
+      "frames": 27652,
+      "exact_agreement": 0.6898596846521047,
+      "root_agreement": 0.7115940980760885,
+      "change_agreement_f1_tol2": 0.7112582781456953
+    }
+  }
+}

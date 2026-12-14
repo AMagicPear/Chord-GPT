@@ -1,0 +1,147 @@
+{
+  "device": "CPU",
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "processor": "arm",
+  "torch": "2.15.0",
+  "threads": 4,
+  "batch_size": 1,
+  "repeats": 3,
+  "protocol": "Resident weights, one warmup. Generation including sequence decoding and bass; excluding weights, MIDI IO, feature construction and audio/MIDI rendering. Same input files; each model retains its deployment clock.",
+  "rows": [
+    {
+      "midi": "data/\u73e0\u7389.mid",
+      "model": "adaptive",
+      "n_params": 4750112,
+      "quarters": 48.0,
+      "native_frames": 384,
+      "legacy_frames": 192,
+      "seconds": [
+        0.017177458999867667,
+        0.01724216700040415,
+        0.017445458000111103
+      ],
+      "median_seconds": 0.01724216700040415,
+      "p90_seconds": 0.017404799800169714
+    },
+    {
+      "midi": "data/\u73e0\u7389.mid",
+      "model": "equiharm_cli_5",
+      "n_params": 38953575,
+      "quarters": 48.0,
+      "native_frames": 384,
+      "legacy_frames": 192,
+      "seconds": [
+        51.68494916599957,
+        53.78608370800066,
+        52.68720099999973
+      ],
+      "median_seconds": 52.68720099999973,
+      "p90_seconds": 53.56630716640048
+    },
+    {
+      "midi": "data/\u73e0\u7389.mid",
+      "model": "structured",
+      "n_params": 823288,
+      "quarters": 48.0,
+      "native_frames": 384,
+      "legacy_frames": 192,
+      "seconds": [
+        0.310228874999666,
+        0.26764983300017775,
+        0.27173229200070637
+      ],
+      "median_seconds": 0.27173229200070637,
+      "p90_seconds": 0.30252955839987405
+    },
+    {
+      "midi": "data/F.mid",
+      "model": "adaptive",
+      "n_params": 4750112,
+      "quarters": 64.0,
+      "native_frames": 256,
+      "legacy_frames": 256,
+      "seconds": [
+        0.03161029199964105,
+        0.040839250000317406,
+        0.021455457999763894
+      ],
+      "median_seconds": 0.03161029199964105,
+      "p90_seconds": 0.03899345840018213
+    },
+    {
+      "midi": "data/F.mid",
+      "model": "equiharm_cli_5",
+      "n_params": 38953575,
+      "quarters": 64.0,
+      "native_frames": 256,
+      "legacy_frames": 256,
+      "seconds": [
+        76.271630792,
+        74.05754133299979,
+        73.3187517919996
+      ],
+      "median_seconds": 74.05754133299979,
+      "p90_seconds": 75.82881290019995
+    },
+    {
+      "midi": "data/F.mid",
+      "model": "structured",
+      "n_params": 823288,
+      "quarters": 64.0,
+      "native_frames": 256,
+      "legacy_frames": 256,
+      "seconds": [
+        0.1761881659995197,
+        0.17981029200018384,
+        0.17652175000057468
+      ],
+      "median_seconds": 0.17652175000057468,
+      "p90_seconds": 0.179152583600262
+    },
+    {
+      "midi": "data/hate.mid",
+      "model": "adaptive",
+      "n_params": 4750112,
+      "quarters": 16.0,
+      "native_frames": 64,
+      "legacy_frames": 64,
+      "seconds": [
+        0.008592874999521882,
+        0.008608874999481486,
+        0.008407374999478634
+      ],
+      "median_seconds": 0.008592874999521882,
+      "p90_seconds": 0.008605674999489565
+    },
+    {
+      "midi": "data/hate.mid",
+      "model": "equiharm_cli_5",
+      "n_params": 38953575,
+      "quarters": 16.0,
+      "native_frames": 64,
+      "legacy_frames": 64,
+      "seconds": [
+        17.72096000000056,
+        18.75020604099973,
+        19.643395375000182
+      ],
+      "median_seconds": 18.75020604099973,
+      "p90_seconds": 19.46475750820009
+    },
+    {
+      "midi": "data/hate.mid",
+      "model": "structured",
+      "n_params": 823288,
+      "quarters": 16.0,
+      "native_frames": 64,
+      "legacy_frames": 64,
+      "seconds": [
+        0.0619185830000788,
+        0.06416991700007202,
+        0.061701874999926076
+      ],
+      "median_seconds": 0.0619185830000788,
+      "p90_seconds": 0.06371965020007338
+    }
+  ]
+}

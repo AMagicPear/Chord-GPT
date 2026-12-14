@@ -1,0 +1,48 @@
+{
+  "equiharm-capacity": {
+    "n_params": 3223431,
+    "model_sha256": "01f285d8f93d47c9ac8fc3b9c36182b6abfeece87ccc0d838c1d36911edb5e81",
+    "all_bundle_hashes_verified": true
+  },
+  "equiharm-structured": {
+    "n_params": 9741720,
+    "model_sha256": "2679c652e503144c25be430beda36f9ad95b3507502f97cd885311f407ec3dcb",
+    "all_bundle_hashes_verified": true
+  },
+  "structured_standalone_cli": {
+    "source": "data/\u73e0\u7389.mid",
+    "succeeded_without_study_cache": true,
+    "events": 15
+  },
+  "capacity_standalone_cli": {
+    "source": "data/\u73e0\u7389.mid",
+    "succeeded_without_study_cache": true,
+    "events": 23
+  },
+  "verified_at": "2026-12-14T08:34:56.626039+00:00",
+  "completed_training_runs": 24,
+  "epochs_each": 24,
+  "test_comparisons": 5,
+  "test_songs_each": 2493,
+  "tests": {
+    "passed": 36,
+    "skipped_no_local_cuda": 1,
+    "remote_activation_checkpoint_cpu_and_cuda_passed": 2
+  },
+  "data_and_original_five_checkpoint_hashes_preserved": true,
+  "source_hashes_match_pre_test_freeze": true,
+  "final_examples": 32,
+  "cache_removed": true,
+  "goal_requirements": {
+    "controlled_capacity_research": "complete with uncertainty and practical recommendation",
+    "fusion_design_training_and_frozen_comparison": "complete; final ensemble exported"
+  },
+  "remote_final_files_verified": {
+    "checkpoints": 7,
+    "original_checkpoints": 5,
+    "selected_checkpoints": 2,
+    "audio_variants": 32,
+    "study_cache_removed": true,
+    "temporary_training_weights_removed": true
+  }
+}

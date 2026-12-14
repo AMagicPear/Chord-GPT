@@ -1,0 +1,9 @@
+{
+  "change_weight": 2.0,
+  "change_bias": 0.0,
+  "transition_weight": 0.2,
+  "melody_weight": 0.3,
+  "key_weight": 0.1,
+  "top_k": 6,
+  "reattack_threshold": 0.7
+}

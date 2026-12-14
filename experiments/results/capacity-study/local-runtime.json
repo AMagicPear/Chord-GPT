@@ -1,0 +1,9 @@
+{
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "python": "3.13.9",
+  "torch": "2.15.0",
+  "numpy": "2.5.5",
+  "processor": "Apple M2 Pro",
+  "threads": 4,
+  "clock": "Asia/Shanghai"
+}

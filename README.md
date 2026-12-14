@@ -1,17 +1,62 @@
 # Chord-GPT / EquiHarm
 
-**Exact $C_{12}$-Equivariant Full-Context Melody Harmonization via Dual-Paradigm Masked and Cross-Attention Transformers.**
+**Exact $C_{12}$-Equivariant Full-Context Melody Harmonization — with Structured Global Viterbi Decoding and a Lightweight CPU Adaptive Arranger.**
 
 Trained strictly on the official artist-disjoint Hooktheory split (`data/Hooktheory.json.gz`, 20,969 train / 1,957 valid / 2,493 test), **EquiHarm** harmonizes arbitrary MIDI melodies without any external key detector, supporting full 16th-note melody precision, 26 canonical chord qualities, chord inversions / bass lines, arbitrary time signatures (4/4, 3/4, 6/8, 6/4, 5/4, 12/8, …), and DP minimum-voice-leading MIDI rendering.
+
+This repository provides two primary production harmonizers alongside the original 5-model EquiHarm v2 ensemble:
+
+- **`EquiHarm-Structured`** (`checkpoints/equiharm-structured`, **9.74M params**): Highest-quality 3-seed $C_{12}$-equivariant ensemble combining single-pass bidirectional encoding with global Viterbi path decoding, explicit chord-change modeling, and compound-meter (`6/8`) timebase handling.
+- **`Adaptive` (`arranger`)** (`checkpoints/arranger`, **4.75M params**): Lightweight CPU-first 6-network arranger (~10–20 ms per song on CPU) with optional rhythmic grouping modes (`free`, `compound`, `bar`, `adaptive`). See [`arranger/README.md`](arranger/README.md).
+- **`EquiHarm Hybrid v2`** (`checkpoints/equiharm`, **38.96M params**): Original 5-model dual-paradigm Masked + Cross-Attention AR ensemble.
 
 ## Core Innovations
 
 - **Exact $C_{12}$ Pitch-Class Transposition Equivariance (Zero Key-Detector Failures):** Hidden states live on 12 pitch-class fibers `[B, T, 12, D]`. Every layer — relative-interval melody embedding `(mel_pc - p) mod 12`, full-circle pitch convolution (`kernel=12`), relative-interval pitch self-attention, hybrid local + global $C_{12}$-invariant RoPE temporal attention, multi-scale Conformer temporal convolution (kernels `3` and `9`), and exact $C_{12}$-equivariant cross-attention — commutes with cyclic pitch-class shifts across all 12 keys (verified max numerical error $< 8.4 \times 10^{-7}$ across all 5 heads).
+- **Single-Pass Structured Global Decoding (`EquiHarm-Structured`):** Replaces 16-step iterative unmasking with a single full-context forward pass, auxiliary root supervision, separate modeling of actual chord changes vs. same-chord re-attacks, and global Viterbi decoding over learned change probabilities and relative transition priors — outperforming both the 38.96M-parameter original 5-model EquiHarm ensemble and the Adaptive baseline with ~1/4 the parameters of EquiHarm v2.
 - **7× Parameter Efficiency:** A **3.22M**-parameter `EquiHarm-AR` outperforms a **22.66M**-parameter non-equivariant modern Transformer trained with 12-key transposition augmentation on every metric across all 2,493 test songs.
-- **Dual-Paradigm Hybrid Decoding:** Combines **Bidirectional Event-Span Masked Harmonizers** (`EquiHarm-Masked` / `EquiHarm-Masked-V2`, decoded via music-aware **Root-Marginal Confidence Unmasking** and **Confidence-Guided Re-Masking**) with a **Cross-Attention Autoregressive Harmonizer** (`EquiHarm-AR-V2`) while preserving 100.00% exact $C_{12}$ equivariance.
-- **DP Minimum-Voice-Leading MIDI Renderer:** Respects predicted inversions / bass lines and local melody register ceilings, exporting DAW-ready 2-track MIDI with embedded chord symbols.
+- **Dual-Paradigm Hybrid Decoding & DP Minimum-Voice-Leading:** Combines Bidirectional Event-Span Masked Harmonizers (`EquiHarm-Masked` / `EquiHarm-Masked-V2`) with a Cross-Attention Autoregressive Harmonizer (`EquiHarm-AR-V2`), paired with a DP minimum-voice-leading renderer that exports DAW-ready 2-track MIDI with embedded chord symbols.
 
-## Full Hooktheory TEST Benchmark (2,493 Artist-Disjoint Songs, True Free Generation)
+## Quick Start
+
+```bash
+# Install dependencies
+uv pip install -r requirements.txt
+
+# 1. Recommended (highest quality): EquiHarm-Structured 3-seed ensemble (9.74M)
+python scripts/harmonize_structured.py path/to/melody.mid --output arranged_structured.mid
+
+# 2. Fast CPU inference (~10–20 ms): Adaptive arranger (4.75M)
+python -m arranger path/to/melody.mid -o arranged_adaptive.mid
+# Optional rhythm modes: --rhythm compound | bar | adaptive
+
+# 3. Original 5-model EquiHarm Hybrid v2 ensemble (38.96M)
+python scripts/harmonize_equiharm.py --midi path/to/melody.mid
+
+# 4. Fast single-model EquiHarm v2 mode (13 MB checkpoint) / creative sampling / fixed rhythm
+python scripts/harmonize_equiharm.py --midi path/to/melody.mid --fast
+python scripts/harmonize_equiharm.py --midi path/to/melody.mid --temperature 0.8 --seed 7
+python scripts/harmonize_equiharm.py --midi path/to/melody.mid --chords-per-bar 2
+
+# 5. Launch the interactive A/B listening comparison showcase (zero external dependencies)
+python3 -m http.server 8765 --directory demo
+# Open http://localhost:8765/ in your browser
+```
+
+## Benchmarks (Official 2,493-Song Artist-Disjoint Hooktheory TEST)
+
+### Structured Fusion vs. Adaptive & EquiHarm v2 (Unified Timebase Evaluation)
+
+Evaluated under the unified reference timebase and scoring definitions (full study methodology, capacity scaling curves, artist-clustered 95% confidence intervals, and caveats in [`experiments/results/capacity-study/REPORT.md`](experiments/results/capacity-study/REPORT.md); reproduction commands in [`experiments/study/README.md`](experiments/study/README.md)). Note that this TEST split was previously inspected during earlier comparisons and serves as a frozen-configuration re-evaluation rather than an untouched holdout; `EquiHarm-Structured` prioritizes harmony quality over CPU latency.
+
+| Model | Params | Root Acc | Exact26 | Chroma F1 | Actual Change F1 | Actual Change F1 (±2) |
+|---|---:|---:|---:|---:|---:|---:|
+| `Adaptive` (6 networks) | 4.75M | 42.84% | 33.74% | 65.19% | 63.73% | 68.32% |
+| `EquiHarm Hybrid v2` (5 networks) | 38.95M | 44.38% | 34.45% | 65.33% | 58.38% | 65.79% |
+| `EquiHarm-Structured` (single, seed 42) | 3.25M | 44.64% | 34.90% | 65.96% | 63.68% | 68.28% |
+| **`EquiHarm-Structured` (3-seed ensemble)** | **9.74M** | **44.89%** | **35.22%** | **66.13%** | **65.55%** | **69.82%** |
+
+### EquiHarm v2 Architecture Ablations (True Free Generation)
 
 All models are evaluated against exact 16th-note Hooktheory ground truth with **zero teacher forcing**. Full JSON logs live in [`experiments/results/equiharm_test_full/`](experiments/results/equiharm_test_full/).
 
@@ -29,39 +74,19 @@ All models are evaluated against exact 16th-note Hooktheory ground truth with **
 | `Masked-4-Equi-Ens` | 30.01M | 0.4346 | 0.4320 | 0.3981 | 0.3361 | 0.6447 | 0.4098 | 0.6913 | **1.41** | 0.8806 | 0.0808 | **0.7131** |
 | **`Hybrid-M4+ARV2-Equi-Ens`** | 38.96M | **0.4427** | **0.4403** | **0.4058** | **0.3437** | **0.6525** | **0.4186** | 0.6973 | 1.29 | 0.8795 | 0.0757 | **0.7131** |
 
-## Quick Start
-
-```bash
-# Install dependencies
-uv pip install -r requirements.txt
-
-# 1. Harmonize any MIDI melody with the 5-model Hybrid C12-Equivariant Ensemble
-python scripts/harmonize_equiharm.py --midi path/to/melody.mid
-
-# 2. Fast single-model mode (13 MB checkpoint, exact C12-equivariant)
-python scripts/harmonize_equiharm.py --midi path/to/melody.mid --fast
-
-# 3. Creative variation sampling
-python scripts/harmonize_equiharm.py --midi path/to/melody.mid --temperature 0.8 --seed 7
-
-# 4. Fixed harmonic rhythm (e.g., 2 chords per bar)
-python scripts/harmonize_equiharm.py --midi path/to/melody.mid --chords-per-bar 2
-
-# 5. Launch the interactive A/B listening comparison showcase (zero external dependencies)
-python3 -m http.server 8765 --directory demo
-# Open http://localhost:8765/ in your browser
-```
-
 ## Training & Verification
 
 ```bash
-# Verify exact C12 equivariance (< 1e-6 error) and unit/integration tests
-pytest tests/test_harmonizer_v2.py
+# Run the full automated test suite (C12 equivariance, Viterbi, timebase, voicing, MIDI)
+pytest -v
 
 # Train EquiHarm-Masked-V2 or EquiHarm-AR-V2 from scratch on Hooktheory
 python -m harmonizer.train --arch equiharm_masked_v2 --run-name my_masked_v2 \
   --data-path data/Hooktheory.json.gz --d-fiber 128 --n-enc-layers 8 --n-dec-layers 8 \
   --batch-size 24 --grad-accum 2 --epochs 24 --augment-musical --include-harmony-only
+
+# Train EquiHarm-Structured (see experiments/study/README.md for full study reproduction)
+python -m experiments.study.train --arch structured --width 96 --seed 42 --epochs 24
 ```
 
 ## Repository Layout
@@ -70,28 +95,44 @@ python -m harmonizer.train --arch equiharm_masked_v2 --run-name my_masked_v2 \
 harmonizer/
   vocab.py                  26 canonical chord qualities, chroma, inversions/bass, C12 math
   data.py                   16th-note lossless Hooktheory & MIDI pipeline + musical augmentations
+  timebase.py               Compound-meter (6/8) native notated-beat ↔ MIDI quarter-beat clock
   metrics.py                Reference (Root/MajMin/Exact26/ChromaF1/Bass/HR F1) & musicality metrics
   models/
     layers.py               RMSNorm, SwiGLU, RoPE, CircularPitchConv, EquiAxialBlock
     equiharm_ar.py          Exact C12-equivariant Bidirectional Encoder + AR Chord Decoder
     equiharm_masked.py      Exact C12-equivariant Event-Span Masked Bidirectional Harmonizer
+    equiharm_structured.py  Single-pass C12-equivariant model with root & chord-change heads
+    equiharm_ensemble.py    Equal-weight seed ensemble wrapper preserving C12 equivariance
+    equiharm_packed.py      Beat-packed and uniform quarter-clock variants
     equiharm_v2.py          Conformer temporal conv, C12 cross-attention, chroma-soft loss
     bienc_ar.py             Non-equivariant modern Transformer baseline (controlled ablation)
   decoding.py               Batched AR decoding, Beam Search, Masked iterative unmasking
   advanced_decode.py        Root-Marginal Confidence Unmasking, Re-Masking, Hybrid AR+Masked, Viterbi DP
+  structured_decode.py      Global Viterbi path optimizer with relative transition & key priors
   voicing.py                DP minimum-voice-leading piano/bass MIDI renderer
   train.py                  Unified bfloat16/EMA training loop with free-gen validation selection
   eval_advanced.py          Full-split reproducible evaluation driver
   harmonize_cli.py          End-to-end MIDI harmonization engine
   test_equivariance.py      Machine-precision C12 equivariance verifier
+arranger/                   Lightweight CPU Adaptive chord arranger package (see arranger/README.md)
 scripts/
-  harmonize_equiharm.py     One-command production harmonization CLI
-checkpoints/equiharm/       5 slim LFS-tracked champion checkpoints (156 MB total)
+  harmonize_structured.py   EquiHarm-Structured production CLI (recommended)
+  harmonize_equiharm.py     Original EquiHarm Hybrid v2 production CLI
+checkpoints/
+  equiharm-structured/      3-seed EquiHarm-Structured ensemble bundle (LFS-tracked)
+  arranger/                 6-network Adaptive arranger checkpoints (LFS-tracked)
+  equiharm/                 5 original EquiHarm v2 champion checkpoints (LFS-tracked)
 demo/                       Offline interactive A/B audio comparison showcase (Web Audio + Piano Roll)
 docs/EQUIHARM.md            Technical architecture & full benchmark reference
-experiments/results/        Frozen 2,493-song Hooktheory TEST JSON results
-outputs/equiharm_midi/      Harmonized 2-track MIDI outputs for user test melodies
-tests/test_harmonizer_v2.py Automated equivariance, vocabulary, voicing, and MIDI tests
+experiments/
+  study/                    Reproducible capacity scaling & structured fusion study harness
+  results/
+    capacity-study/         Capacity & fusion study report (REPORT.md), plots, and frozen TEST logs
+    equiharm_test_full/     Frozen 2,493-song Hooktheory TEST JSON results (EquiHarm v2 ablations)
+outputs/
+  harmony-study/            8-song × 4-model MIDI comparison outputs & interactive listening page
+  equiharm_midi/            Harmonized 2-track MIDI outputs for user test melodies
+tests/                      Automated equivariance, structured decoding, timebase, voicing & MIDI tests
 ROADMAP.md                  Publication roadmap toward ISMIR 2027 / TISMIR / JOSS
 paper-ismir.md              ISMIR 2027 manuscript draft (EquiHarm)
 paper-joss.md               JOSS software paper draft (EquiHarm)

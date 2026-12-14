@@ -1,0 +1,138 @@
+{
+  "frozen_at": "2026-12-14T08:18:46.094467+00:00",
+  "dataset_sha256": "917b7cd58f5f4e07d6c36acf7bfad958c99ee05472dab3555399141094698e0c",
+  "cases": [
+    {
+      "name": "capacity",
+      "gpu": "1",
+      "module": "evaluate",
+      "checkpoint": "runs/study/masked_d96_s17/selected.pt",
+      "extra": [
+        "--decoding",
+        "advanced",
+        "--steps",
+        "16",
+        "--batch-size",
+        "8"
+      ]
+    },
+    {
+      "name": "structured_single",
+      "gpu": "3",
+      "module": "evaluate",
+      "checkpoint": "runs/study/structured_d96_s42/best.pt",
+      "config": "runs/study/structured_d96_s42/calibration/decoder.json",
+      "extra": [
+        "--batch-size",
+        "8"
+      ]
+    },
+    {
+      "name": "structured_ensemble",
+      "gpu": "2",
+      "module": "evaluate",
+      "checkpoint": "runs/study/structured96_ensemble/best.pt",
+      "config": "runs/study/structured96_ensemble/calibration/decoder.json",
+      "extra": [
+        "--batch-size",
+        "8"
+      ]
+    },
+    {
+      "name": "adaptive",
+      "gpu": "3",
+      "module": "adaptive_baseline",
+      "extra": [
+        "--batch-size",
+        "32"
+      ]
+    },
+    {
+      "name": "equiharm_original",
+      "gpu": "0",
+      "module": "ensemble_baseline",
+      "extra": [
+        "--batch-size",
+        "8"
+      ]
+    }
+  ],
+  "files_sha256": {
+    "harmonizer/__init__.py": "45aab56c86d51cbb2a0518a1d4e7842ca4d1deb62476234f15c8cb190af6f5b4",
+    "harmonizer/advanced_decode.py": "434bed3c6047a220c09c06ec50795649a952b21610aeb6cbd0d977144174505a",
+    "harmonizer/data.py": "98580b037668223f7c102c1c2d9e366ce0c8b2a3c77d3e61b139281d4e535647",
+    "harmonizer/decoding.py": "8964e6d90407a99d8f5528ed8b9ed6c998e906700308e8a187d2c1180394df3b",
+    "harmonizer/eval_advanced.py": "6d914ad8304b204880b83d46d06036c67f9d13299ee953bf994fb617fcaac98c",
+    "harmonizer/harmonize_cli.py": "cc33e3f37c962cc2fb8b8940c674d0bedf7cbf6a07ab7394b7cc6d2d57a4b5b5",
+    "harmonizer/metrics.py": "0bf5e5c296323d9351ac2089836fb6ac85a58a57c0204a3e0d6586240f4f49b8",
+    "harmonizer/models/__init__.py": "ea72f43d892f52be291197299836144549a5de92e12b1b8fc10eb5612e7e21cb",
+    "harmonizer/models/bienc_ar.py": "fb5d2a080b1b955a76397ed4d92fb9f73e9f1627552d89ad741f26a9f5a6deee",
+    "harmonizer/models/equiharm_ar.py": "0f9ed3d50f64a7ebbb935ae8f977856aa6138c5ad3fd03459954ff36a4613df6",
+    "harmonizer/models/equiharm_ensemble.py": "da4d1ceaea9d4934b3332c169dbcc785324510666123d393b1f8c38bde2a19b8",
+    "harmonizer/models/equiharm_masked.py": "eaccd8491d8de86a7d71296f537f63181f9692238db0a0bac4c1060b105d92ea",
+    "harmonizer/models/equiharm_packed.py": "9d00b4fa7f25a4c91d080ea5bc71343279e37b1261225f454d62be301dc4e02a",
+    "harmonizer/models/equiharm_structured.py": "b5c7ef50004d38a0b107322466e3dbcbf27b3f793b991efe12f34b29d4c4161b",
+    "harmonizer/models/equiharm_v2.py": "da3c9dcdb0de1170a8d82c7ccbd029b107a8ddb25922c27857adde2213f4d540",
+    "harmonizer/models/layers.py": "02547e57ee9f7e17dbc3be34bdb1af530197792043ee83f84e6cd23190646743",
+    "harmonizer/structured_decode.py": "da9acf8415dc6e07b1dbdc0c4d96c08a145baf88b06e26383c55bbbaed144442",
+    "harmonizer/test_equivariance.py": "97690d52870ff4c1726c3796a8d28c8bdb27dbbf3bb90f192f9425ca750dcbd5",
+    "harmonizer/timebase.py": "445a1a6eb310333992cd01491594803d19b9d167f58ab7c2ce14d10a6b61a76a",
+    "harmonizer/train.py": "e624484c038b4a9bdac278ec5b6a07608cb85078377c98ddd014ce153d9ce079",
+    "harmonizer/vocab.py": "f5f2a4528a64970bb0b4dd8f2bb079826bffd4ca6a65d6bc2bac6d26d76373cd",
+    "harmonizer/voicing.py": "9ec00cadc0bea8b0b1610c934723ae193aed924a295936bbebfdd347b5eb5938",
+    "experiments/study/__init__.py": "6dc8200dae2a20f17145ec1314f4c0bc53dadc504ee751b13dae2091e3222745",
+    "experiments/study/adaptive_baseline.py": "9e443a053a5a1b93be1f9ed7617c60889e1e43174afa836b73deaab860265a54",
+    "experiments/study/capacity_compare.py": "afbcbc1425682b6e2b056f6ebba8c71d4bda5b286679aaf9dcf3860723a5b487",
+    "experiments/study/capacity_eval.py": "4ce46f48ffc45675f726a9462b68ac58bf3d4e186824c5fedc7df7a1938a7002",
+    "experiments/study/check_audio.py": "66f795f45a0e02846ea70319c09a428820253d9b38dbb09a63b17003ca4d85dd",
+    "experiments/study/compare.py": "d00bec73aaf4843eb31eff332eb9433321bd54b89949895325549b0397d836ba",
+    "experiments/study/data.py": "9a1205ff39bff4552fa3fcd9292e10f3e3d1a6cf720b7bab39ca1d14fe9151d2",
+    "experiments/study/ensemble.py": "22a1fcfffecbacd4d6171a4edaf20fe0ec6fa7c7e8fb022ae0eb8d3844135a21",
+    "experiments/study/ensemble_baseline.py": "016f29c9971e5b14f3a5ded584e725fa693558886106c0c5acfeaabed6f1af8b",
+    "experiments/study/evaluate.py": "d01e98fe5929c09f52fa263d142784ca9faaeb223128f9003b63469f5b6a09ac",
+    "experiments/study/export.py": "ddef2a7346ae19ef0669345d509f6f9710327f23a75b746272fe0ceb0ad9c13a",
+    "experiments/study/follow.py": "81025d1150eadd2237f49f585cdda1961d9e4a8ea6c5503a34c63fab1c5024af",
+    "experiments/study/listen.py": "6c303463c2079147af0a1b1eb9ea8f905071d236c0c914661a5a92321e0ec1da",
+    "experiments/study/metrics.py": "0f777782c69830497a57f0f4b7b9a5705a1c8b4be19996939e3e9e83b48ed903",
+    "experiments/study/postprocess.py": "3cd1d31416abe8cf6a26eed74c50f634cda0beda21455e7929d5728990a3fe60",
+    "experiments/study/profile.py": "38c8637689604095583e889e1ad9c4b67155305141c3cd88ce58fb59e5681ffe",
+    "experiments/study/qualitative.py": "ef51705c50568232bb38ede022b46f4cf93883917eef36b48c77166ca3fb2dd4",
+    "experiments/study/quarter.py": "a09391eb1b81efcab5bfc68ea5e45279fecf08b122505575ae19a618400ad509",
+    "experiments/study/refresh_metrics.py": "46f3e6c6d00f36851f6954927932dadbd72b6aae2d015ea9408a3ad3704f542c",
+    "experiments/study/render.py": "363fa3dbbe01d8ddd4ae27feb9f17ee7b56bba9c05df26e2d0ab7a2d30a9569f",
+    "experiments/study/stress.py": "1686a6207e0eab6c9cc6eb9019fa2151de821e5e64c9d7fc0b144d056954e77a",
+    "experiments/study/summarize.py": "80fb09ed53c140f4212407461af50fac5f3e531965174c17dd32110ffb402880",
+    "experiments/study/train.py": "a91563c71d7595fbecc88b61fd84dbf77b709bc9ba3a5532ad5d894c4b070078",
+    "experiments/study/tune.py": "1588d02c0c3d949f33ca13e35fc09b44e6ac9607ad3f3e2dc2dd5ef4fff3e45a",
+    "experiments/study/worker.py": "55d82d72e196c7babf66067e411cc4e306bfc38ce6923fa7ac727a61e0bbb13c",
+    "cache/study/adaptive_baseline/arranger/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "cache/study/adaptive_baseline/arranger/__main__.py": "39cd67db607cfdcb9c154cd728160223fd1068fdfd1d1350a380f4b7ab6ba448",
+    "cache/study/adaptive_baseline/arranger/attention.py": "ccf0eb607a066020b477ec6dbee0caf6c9d9ae6b67b6b6e2f421b62350170e48",
+    "cache/study/adaptive_baseline/arranger/contour.py": "9f358e76763684929bd517616b72d1d01042c452cdf994862983db8fa9c586ec",
+    "cache/study/adaptive_baseline/arranger/cyclic.py": "6a86e3b11c9b25841256d42b24032a321a2770d5fb4d56379cd75932fe20615d",
+    "cache/study/adaptive_baseline/arranger/data.py": "b11c66ed0a919322c73f1d7b14360742e2b934d70cd85c6558979f9771294088",
+    "cache/study/adaptive_baseline/arranger/decode.py": "81d130e1b20c49e199e765f4670839f2eef9da316584dfb75d74e7c851bc0999",
+    "cache/study/adaptive_baseline/arranger/hybrid.py": "822af08298f6ee47798f9b45ded9a5d2417d12fc922a927fa29790503a109ac8",
+    "cache/study/adaptive_baseline/arranger/midi.py": "f9f0e90d2af4a49523914789e181897277dea9667aac699b5ad2d576d7b98809",
+    "cache/study/adaptive_baseline/arranger/model.py": "f51f1df63c48b0af227561da87ca465da4f6814ae995ba3a0d71dc4be7a3d1f4",
+    "cache/study/adaptive_baseline/arranger/pulse.py": "880a5572027a63bdb67cc7a0c292ba6652ad46701391a158e1d9138d4873e5f5",
+    "cache/study/adaptive_baseline/checkpoints/arranger/contour.pt": "1303f53ca82db74556f5aeb1c9927b43e5b9f711e1cd49b53752c5b352dec9b4",
+    "cache/study/adaptive_baseline/checkpoints/arranger/cycle.pt": "86d8edd05dc7230073c314d14f33ddbbcb84b9a7ce1c9d684b03e25cd75616e9",
+    "cache/study/adaptive_baseline/checkpoints/arranger/hybrid.pt": "5e96fa90394fbd758926522987b6507297a4dc9a1b649a0828f17d1df9650e71",
+    "cache/study/adaptive_baseline/checkpoints/arranger/melody.pt": "dfe9c1b5fed18f9cb24d02d7c52f0191bec237d5aba58a2dccf5dcf873cf9d45",
+    "cache/study/adaptive_baseline/checkpoints/arranger/phrase.pt": "14508ab3711d04768bfc5478ce004d9c211e2ba40a3ab60c1f56d83666e5dbe1",
+    "cache/study/adaptive_baseline/checkpoints/arranger/temporal.pt": "faebee1cabdb0115d562985530d6f9137ac91cac7b08151af35c7794d7d8df01",
+    "checkpoints/equiharm/equiharm_ar_v2_d128.pt": "3f5a2c7b11d37aa67840a02bb2433752e8a870e589c1ebfb748082d00269f666",
+    "checkpoints/equiharm/equiharm_masked_v1_d96.pt": "fed5aa0b7adb9a72de226fbdfdc3b53232d19990f4ca247883e0962c7bbaa808",
+    "checkpoints/equiharm/equiharm_masked_v2_aug_d128.pt": "1573f18e9a8f748ae1badac820eff744224c68aee6d282a1f48c346d0b7df3ea",
+    "checkpoints/equiharm/equiharm_masked_v2_d128.pt": "2d0e6d90f21a730f71adc2e93838400cbee6885e5a48157cd9792c82e8ac8ad6",
+    "checkpoints/equiharm/equiharm_masked_v2_wide_d160.pt": "93951d16f87935a6c5ef75df8e7cf1b5a8a85a52255de28c4c5b2f0a978b2418",
+    "runs/study/masked_d96_s17/selected.pt": "262c5fb058eb2a29b4c3687a1fd2a7d4c376b7e531adc8a45a15e92f15aca0dd",
+    "runs/study/structured_d96_s42/best.pt": "19b3e9c07c76e34d01efe9d9667b83e8b7be67aa86cee535f89c00ee336fd1aa",
+    "runs/study/structured_d96_s42/calibration/decoder.json": "b50082263bfd5e3e291fb0be4c1d063c1fdee567e5eb2726f73996267f7609ba",
+    "runs/study/structured96_ensemble/best.pt": "7969117d073da4564e000a9dc6d3459181b458560716bab04c1d46fc2763cb76",
+    "runs/study/structured96_ensemble/calibration/decoder.json": "b2ccff72b6e901c732b44fa71fe250a57aeda77a744d8fca5bd3becdd302376f"
+  },
+  "selection": "Capacity: width96 highest mean VALID score of repeated widths; seed17 highest VALID within width. Width256 single-seed marginal gain does not change cost/quality recommendation; no statistical claim of inferiority. Structured: fixed equal ensemble highest full VALID score. Include best single seed42 as predeclared ablation. No TEST-driven retuning.",
+  "test_caveat": "Same official TEST previously examined in earlier Adaptive comparison; not a newly untouched holdout."
+}

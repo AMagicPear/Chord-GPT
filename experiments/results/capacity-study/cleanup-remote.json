@@ -1,0 +1,17 @@
+{
+  "removed_files": 287,
+  "removed_bytes": 3761099010,
+  "preserved_original_checkpoints": [
+    "equiharm_ar_v2_d128.pt",
+    "equiharm_masked_v1_d96.pt",
+    "equiharm_masked_v2_aug_d128.pt",
+    "equiharm_masked_v2_d128.pt",
+    "equiharm_masked_v2_wide_d160.pt"
+  ],
+  "final_bundles": [
+    "checkpoints/equiharm-capacity",
+    "checkpoints/equiharm-structured"
+  ],
+  "frozen_hashes_verified_before_cleanup": true,
+  "duplicate_run_json_removed": 266
+}

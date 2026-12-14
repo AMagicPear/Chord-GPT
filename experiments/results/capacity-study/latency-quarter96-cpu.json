@@ -1,0 +1,58 @@
+{
+  "device": "CPU",
+  "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+  "processor": "arm",
+  "measured_at_utc": "2026-12-14T06:17:14.859022+00:00",
+  "torch": "2.15.0",
+  "threads": 4,
+  "batch_size": 1,
+  "repeats": 3,
+  "protocol": "Resident weights, one warmup. Generation including sequence decoding and bass; excluding weights, MIDI IO, feature construction and audio/MIDI rendering. Same input files; each model retains its deployment clock.",
+  "rows": [
+    {
+      "midi": "data/\u73e0\u7389.mid",
+      "model": "structured",
+      "n_params": 1759432,
+      "quarters": 48.0,
+      "native_frames": 384,
+      "legacy_frames": 192,
+      "seconds": [
+        0.07789037499969709,
+        0.07832670800053165,
+        0.07755695800005924
+      ],
+      "median_seconds": 0.07789037499969709,
+      "p90_seconds": 0.07823944140036473
+    },
+    {
+      "midi": "data/F.mid",
+      "model": "structured",
+      "n_params": 1759432,
+      "quarters": 64.0,
+      "native_frames": 256,
+      "legacy_frames": 256,
+      "seconds": [
+        0.10231066699998337,
+        0.10520237499986251,
+        0.0989095000004454
+      ],
+      "median_seconds": 0.10231066699998337,
+      "p90_seconds": 0.10462403339988668
+    },
+    {
+      "midi": "data/hate.mid",
+      "model": "structured",
+      "n_params": 1759432,
+      "quarters": 16.0,
+      "native_frames": 64,
+      "legacy_frames": 64,
+      "seconds": [
+        0.03918758299914771,
+        0.04045362500073679,
+        0.03856762499890465
+      ],
+      "median_seconds": 0.03918758299914771,
+      "p90_seconds": 0.040200416600418974
+    }
+  ]
+}

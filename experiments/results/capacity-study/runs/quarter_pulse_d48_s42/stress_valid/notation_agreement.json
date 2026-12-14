@@ -1,0 +1,29 @@
+{
+  "split": "valid",
+  "n_songs": 96,
+  "checkpoint": "runs/study/quarter_pulse_d48_s42/best.pt",
+  "decoder": {
+    "change_weight": 2.0,
+    "change_bias": 0.0,
+    "transition_weight": 0.5,
+    "melody_weight": 0.3,
+    "key_weight": 0.0,
+    "pooled_key_weight": 0.0,
+    "top_k": 6,
+    "reattack_threshold": 0.7
+  },
+  "variants": {
+    "transferred_6_8": {
+      "frames": 27652,
+      "exact_agreement": 0.7174887892376681,
+      "root_agreement": 0.7362939389555909,
+      "change_agreement_f1_tol2": 0.7602441150828247
+    },
+    "rebarred_6_8_common_clock": {
+      "frames": 27652,
+      "exact_agreement": 0.7891653406625199,
+      "root_agreement": 0.7992188630117171,
+      "change_agreement_f1_tol2": 0.7773478719662329
+    }
+  }
+}

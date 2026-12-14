@@ -1,0 +1,14 @@
+{
+  "removed_root": "cache/study",
+  "removed_file_count": 1597,
+  "removed_bytes": 63534379,
+  "preserved": [
+    "data",
+    "checkpoints/equiharm",
+    "checkpoints/equiharm-capacity",
+    "checkpoints/equiharm-structured",
+    "experiments/results/capacity-study",
+    "outputs/harmony-study"
+  ],
+  "note": "Removed generated previews, temporary npm dependencies, profiling logs and extracted Adaptive cache; the original Adaptive ZIP remains untouched."
+}
