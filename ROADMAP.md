@@ -17,7 +17,7 @@
 ## Completed Milestones (Stages 0–3: DONE as of Dec 2026)
 
 ### Stage 0 — Rigorous Full-Test Benchmark [DONE]
-- [x] Official artist-disjoint Hooktheory split verified (0 artist overlap, 0 song overlap across 20,969 TRAIN / 1,957 VALID / 2,493 TEST).
+- [x] Artist-disjoint Hooktheory split verified (0 artist overlap, 0 song overlap across 20,969 TRAIN / 1,957 VALID / 2,493 TEST).
 - [x] Unified 16th-note evaluation suite (`harmonizer/metrics.py`): true free generation (zero teacher forcing), frame & song-macro Root / MajMin / Exact26 / Chroma F1 / Bass-Inversion / Harmonic Rhythm F1, plus Yeh et al. (ISMIR 2021) musicality metrics (CTnCTR, PCS, MCTD, CHE, CC, CTD, root-motion JSD1/JSD2) and neural key-detection accuracy.
 - [x] Full 2,493-song TEST evaluation of legacy `Chord-GPT v1` (both K-S detected key `0.2698` Root and Oracle GT key `0.3368` Root) archived in `experiments/results/equiharm_test_full/`.
 

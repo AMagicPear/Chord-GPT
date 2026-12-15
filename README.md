@@ -4,7 +4,7 @@
 
 ![EquiHarm Exact C12-Equivariant Architecture](docs/paper/figures/fig_architecture.png)
 
-Trained strictly on the official artist-disjoint Hooktheory split (`data/Hooktheory.json.gz`, 20,969 train / 1,957 valid / 2,493 test), **EquiHarm** harmonizes arbitrary MIDI melodies without any external key detector, supporting full 16th-note melody precision, 26 canonical chord qualities, chord inversions / bass lines, arbitrary time signatures (4/4, 3/4, 6/8, 6/4, 5/4, 12/8, …), and DP minimum-voice-leading MIDI rendering.
+Trained strictly on the artist-disjoint Hooktheory split (`data/Hooktheory.json.gz`, 20,969 train / 1,957 valid / 2,493 test), **EquiHarm** harmonizes arbitrary MIDI melodies without any external key detector, supporting full 16th-note melody precision, 26 canonical chord qualities, chord inversions / bass lines, arbitrary time signatures (4/4, 3/4, 6/8, 6/4, 5/4, 12/8, …), and DP minimum-voice-leading MIDI rendering.
 
 This repository provides two primary production harmonizers alongside the original 5-model EquiHarm v2 ensemble:
 
@@ -45,7 +45,7 @@ python3 -m http.server 8765 --directory docs
 # Open http://localhost:8765/ (report + embedded demo) or http://localhost:8765/demo/ (standalone demo)
 ```
 
-## Benchmarks (Official 2,493-Song Artist-Disjoint Hooktheory TEST)
+## Benchmarks (2,493-Song Artist-Disjoint Hooktheory TEST)
 
 ### Structured Fusion vs. Adaptive & EquiHarm v2 (Unified Timebase Evaluation)
 

@@ -5,54 +5,74 @@
   \providecommand{\doi}[1]{doi: #1}\else
   \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
 
-\bibitem[Chang et~al.(2022)Chang, Zhang, Jiang, Liu, and Freeman]{chang2022maskgit}
+\bibitem[Chang et~al.(2022)Chang, Zhang, Jiang, Liu, and
+  Freeman]{chang2022maskgit}
 Huiwen Chang, Han Zhang, Lu~Jiang, Ce~Liu, and William~T. Freeman.
 \newblock {MaskGIT}: Masked generative image transformer.
-\newblock In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)}, pages 11315--11325, 2022.
+\newblock In \emph{Proceedings of the IEEE/CVF Conference on Computer Vision
+  and Pattern Recognition (CVPR)}, pages 11315--11325, 2022.
 
 \bibitem[Chen et~al.(2021)Chen, Lee, Chen, and Wang]{chen2021surprisal}
 Yi-Wei Chen, Hung-Shin Lee, Yen-Hsing Chen, and Hsin-Min Wang.
-\newblock {SurpriseNet}: Melody harmonization conditioning on user-controlled surprise contours.
-\newblock In \emph{Proceedings of the 22nd International Society for Music Information Retrieval Conference (ISMIR)}, 2021.
+\newblock {SurpriseNet}: Melody harmonization conditioning on user-controlled
+  surprise contours.
+\newblock In \emph{Proceedings of the 22nd International Society for Music
+  Information Retrieval Conference (ISMIR)}, 2021.
 
 \bibitem[Cohen and Welling(2016)]{cohen2016group}
 Taco Cohen and Max Welling.
 \newblock Group equivariant convolutional networks.
-\newblock In \emph{Proceedings of the 33rd International Conference on Machine Learning (ICML)}, pages 2990--2999, 2016.
+\newblock In \emph{Proceedings of the 33rd International Conference on Machine
+  Learning (ICML)}, pages 2990--2999, 2016.
 
-\bibitem[Donahue et~al.(2022)Donahue, Thickstun, and Liang]{donahue2022sheetsage}
+\bibitem[Donahue et~al.(2022)Donahue, Thickstun, and
+  Liang]{donahue2022sheetsage}
 Chris Donahue, John Thickstun, and Percy Liang.
 \newblock Melody transcription via generative pre-training.
-\newblock In \emph{Proceedings of the 23rd International Society for Music Information Retrieval Conference (ISMIR)}, 2022.
+\newblock In \emph{Proceedings of the 23rd International Society for Music
+  Information Retrieval Conference (ISMIR)}, 2022.
 
-\bibitem[Gulati et~al.(2020)Gulati, Qin, Chiu, Parmar, Zhang, Yu, Han, Wang, Zhang, Wu, and Pang]{gulati2020conformer}
-Anmol Gulati, James Qin, Chung-Cheng Chiu, Niki Parmar, Yu~Zhang, Jiahui Yu, Wei Han, Shibo Wang, Zhengdong Zhang, Yonghui Wu, and Ruoming Pang.
+\bibitem[Gulati et~al.(2020)Gulati, Qin, Chiu, Parmar, Zhang, Yu, Han, Wang,
+  Zhang, Wu, and Pang]{gulati2020conformer}
+Anmol Gulati, James Qin, Chung-Cheng Chiu, Niki Parmar, Yu~Zhang, Jiahui Yu,
+  Wei Han, Shibo Wang, Zhengdong Zhang, Yonghui Wu, and Ruoming Pang.
 \newblock Conformer: Convolution-augmented transformer for speech recognition.
 \newblock In \emph{Proceedings of Interspeech}, pages 5036--5040, 2020.
 
 \bibitem[Karystinaios and Widmer(2023)]{karystinaios2023chordgnn}
 Emmanouil Karystinaios and Gerhard Widmer.
-\newblock Roman numeral analysis with graph neural networks: On set-to-sequence modeling from symbolic scores.
-\newblock In \emph{Proceedings of the 24th International Society for Music Information Retrieval Conference (ISMIR)}, 2023.
+\newblock Roman numeral analysis with graph neural networks: On set-to-sequence
+  modeling from symbolic scores.
+\newblock In \emph{Proceedings of the 24th International Society for Music
+  Information Retrieval Conference (ISMIR)}, 2023.
 
 \bibitem[Krumhansl and Kessler(1982)]{krumhansl1982tonal}
 Carol~L. Krumhansl and Edward~J. Kessler.
-\newblock Tracing the dynamic changes in perceived tonal organization in a spatial representation of musical keys.
-\newblock \emph{Psychological Review}, 89\penalty0 (4):\penalty0 334--368, 1982.
+\newblock Tracing the dynamic changes in perceived tonal organization in a
+  spatial representation of musical keys.
+\newblock \emph{Psychological Review}, 89\penalty0 (4):\penalty0 334--368,
+  1982.
 
 \bibitem[Rhyu et~al.(2020)Rhyu, Choi, Kim, and Lee]{rhyu2020generating}
 Seungyeon Rhyu, Hyeonseok Choi, Sarah Kim, and Kyogu Lee.
-\newblock Translating melody to chord: Structured and flexible harmonization of melody with variational autoencoders.
-\newblock In \emph{Proceedings of the 21st International Society for Music Information Retrieval Conference (ISMIR)}, 2020.
+\newblock Translating melody to chord: Structured and flexible harmonization of
+  melody with variational autoencoders.
+\newblock In \emph{Proceedings of the 21st International Society for Music
+  Information Retrieval Conference (ISMIR)}, 2020.
 
 \bibitem[Su et~al.(2024)Su, Ahmed, Lu, Pan, Bo, and Liu]{su2024roformer}
 Jianlin Su, Murtadha Ahmed, Yu~Lu, Shengfeng Pan, Wen Bo, and Yunfeng Liu.
 \newblock {RoFormer}: Enhanced transformer with rotary position embedding.
 \newblock \emph{Neurocomputing}, 568:\penalty0 127063, 2024.
 
-\bibitem[Yeh et~al.(2021)Yeh, Hsiao, Fukayama, Kitahara, Genchel, Liu, Dong, Chen, Leong, and Yang]{yeh2021mtharmonizer}
-Yi-Chiao Yeh, Wen-Yi Hsiao, Satoru Fukayama, Tetsuro Kitahara, Benjamin Genchel, Hao-Min Liu, Hao-Wen Dong, Yian Chen, Terence Leong, and Yi-Hsuan Yang.
-\newblock Automatic melody harmonization with triad chords: A comparative study.
-\newblock \emph{Journal of New Music Research}, 50\penalty0 (1):\penalty0 37--51, 2021.
+\bibitem[Yeh et~al.(2021)Yeh, Hsiao, Fukayama, Kitahara, Genchel, Liu, Dong,
+  Chen, Leong, and Yang]{yeh2021mtharmonizer}
+Yi-Chiao Yeh, Wen-Yi Hsiao, Satoru Fukayama, Tetsuro Kitahara, Benjamin
+  Genchel, Hao-Min Liu, Hao-Wen Dong, Yian Chen, Terence Leong, and Yi-Hsuan
+  Yang.
+\newblock Automatic melody harmonization with triad chords: A comparative
+  study.
+\newblock \emph{Journal of New Music Research}, 50\penalty0 (1):\penalty0
+  37--51, 2021.
 
 \end{thebibliography}

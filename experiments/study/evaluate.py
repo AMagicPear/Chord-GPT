@@ -1,4 +1,4 @@
-"""Evaluate a frozen model/settings on one official split, with common metrics."""
+"""Evaluate a frozen model/settings on one Hooktheory split, with common metrics."""
 import argparse
 import gzip
 import json

@@ -1,7 +1,7 @@
 # 参数规模与结构化解码实验
 
 远程机器：`ssh mkt26`。工作区：`/data/lishen/projects/chord-harmony-study`。
-训练与调参使用官方 TRAIN / VALID；配置冻结后才评测 TEST。
+训练与调参使用 Hooktheory TRAIN / VALID；配置冻结后才评测 TEST。
 完整实验约束见 [PROTOCOL.md](PROTOCOL.md)。
 两项研究已完成，最终选择与限制集中在 [研究报告](../results/capacity-study/REPORT.md)。
 

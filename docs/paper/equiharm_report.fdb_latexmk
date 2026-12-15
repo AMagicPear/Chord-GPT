@@ -1,14 +1,14 @@
 # Fdb version 4
-["bibtex equiharm_report"] 1797299383.00505 "equiharm_report.aux" "equiharm_report.bbl" "equiharm_report" 1797299688.09094 0
+["bibtex equiharm_report"] 1797323620.23362 "equiharm_report.aux" "equiharm_report.bbl" "equiharm_report" 1797323626.25678 0
   "./references.bib" 1797294827.00733 3522 c41e969c1a1f0567c3e60fa38ef90c6b ""
   "/usr/local/texlive/2026/texmf-dist/bibtex/bst/natbib/plainnat.bst" 1233624470 26816 ffe5423d2019860bad9f54bc402fac15 ""
-  "equiharm_report.aux" 1797299687.77382 11397 005e38bc7898a50fd9e28d8ba0f066e2 "pdflatex"
+  "equiharm_report.aux" 1797323625.92618 11471 b7bdeb471c3cdd998c279ea20502443c "pdflatex"
   (generated)
   "equiharm_report.bbl"
   "equiharm_report.blg"
   (rewritten before read)
-["pdflatex"] 1797299686.97822 "/Users/amagicpear/projects/Chord-GPT/docs/paper/equiharm_report.tex" "equiharm_report.pdf" "equiharm_report" 1797299688.09112 0
-  "/Users/amagicpear/projects/Chord-GPT/docs/paper/equiharm_report.tex" 1797299380.53504 37377 625f4a08cb8362ab055eea47dd25f941 ""
+["pdflatex"] 1797323625.04737 "/Users/amagicpear/projects/Chord-GPT/docs/paper/equiharm_report.tex" "equiharm_report.pdf" "equiharm_report" 1797323626.25697 0
+  "/Users/amagicpear/projects/Chord-GPT/docs/paper/equiharm_report.tex" 1797323565.03555 37561 a1854db03d32e91d6605576274f15bd0 ""
   "/usr/local/texlive/2026/texmf-dist/fonts/enc/dvips/base/8r.enc" 1165713224 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
   "/usr/local/texlive/2026/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc" 1136849721 2971 def0b6c1f0b107b3b936def894055589 ""
   "/usr/local/texlive/2026/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
@@ -155,12 +155,12 @@
   "/usr/local/texlive/2026/texmf-var/web2c/pdftex/pdflatex.fmt" 1775571508 3636772 39ca996f65935bff3806a2d3ec6198b6 ""
   "/usr/local/texlive/2026/texmf.cnf" 1774209515 577 648cd9f92f9c0eac486f4c71c85cfbbe ""
   "arxiv.sty" 1797296843.00237 5816 d436a6477c4e827aa18a12ff3af6f10c ""
-  "equiharm_report.aux" 1797299687.77382 11397 005e38bc7898a50fd9e28d8ba0f066e2 "pdflatex"
-  "equiharm_report.bbl" 1797299383.09653 3706 8bd26f090ee2ce94296ad98eb37c76ae "bibtex equiharm_report"
-  "equiharm_report.out" 1797299687.77513 5985 70d4699570ce5f778e6cfc2b31452e1b "pdflatex"
-  "equiharm_report.tex" 1797299380.53504 37377 625f4a08cb8362ab055eea47dd25f941 ""
+  "equiharm_report.aux" 1797323625.92618 11471 b7bdeb471c3cdd998c279ea20502443c "pdflatex"
+  "equiharm_report.bbl" 1797323620.36379 3746 4ada1ace5b0efce0ccf18169ec61e657 "bibtex equiharm_report"
+  "equiharm_report.out" 1797323625.92751 5985 70d4699570ce5f778e6cfc2b31452e1b "pdflatex"
+  "equiharm_report.tex" 1797323565.03555 37561 a1854db03d32e91d6605576274f15bd0 ""
   "figures/fig_architecture.pdf" 1797295832.44727 58009 3765d74b663a9d167309131bb90ac78c ""
-  "figures/fig_capacity_scaling.pdf" 1797299686.51471 41033 2c201a4e4973bd399086797e30bfad60 ""
+  "figures/fig_capacity_scaling.pdf" 1797299753.02946 41033 2c201a4e4973bd399086797e30bfad60 ""
   "figures/fig_efficiency_pareto.pdf" 1797295836.45432 32618 360adba315545d85a3350df160e5c903 ""
   "figures/fig_perceptual_divergence.pdf" 1797295844.78419 26863 eecbd7edbf184ca91d62ad675cedc8d1 ""
   (generated)

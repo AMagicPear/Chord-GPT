@@ -64,11 +64,11 @@ SONGS_META: list[dict[str, Any]] = [
         "id": "nansan",
         "stem": "我去看看南三装修得怎么样了",
         "title": "我去看看南三装修得怎么样了",
-        "subtitle": "4/4 拍 · C 小调 · 小调属和弦终止",
+        "subtitle": "4/4 拍 · C 小调 · 作者原创哼唱（绝对未见旋律测试）",
         "key": "C minor",
         "meter": "4/4",
         "default_bpm": 115,
-        "highlight": "C 小调短句，收束于属和弦 G。对比融合版与 Adaptive 在小调导音与终止式张力上的处理。",
+        "highlight": "作者某天随口哼出的原创 C 小调旋律，专门用来测试绝对未在数据集中见过的旋律。收束于属和弦 G，可对比各版本在小调导音与终止式张力上的处理。",
     },
     {
         "id": "dianse",

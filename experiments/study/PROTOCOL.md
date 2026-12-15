@@ -147,7 +147,7 @@ in the exported bundle; never describe it as a single 3.25M-parameter network.
 
 ## Evaluation discipline
 
-Use the supplied official TRAIN / VALID / TEST splits. TEST is opened only once
+Use the supplied Hooktheory TRAIN / VALID / TEST splits. TEST is opened only once
 configurations and decoder settings are frozen. This is the same TEST examined
 in the earlier Adaptive comparison, not a newly untouched holdout. Include
 root/exact/chroma/bass and actual adjacent-label boundary F1 (exact and ±2 native
