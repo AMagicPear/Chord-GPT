@@ -146,13 +146,13 @@ paper-joss.md               JOSS software paper draft (EquiHarm)
 ## Citation
 
 ```bibtex
-@software{shen_equiharm_2026,
-  author    = {Li Shen},
-  title     = {{EquiHarm}: Exact C12-Equivariant Full-Context Melody Harmonization},
-  year      = {2026},
-  version   = {2.0.0},
-  url       = {https://github.com/AMagicPear/Chord-GPT},
-  license   = {MIT}
+@techreport{shen2026equiharm,
+  title       = {{EquiHarm}: Exact $C_{12}$-Equivariant Full-Context
+                 Melody Harmonization},
+  author      = {Shen, Li},
+  institution = {Soochow University},
+  year        = {2026},
+  url         = {https://github.com/AMagicPear/Chord-GPT}
 }
 ```
 
