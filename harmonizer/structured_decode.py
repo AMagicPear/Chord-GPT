@@ -1,16 +1,16 @@
 """Global Viterbi decoding for EquiHarm-Structured models.
 
 Role: Production sequence decoder for ``EquiHarmStructured`` and
-``EquiHarmStructuredEnsemble`` (called by ``scripts/harmonize_structured.py``
-and ``experiments/study/``).
+``EquiHarmStructuredEnsemble`` (highest aggregate objective metrics; called by
+``scripts/harmonize_structured.py`` and ``experiments/study/``).
 
 How the three decoding modules in ``harmonizer/`` relate:
   - ``structured_decode.py`` (this file): single-pass emissions + explicit
     Bernoulli change-head Viterbi DP + optional TRAIN-fitted transition/key priors.
+  - ``advanced_decode.py``: ``EquiHarm Hybrid v2`` multi-step root-marginal
+    unmasking, confidence-guided re-masking, and Masked+AR fusion (best listening).
   - ``decoding.py``: core AR greedy/sampling, AR beam search, basic masked
     unmasking, and shared bass-prediction helpers (``_predict_bass_from_model``).
-  - ``advanced_decode.py``: EquiHarm v2 multi-step root-marginal unmasking,
-    confidence-guided re-masking, and Hybrid Masked+AR ensemble fusion.
 """
 
 from __future__ import annotations

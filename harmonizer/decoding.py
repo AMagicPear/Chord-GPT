@@ -1,15 +1,15 @@
 """Core AR / Masked decoding, Beam Search, and shared bass-prediction helpers.
 
-Role: Shared decoding primitives and EquiHarm v1/v2 AR & basic masked decoders.
+Role: Shared decoding primitives and base AR / MaskGIT decoders.
 
 How the three decoding modules in ``harmonizer/`` relate:
-  - ``structured_decode.py``: recommended single-pass Viterbi decoder for
-    ``EquiHarm-Structured`` models.
+  - ``advanced_decode.py``: ``EquiHarm Hybrid v2`` multi-step root-marginal
+    unmasking, confidence-guided re-masking, and Masked+AR fusion (best listening).
+  - ``structured_decode.py``: ``EquiHarm-Structured`` single-pass global Viterbi
+    decoder with explicit change probabilities (highest objective metrics).
   - ``decoding.py`` (this file): batched AR greedy/sampling, AR beam search,
     basic MaskGIT unmasking, leave-one-event-out masked scoring, and shared
     conditional bass helper (``_predict_bass_from_model``).
-  - ``advanced_decode.py``: EquiHarm v2 root-marginal unmasking, confidence-guided
-    re-masking, and Hybrid Masked+AR ensemble fusion.
 """
 
 from __future__ import annotations

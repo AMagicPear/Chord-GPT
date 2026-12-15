@@ -51,15 +51,15 @@ On the complete **2,493-song artist-disjoint Hooktheory test split** under true 
 # Usage
 
 ```bash
-# Recommended: EquiHarm-Structured 3-seed ensemble (9.74M, single-pass + Viterbi)
-python scripts/harmonize_structured.py examples/second_melody.mid --output arranged_structured.mid
-
-# Lightweight CPU mode (~10–20 ms per song): Adaptive arranger (4.75M)
-python -m arranger examples/second_melody.mid -o arranged_adaptive.mid
-
-# Original 5-model Hybrid C12-Equivariant v2 Ensemble (38.96M) or fast single-model mode
+# Best perceived listening quality & chord-locking: EquiHarm Hybrid v2 (38.96M)
 python scripts/harmonize_equiharm.py --midi examples/second_melody.mid
 python scripts/harmonize_equiharm.py --midi examples/second_melody.mid --fast
+
+# Highest aggregate objective metrics: EquiHarm-Structured 3-seed ensemble (9.74M)
+python scripts/harmonize_structured.py examples/second_melody.mid --output arranged_structured.mid
+
+# Real-time CPU mode (~10–20 ms per song): Adaptive arranger (4.75M)
+python -m arranger examples/second_melody.mid -o arranged_adaptive.mid
 
 # Launch the offline report + interactive A/B audio comparison showcase
 python3 -m http.server 8765 --directory docs

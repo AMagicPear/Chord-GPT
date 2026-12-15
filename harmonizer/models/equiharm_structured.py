@@ -1,6 +1,8 @@
 """EquiHarm-Structured: single-pass C12-equivariant harmonizer with explicit change modeling.
 
-Role: Recommended production model (see ``scripts/harmonize_structured.py``).
+Role: Production model achieving the highest aggregate objective metrics
+(see ``scripts/harmonize_structured.py``; for best blind-listening quality and
+chord-locking reharmonization, see ``EquiHarm Hybrid v2`` in ``equiharm_v2.py``).
 
 At inference time, the neural network sees only the melody: a single fully-masked
 decoder pass produces frame-level chord emissions (313 classes = 12 roots x 26

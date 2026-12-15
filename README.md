@@ -6,11 +6,11 @@
 
 Trained strictly on the artist-disjoint Hooktheory split (`data/Hooktheory.json.gz`, 20,969 train / 1,957 valid / 2,493 test), **EquiHarm** harmonizes arbitrary MIDI melodies without any external key detector, supporting full 16th-note melody precision, 26 canonical chord qualities, chord inversions / bass lines, arbitrary time signatures (4/4, 3/4, 6/8, 6/4, 5/4, 12/8, …), and DP minimum-voice-leading MIDI rendering.
 
-This repository provides two primary production harmonizers alongside the original 5-model EquiHarm v2 ensemble:
+This repository provides three complementary production harmonizers:
 
-- **`EquiHarm-Structured`** (`checkpoints/equiharm-structured`, **9.74M params**): Highest-quality 3-seed $C_{12}$-equivariant ensemble combining single-pass bidirectional encoding with global Viterbi path decoding, explicit chord-change modeling, and compound-meter (`6/8`) timebase handling.
-- **`Adaptive` (`arranger`)** (`checkpoints/arranger`, **4.75M params**): Lightweight CPU-first 6-network arranger (~10–20 ms per song on CPU) with optional rhythmic grouping modes (`free`, `compound`, `bar`, `adaptive`). See [`arranger/README.md`](arranger/README.md).
-- **`EquiHarm Hybrid v2`** (`checkpoints/equiharm`, **38.96M params**): Original 5-model dual-paradigm Masked + Cross-Attention AR ensemble.
+- **`EquiHarm Hybrid v2`** (`checkpoints/equiharm`, **38.96M params**): **Best perceived musicality in blind listening** — 5-model dual-paradigm ensemble (4× bidirectional event-span Masked models with 16-step root-marginal unmasking + 2-round re-masking, fused with Cross-Attention AR-V2). Supports user-locked chord reharmonization and holds the highest 6/8 Root accuracy (60.83%).
+- **`EquiHarm-Structured`** (`checkpoints/equiharm-structured`, **9.74M params**): **Highest aggregate objective metrics** — 3-seed $C_{12}$-equivariant ensemble combining single-pass bidirectional encoding with global Viterbi path decoding, explicit chord-change modeling, and compound-meter (`6/8`) timebase handling (~1/4 the parameters of Hybrid v2).
+- **`Adaptive` (`arranger`)** (`checkpoints/arranger`, **4.75M params**): **Real-time CPU inference** (~10–20 ms per song on CPU) — lightweight 6-network arranger with optional rhythmic grouping modes (`free`, `compound`, `bar`, `adaptive`). See [`arranger/README.md`](arranger/README.md).
 
 ## Core Innovations
 
@@ -26,15 +26,15 @@ This repository provides two primary production harmonizers alongside the origin
 # Install dependencies
 uv pip install -r requirements.txt
 
-# 1. Recommended (highest quality): EquiHarm-Structured 3-seed ensemble (9.74M)
+# 1. Best listening quality & chord-locking: EquiHarm Hybrid v2 5-model ensemble (38.96M)
+python scripts/harmonize_equiharm.py --midi path/to/melody.mid
+
+# 2. Highest objective metrics (1/4 params): EquiHarm-Structured 3-seed ensemble (9.74M)
 python scripts/harmonize_structured.py path/to/melody.mid --output arranged_structured.mid
 
-# 2. Fast CPU inference (~10–20 ms): Adaptive arranger (4.75M)
+# 3. Real-time CPU inference (~10–20 ms): Adaptive arranger (4.75M)
 python -m arranger path/to/melody.mid -o arranged_adaptive.mid
 # Optional rhythm modes: --rhythm compound | bar | adaptive
-
-# 3. Original 5-model EquiHarm Hybrid v2 ensemble (38.96M)
-python scripts/harmonize_equiharm.py --midi path/to/melody.mid
 
 # 4. Fast single-model EquiHarm v2 mode (13 MB checkpoint) / creative sampling / fixed rhythm
 python scripts/harmonize_equiharm.py --midi path/to/melody.mid --fast
@@ -101,17 +101,17 @@ harmonizer/
   timebase.py               Compound-meter (6/8) native notated-beat ↔ MIDI quarter-beat clock
   metrics.py                Reference (Root/MajMin/Exact26/ChromaF1/Bass/HR F1) & musicality metrics
   models/
-    layers.py               [shared]      RMSNorm, SwiGLU, RoPE, CircularPitchConv, EquiAxialBlock
-    equiharm_structured.py  [recommended] Single-pass C12-equivariant model with root & chord-change heads
-    equiharm_ensemble.py    [recommended] Weighted probability-mixture ensemble preserving C12 equivariance
-    equiharm_ar.py          [v1/v2 base]  Exact C12-equivariant Bidirectional Encoder + AR Chord Decoder
-    equiharm_masked.py      [v1/v2 base]  Exact C12-equivariant Event-Span Masked Bidirectional Harmonizer
-    equiharm_v2.py          [legacy v2]   Conformer temporal conv, C12 cross-attention, chroma-soft loss
-    equiharm_packed.py      [study]       Beat-packed and uniform quarter-clock capacity-study variants
-    bienc_ar.py             [ablation]    Non-equivariant modern Transformer baseline (controlled ablation)
-  structured_decode.py      [recommended] Global Viterbi decoder for EquiHarm-Structured
-  decoding.py               [shared/v1]   AR greedy/sampling, Beam Search, basic masked & bass helpers
-  advanced_decode.py        [legacy v2]   Root-Marginal Unmasking, Re-Masking, Hybrid Masked+AR fusion
+    layers.py               [shared]        RMSNorm, SwiGLU, RoPE, CircularPitchConv, EquiAxialBlock
+    equiharm_v2.py          [Hybrid v2]     Conformer temporal conv, C12 cross-attention, chroma-soft loss (best listening)
+    equiharm_masked.py      [Hybrid v2/base] Exact C12-equivariant Event-Span Masked Bidirectional Harmonizer
+    equiharm_ar.py          [Hybrid v2/base] Exact C12-equivariant Bidirectional Encoder + AR Chord Decoder
+    equiharm_structured.py  [Structured]    Single-pass C12-equivariant model with root & chord-change heads (best objective)
+    equiharm_ensemble.py    [Structured]    Weighted probability-mixture ensemble preserving C12 equivariance
+    equiharm_packed.py      [study]         Beat-packed and uniform quarter-clock capacity-study variants
+    bienc_ar.py             [ablation]      Non-equivariant modern Transformer baseline (controlled ablation)
+  advanced_decode.py        [Hybrid v2]     Root-Marginal Unmasking, Re-Masking, Hybrid Masked+AR fusion
+  structured_decode.py      [Structured]    Global Viterbi decoder for EquiHarm-Structured
+  decoding.py               [shared/base]   AR greedy/sampling, Beam Search, basic masked & bass helpers
   voicing.py                DP minimum-voice-leading piano/bass MIDI renderer
   train.py                  Unified bfloat16/EMA training loop with free-gen validation selection
   eval_advanced.py          Full-split reproducible evaluation driver

@@ -1,10 +1,11 @@
-"""Advanced EquiHarm v2 decoding: Root-Confidence Unmasking, Re-Masking, and Hybrid Fusion.
+"""Advanced EquiHarm Hybrid v2 decoding: Root-Confidence Unmasking, Re-Masking, and Hybrid Fusion.
 
-Role: Inference engine for the 5-model ``EquiHarm Hybrid v2`` ensemble
-(called by ``harmonizer/harmonize_cli.py`` and ``scripts/harmonize_equiharm.py``).
-For the recommended single-pass ``EquiHarm-Structured`` Viterbi decoder, see
-``harmonizer/structured_decode.py``; for basic AR/beam primitives, see
-``harmonizer/decoding.py``.
+Role: Production inference engine for the 5-model ``EquiHarm Hybrid v2`` ensemble
+(best perceived listening quality & chord-locking reharmonization; called by
+``harmonizer/harmonize_cli.py`` and ``scripts/harmonize_equiharm.py``).
+For single-pass ``EquiHarm-Structured`` Viterbi decoding (highest aggregate
+objective metrics), see ``harmonizer/structured_decode.py``; for basic AR/beam
+primitives, see ``harmonizer/decoding.py``.
 
 Key music-aware decoding innovations:
   1. Root-Marginal Confidence Unmasking: in 312-class (12 roots x 26 qualities)
