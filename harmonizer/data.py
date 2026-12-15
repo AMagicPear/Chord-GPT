@@ -1,11 +1,11 @@
 """Hooktheory & MIDI data pipeline for melody harmonization.
 
 Hooktheory timestamps count notated beats; MIDI timestamps count quarter notes.
-Both are discretized at four frames per input beat. New study models explicitly
-convert MIDI time with ``timebase.py`` and rebuild native metric features; the
-default metric feature construction is retained for legacy checkpoints.
-The grid representation preserves
-preserving 99.8% of Hooktheory melody onsets and 99.997% of chord onsets,
+Both are discretized at four frames per input beat (16th-note resolution).
+EquiHarm-Structured models explicitly convert MIDI time with ``timebase.py``
+and rebuild native metric features; the default metric feature construction
+is retained for legacy EquiHarm v2 checkpoints.
+The grid representation preserves 99.8% of Hooktheory melody onsets and 99.997% of chord onsets,
 including exact chord inversions (bass pitch class), exact pitch-class chroma,
 local key/mode (including mid-song modulations), and exact meter structure.
 
@@ -106,15 +106,17 @@ def _build_metric_features(
 
     ev_idx = 0
     cur_bpb, cur_bu = meter_events[0][1], meter_events[0][2]
-    def bar_frames(n, d):
-        if notated_beats:return max(frames_per_beat,n*frames_per_beat)
-        if frames_per_beat==FRAMES_PER_BEAT:return frames_per_bar_from_meter(n,d)
-        return max(frames_per_beat,int(round(n*frames_per_beat*4/d)))
-
-    def primary_stride(n, d):
+    def bar_frames(n: int, d: int) -> int:
         if notated_beats:
-            return 3*frames_per_beat if d == 8 and n % 3 == 0 else frames_per_beat
-        return int(round(frames_per_beat*1.5)) if d==8 and n%3==0 else frames_per_beat
+            return max(frames_per_beat, n * frames_per_beat)
+        if frames_per_beat == FRAMES_PER_BEAT:
+            return frames_per_bar_from_meter(n, d)
+        return max(frames_per_beat, int(round(n * frames_per_beat * 4 / d)))
+
+    def primary_stride(n: int, d: int) -> int:
+        if notated_beats:
+            return 3 * frames_per_beat if d == 8 and n % 3 == 0 else frames_per_beat
+        return int(round(frames_per_beat * 1.5)) if d == 8 and n % 3 == 0 else frames_per_beat
 
     fpb = bar_frames(cur_bpb, cur_bu)
     beat_stride = primary_stride(cur_bpb, cur_bu)
@@ -156,9 +158,9 @@ def _build_metric_features(
     feats[:, 0] = (pos_in_bars == 0).astype(np.float32)
     feats[:, 1] = (pos_in_bars == half_bars).astype(np.float32)
     feats[:, 2] = ((pos_in_bars % bstrides) == 0).astype(np.float32)
-    feats[:, 3] = ((pos_in_bars % max(1,frames_per_beat//2)) == 0).astype(np.float32)
+    feats[:, 3] = ((pos_in_bars % max(1, frames_per_beat // 2)) == 0).astype(np.float32)
     # sub-beat phase one-hot (4)
-    sub = (pos_in_bars*4//frames_per_beat) % 4
+    sub = (pos_in_bars * 4 // frames_per_beat) % 4
     for s in range(4):
         feats[:, 4 + s] = (sub == s).astype(np.float32)
     # bar phase Fourier (4)
@@ -177,7 +179,7 @@ def _build_metric_features(
     feats[:, 17] = (bar_indices == (total_bars - 1)).astype(np.float32)
     t_arr = np.arange(T, dtype=np.float32)
     feats[:, 18] = t_arr / max(1.0, float(T - 1))
-    feats[:, 19] = np.minimum(1.0, (float(T - 1) - t_arr) / (4.*frames_per_beat))
+    feats[:, 19] = np.minimum(1.0, (float(T - 1) - t_arr) / (4.0 * frames_per_beat))
 
     return feats, meter_ids
 
@@ -186,7 +188,8 @@ def encode_melody_to_grid(
     melody: list[dict[str, Any]],
     num_beats: float,
     meters: list[dict[str, Any]] | None = None,
-    *,frames_per_beat: int = FRAMES_PER_BEAT,
+    *,
+    frames_per_beat: int = FRAMES_PER_BEAT,
 ) -> dict[str, np.ndarray]:
     """Encode a melody note list onto the 16th-note grid.
 
@@ -250,7 +253,7 @@ def encode_melody_to_grid(
             if idx + 1 < len(parsed):
                 next_diff = max(-12, min(12, parsed[idx + 1][3] - midi)) + 12
                 gap_after = parsed[idx + 1][0] - e
-                is_phr_end = 1.0 if gap_after >= 2*frames_per_beat else 0.0
+                is_phr_end = 1.0 if gap_after >= 2 * frames_per_beat else 0.0
             else:
                 next_diff = IV_NONE_ID
                 is_phr_end = 1.0
@@ -268,7 +271,7 @@ def encode_melody_to_grid(
                 mel_scalars[s, 4] = 0.0
             mel_scalars[s:e, 5] = is_phr_end
 
-    metric_feats, meter_ids = _build_metric_features(T, meters or [],frames_per_beat=frames_per_beat)
+    metric_feats, meter_ids = _build_metric_features(T, meters or [], frames_per_beat=frames_per_beat)
     has_mel_col = np.full((T, 1), 1.0 if has_melody else 0.0, dtype=np.float32)
     scalar_feats = np.concatenate([mel_scalars, metric_feats, has_mel_col], axis=-1)  # [T, 27]
 
@@ -283,7 +286,12 @@ def encode_melody_to_grid(
     }
 
 
-def encode_hooktheory_song(song_id: str, payload: dict[str, Any],*,frames_per_beat: int = FRAMES_PER_BEAT) -> dict[str, Any] | None:
+def encode_hooktheory_song(
+    song_id: str,
+    payload: dict[str, Any],
+    *,
+    frames_per_beat: int = FRAMES_PER_BEAT,
+) -> dict[str, Any] | None:
     """Convert one Hooktheory JSON entry into compact 16th-note arrays."""
     ann = payload.get("annotations") or {}
     harmony = ann.get("harmony") or []
@@ -297,10 +305,10 @@ def encode_hooktheory_song(song_id: str, payload: dict[str, Any],*,frames_per_be
     max_h = max(float(c["offset"]) for c in harmony)
     max_m = max((float(n["offset"]) for n in melody), default=0.0)
     num_beats = max(num_beats, max_h, max_m)
-    if num_beats*frames_per_beat < 4.0:
+    if num_beats * frames_per_beat < 4.0:
         return None
 
-    grid = encode_melody_to_grid(melody, num_beats, meters,frames_per_beat=frames_per_beat)
+    grid = encode_melody_to_grid(melody, num_beats, meters, frames_per_beat=frames_per_beat)
     T = grid["T"]
 
     chord_root = np.full((T,), NO_ROOT_ID, dtype=np.int16)

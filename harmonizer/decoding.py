@@ -1,12 +1,15 @@
-"""Fast batched inference, Beam Search, Masked Iterative Unmasking, and Ensembling.
+"""Core AR / Masked decoding, Beam Search, and shared bass-prediction helpers.
 
-Supports:
-  1. Batched AR decoding (greedy, temperature/top-p sampling, forced harmonic rhythm)
-  2. Batched/per-song Exact Beam Search with calibrated harmonic-rhythm scoring
-  3. Iterative Confidence-Based Masked Unmasking for EquiHarm-Masked (with optional
-     user-locked chords!)
-  4. Hybrid Ensemble Decoding (averaging log-probs across multiple C12-equivariant
-     and/or standard AR models + optional Masked Bidirectional reranking/polishing!)
+Role: Shared decoding primitives and EquiHarm v1/v2 AR & basic masked decoders.
+
+How the three decoding modules in ``harmonizer/`` relate:
+  - ``structured_decode.py``: recommended single-pass Viterbi decoder for
+    ``EquiHarm-Structured`` models.
+  - ``decoding.py`` (this file): batched AR greedy/sampling, AR beam search,
+    basic MaskGIT unmasking, leave-one-event-out masked scoring, and shared
+    conditional bass helper (``_predict_bass_from_model``).
+  - ``advanced_decode.py``: EquiHarm v2 root-marginal unmasking, confidence-guided
+    re-masking, and Hybrid Masked+AR ensemble fusion.
 """
 
 from __future__ import annotations

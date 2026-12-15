@@ -1,22 +1,21 @@
-"""Advanced decoding, Root-Confidence Unmasking, Confidence-Guided Refinement,
-Viterbi harmonic-rhythm alignment, 12-key TTA, and multi-family ensembling.
+"""Advanced EquiHarm v2 decoding: Root-Confidence Unmasking, Re-Masking, and Hybrid Fusion.
+
+Role: Inference engine for the 5-model ``EquiHarm Hybrid v2`` ensemble
+(called by ``harmonizer/harmonize_cli.py`` and ``scripts/harmonize_equiharm.py``).
+For the recommended single-pass ``EquiHarm-Structured`` Viterbi decoder, see
+``harmonizer/structured_decode.py``; for basic AR/beam primitives, see
+``harmonizer/decoding.py``.
 
 Key music-aware decoding innovations:
   1. Root-Marginal Confidence Unmasking: in 312-class (12 roots x 26 qualities)
      chord space, ranks unmasking order by root-marginal probability
-     `max_r sum_q P(r, q)` (plus optional margin), so unmistakable harmonic
-     pillars (like cadences and tonic bars, even if splitting mass across
-     C / Cmaj7 / Cadd9) are anchored FIRST before ambiguous transition bars!
-  2. Confidence-Guided Re-Masking (MaskGIT-Refine): keeps the high-confidence
-     harmonic pillars LOCKED while re-masking and polishing only the lowest-
-     confidence frames/spans conditioned on the full converged progression!
-  3. Exact O(T * C) Viterbi Harmonic-Rhythm DP: finds the globally optimal
-     chord + onset trajectory from clean masked/ensemble log-probabilities.
-  4. 12-Key Test-Time Equivariant Ensembling (TTA) for non-equivariant models
-     (BiEnc-AR): runs all 12 transpositions and circularly averages logits,
-     making even BiEnc-AR 100% mathematically C12-equivariant!
-  5. Multi-Family Fusion: combines Masked bidirectional ensembles with AR
-     cross-attention / standard AR ensembles!
+     ``max_r sum_q P(r, q)`` (plus optional margin), so unmistakable harmonic
+     pillars are anchored first before ambiguous transition bars.
+  2. Confidence-Guided Re-Masking (MaskGIT-Refine): keeps high-confidence
+     harmonic pillars locked while re-masking and polishing uncertain frames.
+  3. Exact O(T * C) Viterbi Harmonic-Rhythm DP over masked/ensemble log-probs.
+  4. Multi-Family Fusion: combines Masked bidirectional ensembles with AR
+     cross-attention / standard AR ensembles.
 """
 
 from __future__ import annotations

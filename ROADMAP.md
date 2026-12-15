@@ -1,6 +1,6 @@
 # EquiHarm Research & Publication Roadmap
 
-> **Updated:** December 2026 (post-EquiHarm v2 completion).
+> **Updated:** December 2026 (post-EquiHarm-Structured & Adaptive arranger completion).
 > **Primary Conference Target:** **ISMIR 2027** (expected deadline: March–April 2027).
 > **Journal Track:** **TISMIR** (*Transactions of ISMIR*) or **IEEE/ACM TASLP**.
 > **Parallel Software Track:** **JOSS** (*Journal of Open Source Software*, independent of algorithmic paper).
@@ -10,11 +10,11 @@
 
 ## Research Thesis
 
-> **Can exact $C_{12}$ pitch-class transposition equivariance combined with dual-paradigm bidirectional masked and cross-attention autoregressive decoding eliminate key-detection failure modes and substantially improve full-context melody harmonization?**
+> **Can exact $C_{12}$ pitch-class transposition equivariance combined with single-pass global structured decoding (and dual-paradigm bidirectional masked / cross-attention autoregressive decoding) eliminate key-detection failure modes and substantially improve full-context melody harmonization?**
 
 ---
 
-## Completed Milestones (Stages 0–3: DONE as of Dec 2026)
+## Completed Milestones (Stages 0–4: DONE as of Dec 2026)
 
 ### Stage 0 — Rigorous Full-Test Benchmark [DONE]
 - [x] Artist-disjoint Hooktheory split verified (0 artist overlap, 0 song overlap across 20,969 TRAIN / 1,957 VALID / 2,493 TEST).
@@ -35,7 +35,11 @@
 
 ### Stage 3 — Voice-Leading Renderer & Interactive A/B Showcase [DONE]
 - [x] DP minimum-voice-leading piano/bass renderer (`harmonizer/voicing.py`) respecting predicted inversions and melody register.
-- [x] Production CLI (`scripts/harmonize_equiharm.py`) + offline Web Audio A/B/C comparison page (`demo/index.html`) with synchronized piano roll and chord timeline.
+- [x] Production CLIs (`scripts/harmonize_structured.py`, `scripts/harmonize_equiharm.py`, `python -m arranger`) + offline Web Audio A/B comparison page (`docs/demo/index.html`) and Chinese interactive explainer (`docs/index.html`).
+
+### Stage 4 — Single-Pass Structured Global Decoding & Lightweight CPU Arranger [DONE]
+- [x] `EquiHarm-Structured` (9.74M 3-seed ensemble, `harmonizer/models/equiharm_structured.py` + `harmonizer/structured_decode.py`): single fully-masked forward pass + explicit chord-change head + auxiliary root supervision + global Viterbi decoding with TRAIN-fitted relative transition/key priors and compound-meter (`6/8`) timebase handling (`harmonizer/timebase.py`). Achieves **44.89% Root / 35.22% Exact26 / 66.13% Chroma F1 / 65.55% Actual Change F1** under unified timebase evaluation (~1/4 the parameters of EquiHarm Hybrid v2).
+- [x] Lightweight CPU-first `arranger` (`Adaptive`, 4.75M, ~10–20 ms/song) and full capacity-scaling study (`experiments/results/capacity-study/REPORT.md`).
 
 ---
 
@@ -57,7 +61,7 @@
 - [ ] Evaluate frozen Hooktheory-trained models zero-shot on **POP909** (lead-sheet melody + chords) and/or **Wikifonia** to demonstrate out-of-domain robustness across genres and annotation conventions.
 
 ### Milestone D — Double-Blind Human Listening Study (Priority: P0 for ISMIR/TASLP, ~2 weeks)
-- [ ] Adapt `demo/index.html` into an anonymous within-subject listening survey (20–30 listeners, stratified by musical training).
+- [ ] Adapt `docs/demo/index.html` into an anonymous within-subject listening survey (20–30 listeners, stratified by musical training).
 - [ ] Compare 4 systems on 12–16 randomly sampled test melodies (blindly randomized order):
   1. `Chord-GPT v1` (legacy anchor),
   2. `BiEnc-AR` (22.66M non-equivariant baseline),

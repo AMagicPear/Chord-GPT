@@ -14,9 +14,10 @@ This repository provides two primary production harmonizers alongside the origin
 
 ## Core Innovations
 
-- **Exact $C_{12}$ Pitch-Class Transposition Equivariance (Zero Key-Detector Failures):** Hidden states live on 12 pitch-class fibers `[B, T, 12, D]`. Every layer — relative-interval melody embedding `(mel_pc - p) mod 12`, full-circle pitch convolution (`kernel=12`), relative-interval pitch self-attention, hybrid local + global $C_{12}$-invariant RoPE temporal attention, multi-scale Conformer temporal convolution (kernels `3` and `9`), and exact $C_{12}$-equivariant cross-attention — commutes with cyclic pitch-class shifts across all 12 keys (verified max numerical error $< 8.4 \times 10^{-7}$ across all 5 heads).
+- **Exact $C_{12}$ Pitch-Class Transposition Equivariance (Zero Key-Detector Failures):** Hidden states live on 12 pitch-class fibers `[B, T, 12, D]` — 12 parallel candidate-pitch-class perspectives where transposing the input by `+k` semitones is an exact cyclic roll along `dim=2`. Every layer — relative-interval melody embedding `(mel_pc - p) mod 12`, full-circle pitch convolution (`kernel=12`), relative-interval pitch self-attention, hybrid local + global $C_{12}$-invariant RoPE temporal attention, multi-scale Conformer temporal convolution (kernels `3` and `9`), and exact $C_{12}$-equivariant cross-attention — commutes with cyclic pitch-class shifts across all 12 keys (verified max numerical error $< 8.4 \times 10^{-7}$ across all 5 heads).
 - **Single-Pass Structured Global Decoding (`EquiHarm-Structured`):** Replaces 16-step iterative unmasking with a single full-context forward pass, auxiliary root supervision, separate modeling of actual chord changes vs. same-chord re-attacks, and global Viterbi decoding over learned change probabilities and relative transition priors — outperforming both the 38.96M-parameter original 5-model EquiHarm ensemble and the Adaptive baseline with ~1/4 the parameters of EquiHarm v2.
 - **7× Parameter Efficiency:** A **3.22M**-parameter `EquiHarm-AR` outperforms a **22.66M**-parameter non-equivariant modern Transformer trained with 12-key transposition augmentation on every metric across all 2,493 test songs.
+- **Two Complementary Encodings by Design (`harmonizer/` vs. `arranger/`):** `harmonizer/` encodes full 16th-note melodies and 26 canonical chord qualities (+ conditional bass inversions) on 12 equivariant fibers for maximum harmonic fidelity; `arranger/` intentionally uses a separate beat-level melody-anchor encoding over 20 chord shapes to achieve ~10–20 ms CPU inference.
 - **Dual-Paradigm Hybrid Decoding & DP Minimum-Voice-Leading:** Combines Bidirectional Event-Span Masked Harmonizers (`EquiHarm-Masked` / `EquiHarm-Masked-V2`) with a Cross-Attention Autoregressive Harmonizer (`EquiHarm-AR-V2`), paired with a DP minimum-voice-leading renderer that exports DAW-ready 2-track MIDI with embedded chord symbols.
 
 ## Quick Start
@@ -100,17 +101,17 @@ harmonizer/
   timebase.py               Compound-meter (6/8) native notated-beat ↔ MIDI quarter-beat clock
   metrics.py                Reference (Root/MajMin/Exact26/ChromaF1/Bass/HR F1) & musicality metrics
   models/
-    layers.py               RMSNorm, SwiGLU, RoPE, CircularPitchConv, EquiAxialBlock
-    equiharm_ar.py          Exact C12-equivariant Bidirectional Encoder + AR Chord Decoder
-    equiharm_masked.py      Exact C12-equivariant Event-Span Masked Bidirectional Harmonizer
-    equiharm_structured.py  Single-pass C12-equivariant model with root & chord-change heads
-    equiharm_ensemble.py    Equal-weight seed ensemble wrapper preserving C12 equivariance
-    equiharm_packed.py      Beat-packed and uniform quarter-clock variants
-    equiharm_v2.py          Conformer temporal conv, C12 cross-attention, chroma-soft loss
-    bienc_ar.py             Non-equivariant modern Transformer baseline (controlled ablation)
-  decoding.py               Batched AR decoding, Beam Search, Masked iterative unmasking
-  advanced_decode.py        Root-Marginal Confidence Unmasking, Re-Masking, Hybrid AR+Masked, Viterbi DP
-  structured_decode.py      Global Viterbi path optimizer with relative transition & key priors
+    layers.py               [shared]      RMSNorm, SwiGLU, RoPE, CircularPitchConv, EquiAxialBlock
+    equiharm_structured.py  [recommended] Single-pass C12-equivariant model with root & chord-change heads
+    equiharm_ensemble.py    [recommended] Weighted probability-mixture ensemble preserving C12 equivariance
+    equiharm_ar.py          [v1/v2 base]  Exact C12-equivariant Bidirectional Encoder + AR Chord Decoder
+    equiharm_masked.py      [v1/v2 base]  Exact C12-equivariant Event-Span Masked Bidirectional Harmonizer
+    equiharm_v2.py          [legacy v2]   Conformer temporal conv, C12 cross-attention, chroma-soft loss
+    equiharm_packed.py      [study]       Beat-packed and uniform quarter-clock capacity-study variants
+    bienc_ar.py             [ablation]    Non-equivariant modern Transformer baseline (controlled ablation)
+  structured_decode.py      [recommended] Global Viterbi decoder for EquiHarm-Structured
+  decoding.py               [shared/v1]   AR greedy/sampling, Beam Search, basic masked & bass helpers
+  advanced_decode.py        [legacy v2]   Root-Marginal Unmasking, Re-Masking, Hybrid Masked+AR fusion
   voicing.py                DP minimum-voice-leading piano/bass MIDI renderer
   train.py                  Unified bfloat16/EMA training loop with free-gen validation selection
   eval_advanced.py          Full-split reproducible evaluation driver

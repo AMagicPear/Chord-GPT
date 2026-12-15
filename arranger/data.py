@@ -1,4 +1,15 @@
-"""One beat per network step, four distinct chord decisions per step."""
+"""Beat-level anchor-relative encoding for the lightweight CPU Adaptive arranger.
+
+Unlike ``harmonizer/`` (which uses exact C12-equivariant 12-fiber tensors at
+16th-note resolution with 26 canonical chord qualities and conditional bass),
+``arranger`` trades exact equivariance for ~10-20 ms CPU latency:
+  - Picks a melody-only major-profile ``base`` anchor pitch class and shifts
+    melody and chord roots to ``(pc - base) % 12``.
+  - Packs one notated beat (4 sixteenth-note frames) per network step into
+    multi-scale chroma blocks + beat/bar/contour features.
+  - Predicts four 16th-note chord decisions per beat over 12 x 20 = 240 chord
+    classes (plus N.C. = 240) without separate bass/inversion modeling.
+"""
 
 import gzip
 import json
