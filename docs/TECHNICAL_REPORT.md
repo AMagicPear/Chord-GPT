@@ -1,200 +1,371 @@
-# EquiHarm：无需调性检测的精确 $C_{12}$ 移调等变旋律配和弦系统
+# EquiHarm: Exact $C_{12}$-Equivariant Full-Context Melody Harmonization
 
-> **类型**：开源项目技术报告 ｜ **代码仓库**：[`AMagicPear/Chord-GPT`](https://github.com/AMagicPear/Chord-GPT)  
-> **数据集**：Hooktheory 官方艺人隔离划分（20,969 训练 / 1,957 验证 / 2,493 测试） ｜ **日期**：2026-12-14
-
-## 摘要
-
-为任意单音旋律自动配和弦（Melody Harmonization）看似是一个成熟的序列标注问题，但在真实编曲场景下长期受限于三大痛点：前置调性检测器一旦判错就会导致整曲和声崩塌；常规模型依赖 12 调数据增强，参数利用率低且无法保证移调一致性；学术界常用的逐帧准确率与真实人类听感之间存在明显偏差。
-
-本文介绍开源旋律配和弦系统 **EquiHarm** 的架构演进与系统实验。核心设计是在神经网络内部建立精确的 **$C_{12}$ 音级循环移调等变性**：所有隐状态运行在 12 音级纤维 `[B, T, 12, D]` 上，无需任何外部调性检测器，且在数学上保证任意移调后输出的相对和弦完全一致（全 5 个预测头数值误差 $< 8.4 \times 10^{-7}$）。在官方 2,493 首艺人隔离 Hooktheory 测试集上，仅 **3.22M** 参数的等变模型即可全面超越 **22.66M** 参数的非等变 + 12 调数据增强基线（**7× 参数效率**）。
-
-在此基础上，我们系统对比了三条部署路线：**原 5 模型双范式混合集成 `EquiHarm Hybrid v2`**（38.96M）、**融合全局 Viterbi 解码的 `EquiHarm-Structured`**（3 种子 9.74M），以及**纯 CPU 极速轻量化 `Adaptive` 版**（4.75M，单曲推理 18.3 ms）。统一测试集复核显示，`EquiHarm-Structured` 取得了最高客观指标（Root Acc **44.89%**，Exact26 **35.22%**，实际换和弦 F1 **65.55%**）；然而在 8 首真实旋律的 A/B 盲听对照中，**原 `EquiHarm Hybrid v2` 在乐句级功能进行与情绪推进上反而听感最佳**。本文完整呈现了架构细节、参数缩放实验、统计置信区间，并结合具体曲目的和弦进行剖析了“高指标 ≠ 好听”的根本原因，最后给出面向 DAW VST 插件的落地方案。
+**Li Shen**  
+School of Computer Science & Technology, Soochow University  
+Code & Checkpoints: [`github.com/AMagicPear/Chord-GPT`](https://github.com/AMagicPear/Chord-GPT) · Date: December 15, 2026
 
 ---
 
-## 1. 问题背景与设计动机
+## Abstract
 
-一个真正能在编曲宿主（DAW）里帮上忙的自动配和弦工具，至少需要跨过三道门槛：
+Automatic melody harmonization—generating a musically coherent chord progression and harmonic rhythm for an arbitrary monophonic melody—remains surprisingly fragile in practical music production. Existing neural harmonizers suffer from three structural bottlenecks: (i) reliance on external key-detection front ends whose errors catastrophically transpose the entire harmony; (ii) transposition-blind Transformer backbones that depend on 12-key data augmentation, wasting model capacity while failing to guarantee transposition consistency; and (iii) an unexamined divergence between frame-level benchmark accuracy and perceived musicality.
 
-1. **消除“调性检测单点故障”**：早期版本（Chord-GPT v1）依赖 Krumhansl-Schmuckler 算法先猜调再归一化到 C 大调/A 小调。在 Hooktheory 测试集上，K-S 算法的精确主音准确率仅 **48.25%**；一旦前奏或转调段落判错，后续配和弦就会系统性跑偏。
-2. **保留真实旋律节奏与复合拍号**：很多研究把旋律粗暴地量化到半小节或整小节，丢失了流行音乐中常见的切分和弦（如提前半拍进入的属和弦）以及 6/8、12/8、5/4 等非 4/4 拍号结构。
-3. **直面“客观指标 vs 听感”与“质量 vs 延迟”的工程权衡**：既需要离线一键生成最顺耳的和弦进行，也需要能在普通 CPU 上几十毫秒响应的轻量引擎，为后续封装为 VST 插件打基础。
+We present **EquiHarm**, an open-source melody harmonization architecture built from first principles around **exact $C_{12}$ pitch-class transposition equivariance**. Rather than normalizing melodies into a guessed key or learning approximate invariance from augmented data, EquiHarm lifts all hidden representations onto 12 pitch-class fibers $[B, T, 12, D]$ and constructs every architectural operator—relative-interval melody embedding, circular pitch convolution, relative-interval pitch self-attention, hybrid local/global $C_{12}$-invariant RoPE temporal attention, multi-scale Conformer temporal convolution, cross-attention, and five multi-task prediction heads—to commute strictly with cyclic pitch-class shifts (verified to $< 8.4 \times 10^{-7}$ max numerical error across all 12 keys). Combined with a lossless 16th-note representation, a 26-quality chroma-similarity taxonomy, and an invertible compound-meter clock (`MeterClock`), a **3.21M**-parameter equivariant model outperforms a **22.66M**-parameter non-equivariant Transformer trained with full 12-key augmentation across all metrics on the official 2,493-song artist-disjoint Hooktheory test set (**7× parameter efficiency**).
 
-围绕这三个目标，项目沉淀出了三套各有侧重的引擎：
-
-| 引擎版本 | 核心定位 | 参数量 | 典型 CPU 延迟（《珠玉》） |
-|---|---|---:|---:|
-| **`EquiHarm Hybrid v2`**（5 模型） | **听感优先**（乐句功能进行最自然） | 38.96M | —（离线批量/一键渲染） |
-| **`EquiHarm-Structured`**（3 种子） | **指标与体积均衡**（全局 Viterbi + 高切换精度） | 9.74M | 2,179.5 ms |
-| **`Adaptive`**（6 网络） | **纯 CPU 极速实时**（草稿预览 / 轻量插件） | 4.75M | **18.3 ms** |
+We further conduct a controlled capacity scaling study ($d_{\text{fiber}} \in [24, 256]$) and systematically evaluate three complementary decoding paradigms: a 5-model dual-paradigm Masked + Cross-Attention AR ensemble (**`EquiHarm Hybrid v2`**, 38.96M), a single-pass global Viterbi architecture (**`EquiHarm-Structured`**, 3 seeds, 9.74M), and a CPU-first lightweight arranger (**`Adaptive`**, 4.75M, 18.3 ms/song). While `EquiHarm-Structured` achieves the highest objective test scores (**44.89%** Root, **35.22%** Exact-26, **65.55%** Actual Change F1), controlled beat-aligned A/B listening tests across eight melodies reveal that **`EquiHarm Hybrid v2` is consistently preferred by human ears** for phrase-level functional tension and cadence direction. We diagnose this *objective–perceptual divergence* through concrete harmonic case studies and outline a dual-mode DAW VST deployment roadmap.
 
 ---
 
-## 2. 核心架构：精确 $C_{12}$ 移调等变网络
+## 1. Introduction
 
-### 2.1 为什么用 $C_{12}$ 纤维表示？
+Harmonizing a monophonic melody is a foundational task in both Music Information Retrieval (MIR) and computer-assisted composition. Given only a sequence of melody notes, a human arranger simultaneously infers the implied tonal center (including modulations), filters passing tones from structural chord tones, decides *when* chords should change (harmonic rhythm), selects functional progressions that build and release tension across 4- and 8-bar phrases, and voices the accompaniment smoothly beneath the melody.
 
-西方十二平均律下，旋律整体向上移调 $k \in \{0, 1, \dots, 11\}$ 个半音，最优和弦的根音与低音也应当严格同步循环移调 $k$ 个半音，而和弦性质（大三、小七、挂四等）和换和弦时机保持不变。
+Despite steady progress in symbolic sequence modeling, deploying academic harmonizers inside a real Digital Audio Workstation (DAW) exposes three deep structural flaws in standard pipelines:
 
-传统做法是在训练时做 12 调数据增强，让普通 Transformer 自己去“背”12 个调的等价性；EquiHarm 则把这种对称性直接写进网络拓扑：
+1. **The Key-Detection Single Point of Failure.** Many prior systems—as well as our initial unpublished key-normalized baseline (`KeyNorm v1`)—normalize input melodies to C major / A minor using an external key detector such as the Krumhansl-Schmuckler (K-S) tonal-profile algorithm [Krumhansl & Kessler, 1982]. On the Hooktheory test split, K-S achieves only **48.25%** exact tonic accuracy. Whenever an intro, modal phrase, or mid-song modulation fools the front end, the downstream neural model receives a systematically rotated pitch representation and collapses (dropping `KeyNorm v1` from 33.68% oracle-key Root accuracy to 26.98%).
+2. **Symmetry Blindness and Augmentation Inefficiency.** To avoid external key detectors, modern sequence models typically train directly on raw pitch classes with 12-key transposition augmentation. However, a standard Transformer treats pitch classes as arbitrary categorical tokens: it must allocate capacity to memorize 12 redundant copies of tonal grammar and still provides no mathematical guarantee that transposing a melody by $+k$ semitones produces the exact $+k$-transposed harmony.
+3. **Coarse Grids, Exposure Bias, and the Metric–Musicality Gap.** Quantizing melodies to bar or half-bar grids erases pop syncopation (e.g., anticipations entering half a beat early) and breaks compound meters such as 6/8 and 12/8. Purely left-to-right autoregressive (AR) decoders commit to early chords without conditioning on upcoming cadences, whereas purely frame-level cross-entropy objectives quietly incentivize high-frequency "safe" tonic defaults that score well on benchmarks while sounding harmonically flat.
 
-- 将每个时间步 $t$ 的隐状态组织为 12 个音级纤维 $h_{t, p} \in \mathbb{R}^D$（$p \in \mathbb{Z}_{12}$，张量形状 `[B, T, 12, D]`）。
-- 当输入旋律移调 $+k$ 半音时，网络每一层的激活严格满足：
-  $$f(T_k(x))_{t, (p + k) \bmod 12} = f(x)_{t, p}$$
-- 预测阶段，每个音级纤维 $p$ 直接输出以 $p$ 为根音的 26 类和弦性质打分与条件低音打分，因此**完全不需要外部调性检测器**。
+### Core Insight: Parallel Movable-Do Hearing via the $C_{12}$ Pitch-Class Fiber
 
-### 2.2 关键等变算子与无损表征
+The central insight behind **EquiHarm** connects human musical cognition with geometric deep learning: in Western 12-tone equal temperament (12-TET), **pitch-class transposition is an exact action of the cyclic group $C_{12} = (\mathbb{Z}_{12}, +)$**, corresponding musically to **movable-do (relative-pitch) perception**. Whereas augmentation-trained Transformers memorize 12 redundant *fixed-do* copies of tonal grammar and key-normalized pipelines commit serially to a single guessed tonic (collapsing whenever an intro or modulation misleads the detector), EquiHarm implements *parallel movable-do reasoning*. If a melody is shifted by $+k$ semitones, the optimal chord roots and bass pitch classes must shift by $+k \bmod 12$, while chord qualities (major, minor, dominant 7th, sus4, etc.), harmonic rhythm boundaries, and relative voice-leading intervals remain strictly invariant.
 
-EquiHarm 的核心模块均严格保持 $C_{12}$ 等变性：
+Rather than guessing a single tonic up front or asking a generic Transformer to approximate this symmetry via data augmentation, we bake $C_{12}$ equivariance directly into the geometry of the neural network. Every hidden representation lives on a **12-fiber bundle** $H \in \mathbb{R}^{B \times T \times 12 \times D}$, where each fiber $p \in \mathbb{Z}_{12}$ simultaneously evaluates the harmonic state in relative-pitch coordinates from the perspective of candidate tonic $p$. Every layer commutes strictly with cyclic permutation along the fiber axis. Consequently, the network evaluates all 12 movable-do reference frames in parallel, tracks local key and modulations internally via multi-task supervision, and guarantees 100.00% identical relative harmonizations across all 12 keys by construction.
 
-- **相对音程旋律嵌入**：对纤维 $p$，旋律音级 `mel_pc` 仅以相对音程 `(mel_pc - p) mod 12` 进入嵌入层；配合起音/延音标记、移调不变的中心化八度、对数时值、前后音程轮廓、乐句边界以及支持任意拍号（4/4、3/4、6/8、6/4、5/4、12/8）的傅里叶小节/乐句相位特征，实现**无损十六分音符精度**输入。
-- **音高轴交互**：环形音高卷积（`CircularPitchConv`，`kernel=12`，在 $\mathbb{Z}_{12}$ 环上循环卷积）+ 相对音程音高自注意力，让网络天然捕捉五度圈、大小三度与导音解决等音程关系。
-- **时间轴交互**：局部 + 全局混合的 $C_{12}$ 不变 RoPE 时间注意力 + 多尺度 Conformer 时间卷积（并行 `kernel=3` 与 `kernel=9`），兼顾局部经过音过滤与长程乐句结构。
-- **词表与声部渲染**：采用 26 类标准和弦性质（覆盖 Hooktheory 98.7% 的真实标注），辅以基于和弦音相似度的软目标（Chroma-Soft Loss）与条件低音/转位预测头；最终由动态规划（DP）最小声部移动渲染器（`harmonizer/voicing.py`）避让旋律音区，生成可直接拖入 DAW 的双轨带和弦标记 MIDI。
+### Summary of Contributions
 
-在自动化单元测试中，跨越全部 12 个移调与全部 5 个预测头（和声节奏动作、312 类根音×性质、条件低音/转位、12 维 Chroma、84 类局部调性），最大数值等变误差低于 **$8.4 \times 10^{-7}$**。
-
-### 2.3 6/8 复合拍号时间基准修正
-
-Hooktheory 标注中的 `beat` 按拍号分母计数（谱面拍），而 MIDI 的 `beat` 固定按四分音符计数——在 **6/8 拍下两者恰好相差 2 倍**。如果不显式换算，模型会把 6/8 拍的三拍子律动误读为 4/4 拍切分。我们在 `harmonizer/timebase.py` 中实现了谱面拍与 MIDI 四分音符拍的双向无损换算，并支持曲中变拍号。
+1. **Exact $C_{12}$-Equivariant Axial Conformer-Transformer Family.** We design a modular suite of $C_{12}$-equivariant primitives—relative-interval melody lifting, full-circle pitch convolution, relative-interval pitch attention, hybrid local + global $C_{12}$-invariant RoPE temporal attention, multi-scale Conformer temporal convolution, and equivariant cross-attention—verified to machine precision ($< 8.4 \times 10^{-7}$ error) across all 12 transpositions and 5 prediction heads, achieving **7× parameter efficiency** over a matched 22.66M non-equivariant baseline.
+2. **Lossless 16th-Note Representation & Compound-Meter Timebase.** We encode full 16th-note melodies with 27 transposition-invariant features, 26 canonical chord qualities (98.7% Hooktheory coverage), conditional bass/inversion modeling, and an invertible piecewise-linear `MeterClock` resolving the $2\times$ notated-beat vs. MIDI-quarter-note mismatch in compound meters (`6/8`, `12/8`).
+3. **Controlled Capacity Scaling & Three-Paradigm Decoding Study.** We characterize capacity scaling from 209K to 22.80M parameters (identifying $d_{\text{fiber}}=96$, 3.22M as a practical single-model sweet spot) and systematically compare three production paradigms: Dual-Paradigm Hybrid Masked+AR (`EquiHarm Hybrid v2`), Single-Pass Global Viterbi (`EquiHarm-Structured`), and ultra-low-latency CPU `Adaptive` (18.3 ms/song).
+4. **Diagnosis of the Objective–Perceptual Divergence.** Through beat-aligned A/B listening evaluations and progression-level case studies, we show why the highest-scoring frame/Viterbi model (`EquiHarm-Structured`) can sound more conservative than the dual-paradigm `EquiHarm Hybrid v2`, offering concrete lessons for MIR evaluation and DAW tool design.
 
 ---
 
-## 3. 三种解码范式对比
+## 2. Problem Formulation & Musical Symmetry
 
-### 3.1 双范式混合集成：`EquiHarm Hybrid v2`（5 模型，38.96M）
+### 2.1 Symbolic Melody Harmonization on a 16th-Note Grid
 
-原版冠军方案结合了两种互补的生成范式：
-- **4 个双向事件跨度 Masked 模型**（`EquiHarm-Masked` / `EquiHarm-Masked-V2`）：训练时以“整段和弦事件”为单位遮蔽（防止相邻保持帧泄露标签），推理时采用音乐感知的**根音边缘置信度迭代解掩码**与**置信度引导重掩码**，先锚定高把握的终止式与主干和弦，再向中间填充过渡和弦。
-- **1 个交叉注意力自回归模型**（`EquiHarm-AR-V2`）：解码器根据已生成和弦动态重查询双向旋律记忆，在序贯语法（`JSD2 = 0.0546`）与和声节奏（`HR F1 = 0.7244`）上表现突出。
+Let a monophonic melody of duration $T$ 16th-note frames be represented as $X = (\mathbf{m}, \mathbf{u}, \mathbf{g})$, where:
+- $\mathbf{m} \in \{0, \dots, 12\}^T$ gives the active melody pitch class $m_t \in \mathbb{Z}_{12}$ (or $12$ for rest) at each 16th-note frame $t$;
+- $\mathbf{u} \in \mathbb{R}^{T \times 27}$ contains continuous/binary transposition-invariant rhythmic, register, phrase, and metric features;
+- $\mathbf{g}$ holds discrete transposition-invariant contour intervals (previous/next melodic interval in $[-12, +12]$) and meter IDs.
 
-五模型在概率空间融合，仍严格保持 $C_{12}$ 等变性。
+On an aligned chord grid of length $T_c = \lfloor T / s \rfloor$ (with stride $s = 2$ for 8th-note chord resolution or $s = 1$ for full 16th-note resolution), the harmonizer predicts at each step $t \in \{1, \dots, T_c\}$:
+1. **Harmonic rhythm action** $a_t \in \{\text{HOLD}, \text{NEW\_CHORD}, \text{NO\_CHORD}\}$;
+2. **Joint chord label** $c_t \in (\mathbb{Z}_{12} \times \mathcal{Q}) \cup \{\text{N.C.}\}$, where $|\mathcal{Q}| = 26$ canonical qualities yield $12 \times 26 = 312$ active chords plus `N.C.` (313 total);
+3. **Conditional bass pitch class** $b_t \in \mathbb{Z}_{12} \cup \{\varnothing\}$ specifying chord inversions and slash chords (e.g., `G/B`, `Am/G`);
+4. **Auxiliary targets** during training: 12-dimensional chord chroma $\mathbf{y}^{\text{chroma}}_t \in \{0, 1\}^{12}$ and local key/mode $k_t \in \mathbb{Z}_{12} \times \{0, \dots, 6\}$ (84 classes supporting mid-song modulations).
 
-### 3.2 结构化单次前向融合：`EquiHarm-Structured`（3 种子，9.74M）
+### 2.2 Action of the Cyclic Group $C_{12}$
 
-为了同时解决原版 16 步迭代解码耗时大、参数量高的问题，我们设计了融合 EquiHarm 编码与 Adaptive 全局解码的新架构：
-- 用**单次全遮蔽双向预测**替代 16 步迭代解掩码；
-- 新增**根音辅助监督**，并将“实际换和弦”与“同一和弦再次弹奏”拆开独立预测；
-- 引入**全局 Viterbi 路径解码**，联合优化逐帧和弦对数概率、校准后的切换概率以及训练集统计的相对和弦转移先验（不强制固定每小节换和弦）；
-- 采用固定 3 种子等权集成（`3 × 3.25M = 9.74M`），在不到原版 1/4 参数量下显著提升换和弦边界精度。
+For any transposition shift $k \in C_{12} = (\mathbb{Z}_{12}, +)$, define the group action $\tau_k$ on melody inputs by shifting active pitch classes cyclically while leaving rests and all scalar/contour/metric features untouched:
+$$\tau_k(m_t) = \begin{cases} (m_t + k) \bmod 12 & \text{if } m_t < 12, \\ 12 & \text{if } m_t = 12, \end{cases} \qquad \tau_k(\mathbf{u}) = \mathbf{u}, \quad \tau_k(\mathbf{g}) = \mathbf{g}.$$
 
-### 3.3 轻量化 CPU 引擎：`Adaptive`（6 网络，4.75M）
+Correspondingly, $\tau_k$ acts on harmonic outputs by rotating roots, bass pitch classes, chroma bins, and key tonics by $+k \bmod 12$, while leaving chord qualities, `N.C.`, modes, and harmonic rhythm actions invariant.
 
-面向纯 CPU 实时响应设计的轻量化编曲引擎（`arranger/`），支持 `free / compound / bar / adaptive` 多种节奏分组模式，在普通 CPU 上推理整曲仅需 **10–20 ms**。
+A hidden representation $H \in \mathbb{R}^{B \times T \times 12 \times D}$ indexed by pitch-class fiber $p \in \mathbb{Z}_{12}$ transforms under the regular representation $\rho_k$:
+$$(\rho_k H)_{b, t, p, :} = H_{b, t, (p - k) \bmod 12, :} \quad \Longleftrightarrow \quad (\rho_k H)_{b, t, (p + k) \bmod 12, :} = H_{b, t, p, :}.$$
+A network module $f$ is **exact $C_{12}$-equivariant** if and only if
+$$f(\rho_k H) = \rho_k f(H), \quad \forall k \in \mathbb{Z}_{12},$$
+and **exact $C_{12}$-invariant** (for harmonic rhythm action and `N.C.` logits) if $f(\rho_k H) = f(H)$.
 
----
-
-## 4. 实验评测（官方 2,493 首 Hooktheory 测试集）
-
-所有实验均严格遵循官方艺人隔离划分（TRAIN 20,969 / VALID 1,957 / TEST 2,493，601 位测试艺人），全部在**零 Teacher Forcing 自由生成**条件下评测。
-
-### 4.1 架构消融与 7× 参数效率
-
-| 模型 | 参数量 | Frame Root | Song Root | MajMin | Exact26 | Chroma F1 | Bass/Inv | HR F1 (±8th) | JSD2 ↓ | Key Tonic |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Chord-GPT v1（K-S 调性检测） | 1.00M | 26.98% | 27.49% | 17.24% | 14.38% | 47.82% | 25.66% | 37.40% | 0.1614 | 48.25% |
-| Chord-GPT v1（Oracle 真实调性） | 1.00M | 33.68% | 34.73% | 21.64% | 18.43% | 52.06% | 32.43% | 39.03% | 0.1687 | — |
-| `BiEnc-AR`（非等变 + 12 调增强） | 22.66M | 39.05% | 39.32% | 35.72% | 30.51% | 62.16% | 36.81% | 71.95% | 0.0731 | 69.77% |
-| `EquiHarm-AR v1`（$C_{12}$，全十六分） | 3.21M | 39.99% | 40.07% | 36.61% | 31.08% | 62.80% | 37.68% | 71.52% | 0.0683 | 71.02% |
-| `EquiHarm-AR-V2`（Conformer + CrossAttn） | 8.95M | 41.27% | 41.61% | 37.59% | 31.75% | 63.89% | 38.89% | **72.44%** | **0.0546** | 69.23% |
-| `EquiHarm-Masked v1` | 3.22M | 42.59% | 42.41% | 38.95% | 32.70% | 63.96% | 40.01% | 65.58% | 0.0834 | 69.97% |
-| `Masked-4-Equi-Ens` | 30.01M | 43.46% | 43.20% | 39.81% | 33.61% | 64.47% | 40.98% | 69.13% | 0.0808 | **71.31%** |
-| **`Hybrid-M4+ARV2-Equi-Ens`** | 38.96M | **44.27%** | **44.03%** | **40.58%** | **34.37%** | **65.25%** | **41.86%** | 69.73% | 0.0757 | **71.31%** |
-
-**核心观察**：在同等架构深度下，仅 **3.21M** 参数的 `EquiHarm-AR v1` 在几乎全部核心指标上超过 **22.66M** 参数的非等变 `BiEnc-AR`（即使后者使用了完整的 12 调数据增强），验证了结构化 $C_{12}$ 等变归纳偏置带来的 7 倍参数效率。
-
-### 4.2 参数规模缩放研究：到底需要多大？
-
-为了回答“在 2 万首 Hooktheory 规模下，模型多大最合适”，我们固定 6+6 层编码/解码器与 24 epoch 训练预算，仅改变纤维宽度 `d_fiber`（从 24 扫描至 256，对应 21 万至 2,280 万参数），并对核心三档 `48 / 96 / 160` 各跑 3 个随机种子：
-
-| 纤维宽度 `d_fiber` | 参数量 | VALID 根音均值 ± SD（3 seeds） | VALID 完整和弦均值 ± SD | 综合分均值 ± SD |
-|---|---:|---:|---:|---:|
-| 24（单种子） | 209K | 41.10% | 32.13% | 49.24 |
-| 48 | 816K | 42.17 ± 0.05% | 32.73 ± 0.14% | 49.99 ± 0.23 |
-| **96（实用甜点）** | **3.22M** | **42.80 ± 0.65%** | **33.45 ± 0.64%** | **50.46 ± 0.66** |
-| 160 | 8.94M | 42.62 ± 0.91% | 33.24 ± 0.78% | 50.22 ± 0.83 |
-| 256（单种子） | 22.80M | 43.42% | 33.90% | 50.84 |
-
-- **21 万明显欠拟合，894 万以上出现后期过拟合**：在固定全遮蔽探针上，894 万模型从 epoch 12 到 24 的 TRAIN 探针损失从 `7.817` 降至 `7.265`，而 VALID 损失反从 `8.254` 升至 `8.466`。
-- **`d_fiber=96`（约 322 万参数）是最实用的单模型折中点**；但 322 万与相邻档位的置信区间跨零，不应夸大为唯一严格最优。
-
-![参数规模与验证集指标](../experiments/results/capacity-study/capacity.png)
-
-![全遮蔽探针学习曲线与过拟合诊断](../experiments/results/capacity-study/learning-curves.png)
-
-### 4.3 融合版 vs Adaptive vs 原 EquiHarm v2（统一时间基准复核）
-
-在冻结配置后，我们在统一参考时间轴与评分定义下复核了 2,493 首 TEST（说明：该测试集曾用于早期基线对比，因此属于冻结配置后的统一复核，而非从未触碰的全新留出集）：
-
-| 模型 | 参数量 | Root Acc | Exact26 | Chroma F1 | Bass Acc | 实际切换 F1 | 6/8 Root（17 首） | CPU 延迟（《珠玉》） |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `Adaptive`（6 网络） | 4.75M | 42.84% | 33.74% | 65.19% | 40.22% | 63.73% | 56.87% | **18.3 ms** |
-| `EquiHarm Hybrid v2`（5 网络） | 38.95M | 44.38% | 34.45% | 65.33% | 41.94% | 58.38% | **60.83%** | — |
-| `EquiHarm-Structured`（单体，seed 42） | 3.25M | 44.64% | 34.90% | 65.96% | 42.06% | 63.68% | 59.91% | — |
-| **`EquiHarm-Structured`（3 种子集成）** | **9.74M** | **44.89%** | **35.22%** | **66.13%** | **42.28%** | **65.55%** | 58.16% | 2,179.5 ms |
-
-按艺人聚类重采样（601 位艺人）的配对 95% 置信区间显示：
-- **融合集成 vs Adaptive**：Root Acc `+2.05%` (`[+1.38, +2.58]`)、Exact26 `+1.48%` (`[+0.91, +1.94]`)、实际切换 F1 `+1.83%` (`[+1.36, +2.33]`)，全面显著领先。
-- **融合集成 vs 原 EquiHarm v2**：以约 1/4 参数量，Exact26 `+0.77%` (`[+0.11, +1.62]`)、实际切换 F1 `+7.17%` (`[+6.37, +8.18]`)。
-
-**需要诚实指出的客观短板**：
-1. 数据集中纯 6/8 真实样本极少（TRAIN 27 / VALID 3 / TEST 17），虽然修正了时间单位，仍不能宣称已普遍解决所有复合拍子问题。
-2. 低音转位预测仍偏保守——融合版低音准确率的提升主要来自根音更准，而非丰富的斜杠和弦/低音线条。
-3. 融合版 3 种子集成的 CPU 推理（《珠玉》2.18 s）远慢于 Adaptive（18.3 ms）。
+Because composition of equivariant maps is equivariant, constructing an input lifting layer $L(\tau_k(X)) = \rho_k L(X)$, equivariant intermediate blocks, and fiber-wise output heads mathematically guarantees exact transposition consistency without a single external key-detection heuristic.
 
 ---
 
-## 5. 关键反思：为什么“纸面分数更高”却不一定“更好听”？
+## 3. Lossless Representation & Compound-Meter Timebase
 
-这是整个项目里最有价值、也最容易被纯跑分实验忽略的发现。
+### 3.1 Full 16th-Note Melody Features
 
-完成上述评测后，我们搭建了浏览器端节拍对齐 A/B 试听系统（`demo/index.html`，支持播放中一键无缝切换三种引擎），对 8 首不同风格与拍号的旋律做了反复听感对照。结果出现了一个很直观的反转：**尽管融合版 `EquiHarm-Structured` 在测试集总分上领先，但从真实人耳听感出发，原 5 模型 `EquiHarm Hybrid v2` 的和弦进行往往最顺耳、最有音乐推进感。**
+Our data pipeline (`harmonizer/data.py`) discretizes melodies at 4 frames per beat, preserving **99.8%** of Hooktheory melody onsets and **99.997%** of chord onsets. Crucially, every continuous and categorical feature is engineered to be strictly $C_{12}$-invariant:
 
-把具体曲目生成的和弦进行摊开对比，原因非常清晰：
+- **Melody Articulation & Register (6 dims):** Note onset flag, sustain flag, **duration-weighted median-centered octave** `rel_oct` $= \text{clip}((p_{\text{midi}} - \text{median}(p_{\text{midi}}))/12, -2.5, 2.5)$ (strictly invariant to global transposition), normalized log-duration $\log_2(\text{dur}+1)/5$, intra-note phase, and phrase-end gap indicator ($\ge 2$ beats of rest following the note).
+- **Melodic Contour (discrete):** Previous and next signed semitone intervals clamped to $[-12, +12]$ (plus a `NONE` token), letting the encoder distinguish passing tones, neighbor tones, and cadential leaps directly.
+- **Arbitrary-Meter Metric & Phrase Structure (16 dims + Meter ID):** Downbeat, half-bar, primary beat (dotted-quarter in 6/8 and 12/8, quarter otherwise), and 8th-note flags; 4-way sub-beat one-hot; 1st and 2nd harmonic Fourier bar-phase encodings ($\sin/\cos(2\pi\phi_{\text{bar}}), \sin/\cos(4\pi\phi_{\text{bar}})$); 4-bar and 8-bar phrase-phase Fourier encodings; plus a discrete meter embedding covering `4/4`, `3/4`, `6/4`, `6/8`, `2/4`, `5/4`, `12/8`, and `other`.
+- **Global Song Position (4 dims + flag):** First-bar flag, last-bar flag, normalized song progress, beats-to-end countdown (critical for final cadences), and a `has_melody` flag supporting harmony-only auxiliary data.
 
-1. **《See You Again》（4/4 拍，C 大调）**
-   - **原 `EquiHarm v2`**：`F → C → G → Am` 循环（经典 `IV–I–V–vi`），落到关系小调 `Am` 时有明显的情绪转折与推进感，且伴奏音区更低沉扎实（均值 MIDI 53.2）。
-   - **融合版 / Adaptive**：`F → C → G → C` 循环，每次都保守地收束回主和弦 `C`，单帧绝对“不出错”，但听感立刻变平。
-2. **《我去看看南三装修得怎么样了》（4/4 拍，C 小调）**
-   - **原 `EquiHarm v2`**：工整流畅的 `Cm → E♭ → B♭ → G`（`i → III → VII → V`）四小节功能循环，属和弦 `G` 给出的解决张力非常自然。
-   - **融合版**：`Cm → B♭ → Cm → E♭ → B♭ → Cm → ...`，在前几个小节反复在主/下属侧徘徊，直到句尾才给出属和弦，推进感弱于原版。
-3. **《珠玉》（6/8 拍，F 小调）**
-   - **原 `EquiHarm v2`**：`Fm → D♭ → B♭m → E♭ → Fm`（顺畅的 `i → VI → iv → VII → i` 功能环），而且在 2,493 首测试集的 6/8 拍子集上，原 `EquiHarm v2` 的 Root Acc 本来就是三者最高（**60.83%**）。
-   - **融合版**：切分更细碎（`Fm → D♭ → E♭ → B♭m → D♭ → E♭`），句尾仍倾向落在大和弦 `F`。
+### 3.2 26 Canonical Chord Qualities & Chroma-Similarity Fallback
 
-**背后的技术根源**：
-- **逐帧交叉熵天然奖励“高频安全牌”**：Hooktheory 的 Root/Exact 指标按帧取平均。当某小节旋律同时兼容主和弦（如 `C`）和色彩和弦/关系小调（如 `Am`）时，压高频主和弦在统计上风险最低、更容易拉高期望准确率，却会抹平流行和声中最动人的功能对比与张力。
-- **双范式 + 大容量集成的长程进行记忆**：原 `EquiHarm v2` 融合了 4 个 Masked 模型和 1 个自回归 `AR-V2`（38.96M），对完整 4 小节功能进行模板（`IV–I–V–vi`、`i–III–VII–V`）和低音解决的把握更果断；而单次前向 + 转移先验平滑的 `Structured` 版本虽然边界对齐更干净，但在和声色彩和长乐句张力上反而偏克制。
+Rather than collapsing pop/jazz harmony into 24 major/minor triads, `harmonizer/vocab.py` defines **26 canonical chord qualities** (`maj`, `min`, `min7`, `dom7`, `maj7`, `sus4`, `add9`, `dim`, `sus2`, `m7b5`, `7sus4`, `min9`, `madd9`, `maj9`, `dom11`, `7sus2`, `min11`, `maj7sus2`, `dim7`, `dom9`, `sus24`, `power`, `aug`, `maj6`, `minmaj7`, `dom7b9`), covering **98.7%** of all Hooktheory chord events with exact pitch-class-set fidelity. The remaining 1.3% rare voicings are mapped to the canonical quality maximizing pitch-class Dice similarity with explicit bonuses preserving major/minor/diminished/augmented 3rds, 5ths, and 7ths—never blindly collapsing minor or 7th chords into major triads. Exact bass pitch classes are extracted directly from Hooktheory inversion indices.
 
-这个现象说明：**自动配和弦做到一定水准后，继续卷离线逐帧 Root Acc 的边际听感收益会急剧递减；真正决定“好不好听”的是乐句级功能进行、终止式张力、低音线条以及用户可控的编曲交互。**
+### 3.3 Resolving the Compound-Meter Timebase Mismatch (`MeterClock`)
 
----
+During compound-meter analysis, we uncovered a subtle representation bug common to Hooktheory-trained MIDI tools: **Hooktheory annotations count beats in notated denominator units**, whereas **standard MIDI ticks count beats in quarter notes**. In `4/4` or `3/4`, both clocks coincide; in **`6/8` (and `12/8`), they differ by an exact factor of $2\times$** (one 6/8 bar is 6 notated eighth-note beats in Hooktheory, but 3 quarter-note beats in MIDI). Without explicit conversion, a model trained on Hooktheory interprets a 6/8 melody played from MIDI at half its true metric period, misaligning barlines and dotted-quarter pulses.
 
-## 6. 工程落地与下一步规划
-
-基于上述结论，本项目不再单纯追逐离线排行榜分数，而是转向面向真实编曲工作流的开源工具落地：
-
-1. **DAW VST3 / AU 插件化**：利用现有三套引擎的天然互补性，在插件内提供双模式：
-   - **实时草稿模式**（Adaptive 引擎，CPU ~18 ms）：边弹旋律或拖动 MIDI 片段即可即时试听和声草稿；
-   - **高质量渲染模式**（原 `EquiHarm v2` / `EquiHarm-Structured`）：一键生成完整和弦轨、支持温度采样换一版进行、锁定局部满意和弦后对其余小节局部重配（Inpainting），直接拖回宿主轨道。
-2. **听感驱动的下一代演进**：重点攻克目前所有版本共同的听感瓶颈——低音线条与转位（Slash Chords / Bass Voice-Leading）、句尾终止式控制（半终止 vs 完全终止）、以及风格/色彩旋钮（流行基础三和弦 ↔ 爵士七和弦/副属和弦）。
-3. **开源分享与软件发表**：通过交互式网页 Demo（`demo/index.html`）与 B 站视频/专栏完整分享踩坑与听感对比，并推进面向开源软件工程质量的 **JOSS（Journal of Open Source Software）** 投稿。
+We resolve this cleanly in `harmonizer/timebase.py` via `MeterClock`, a piecewise-linear, strictly invertible coordinate map between quarter-note time $q$ and notated-beat time $n$:
+$$n(q) = n_k + (q - q_k)\frac{d_k}{4}, \qquad q(n) = q_k + (n - n_k)\frac{4}{d_k},$$
+where $d_k$ is the active time-signature denominator on segment $k$. `MeterClock` supports arbitrary mid-song meter changes, builds training-compatible metric features without altering source MIDI ticks, and clips padded analysis bars back to the exact final source tick.
 
 ---
 
-## 附录：快速复现与交互试听
+## 4. The EquiHarm Architecture
+
+Every EquiHarm model follows an encoder–decoder design operating entirely on 12 pitch-class fibers $[B, T, 12, D]$. Figure 1 summarizes the data flow and equivariance properties of each block.
+
+```text
+Melody (16th-note, T frames)
+  │
+  ▼  EquivariantMelodyInput: rel_pc = (mel_pc - p) mod 12  +  active-fiber gate  +  invariant metric/contour
+[B, T, 12, D]
+  │
+  ▼  N_enc × EquiConformerBlock (Bidirectional)
+  │    ├─ EquivariantTemporalAttention (Local per-fiber RoPE + Global C12-invariant RoPE)
+  │    ├─ EquivariantTemporalConv      (Parallel depthwise k=3 & k=9, GLU-gated)
+  │    ├─ EquivariantPitchAttention    (Relative-interval bias B[h, (p_i - p_j) mod 12] + CircularPitchConv k=12)
+  │    └─ SwiGLU FFN                   (Shared across all 12 fibers)
+  │
+  ├──► Auxiliary Encoder Heads: Local Key+Mode [B, T_c, 12×7]  &  Encoder Onset [B, T_c]
+  ▼  Stride Downsample (16th → 8th, fiber-wise)
+enc_c [B, T_c, 12, D]
+  │
+  ▼  Fuse with EquivariantChordStateEmbedding (Masked spans / AR prev chord / Fully masked)
+  ▼  N_dec × EquiConformerBlock (Bidirectional for Masked/Structured; Causal + EquiCrossAttn for AR-V2)
+dec_h [B, T_c, 12, D]
+  │
+  ├─► Action Head (mean+max pool over 12 fibers → C12-invariant)        [B, T_c, 3]
+  ├─► Chord Head  (fiber-wise 26 qualities + invariant N.C. logit)       [B, T_c, 313]
+  ├─► Change Head (Structured only: pooled h + within-stride timing)     [B, T_c]
+  ├─► ConditionalBassHead (conditioned on chosen chord c_t, equivariant) [B, T_c, 12]
+  └─► Chroma Head (fiber-wise chord-tone probability)                    [B, T_c, 12]
+```
+
+### 4.1 Equivariant Input and Chord-State Lifting
+
+- **Melody Lifting (`EquivariantMelodyInput`):** At time $t$ and fiber $p \in \mathbb{Z}_{12}$, the melody pitch class $m_t$ enters solely through its relative interval $\delta_{t,p} = (m_t - p) \bmod 12$ (or `REST` = 12). The 6 articulation/register scalars are projected and gated strictly onto the active fiber $\mathbb{I}[p = m_t]$, while the 27-dim scalar vector, contour intervals, and meter embedding are projected and broadcast identically across all 12 fibers. Shifting $m_t \mapsto (m_t + k) \bmod 12$ shifts $\delta_{t, p+k} = \delta_{t, p}$ and $\mathbb{I}[p+k = m_t + k] = \mathbb{I}[p = m_t]$, guaranteeing exact equivariance at layer 0.
+- **Chord-State Lifting (`EquivariantChordStateEmbedding`):** Conditioning inputs (previously generated chords in AR, unmasked context chords in Masked, or chosen chord $c_t$ inside `ConditionalBassHead`) are lifted identically: relative root $(r - p) \bmod 12$, root-gated and global quality embeddings, relative bass $(b - p) \bmod 12$, binary chord-tone membership at fiber $p$, hold-duration embedding, and $C_{12}$-invariant embeddings for `N.C.`, `BOS`, and `MASK`.
+
+### 4.2 Exact $C_{12}$-Equivariant Axial Conformer-Transformer Blocks
+
+Each block factorizes computation across the **temporal axis** and **pitch-class axis**, replacing standard LayerNorm/GELU with pre-norm `RMSNorm` and `SwiGLU`:
+
+1. **Pitch-Axis Mixing (`EquivariantPitchAttention` + `CircularPitchConv`).**  
+   By representation theory of finite cyclic groups [Cohen & Welling, 2016], a full-circle 1D convolution over $\mathbb{Z}_{12}$ with kernel size 12,
+   $$y_p = \sum_{\delta=0}^{11} W_\delta \, x_{(p - \delta) \bmod 12} + \mathbf{b},$$
+   is the **most general $C_{12}$-equivariant linear map** on $\mathbb{R}^{12 \times D}$. It directly encodes fixed tonal intervals—perfect fifths ($\delta=7$), major/minor thirds ($\delta=4,3$), and leading-tone resolutions ($\delta=1$). In parallel, we apply multi-head pitch self-attention with shared $Q/K/V$ projections and a learned relative-interval bias $B_{h, (p_i - p_j) \bmod 12}$, allowing context-dependent harmonic interactions (e.g., deciding between major and minor mediant interpretations depending on melody context).
+2. **Hybrid Local + Global $C_{12}$-Invariant Temporal Attention (`EquivariantTemporalAttention`).**  
+   Purely per-fiber temporal attention cannot directly compare *global* phrase events across different pitch classes, while naive pooling destroys pitch-class identity. Our key design trick splits attention heads into two halves:
+   - *Local per-fiber heads* ($H_{\text{loc}}$): Each fiber $p$ attends independently across time with shared weights and Rotary Position Embeddings (RoPE) [Su et al., 2024], tracking pitch-specific sustains and resolutions.
+   - *Global $C_{12}$-invariant heads* ($H_{\text{glob}}$): We apply RoPE identically to each fiber's query/key vectors $q_{t,p}, k_{s,p} \in \mathbb{R}^{d_h}$ and flatten $(12, d_h) \to 12 d_h$ before computing scaled dot-product attention. Because inner products sum over all 12 fibers,
+     $$\langle Q_t, K_s \rangle = \sum_{p=0}^{11} \langle \text{RoPE}(q_{t,p}), \, \text{RoPE}(k_{s,p}) \rangle,$$
+     the temporal attention weights $\alpha_{t,s}$ are **strictly $C_{12}$-invariant** under any cyclic permutation of $p$, while the weighted sum over values $v_{s,p}$ routes fiber information **strictly $C_{12}$-equivariantly**!
+3. **Multi-Scale Conformer Temporal Convolution (`EquivariantTemporalConv`).**  
+   Inspired by Conformer [Gulati et al., 2020], v2 blocks insert a GLU-gated parallel depthwise temporal convolution with kernel sizes $k=3$ (filtering 16th/8th-note passing tones) and $k=9$ (aggregating beat/half-bar harmonic windows), applied identically per fiber with symmetric padding (bidirectional) or left padding (causal).
+4. **Exact $C_{12}$-Equivariant Cross-Attention (`EquivariantCrossAttention`).**  
+   In `EquiHarm-AR-V2`, every causal decoder block re-queries the full bidirectional melody memory `enc_c` using the same hybrid local + global $C_{12}$-invariant RoPE split, allowing later chord decisions to dynamically re-inspect past and future melodic contours conditioned on the progression already generated.
+
+### 4.3 Multi-Task Heads & Music-Theory Chroma-Similarity Soft Targets
+
+The decoder outputs five heads: (1) C12-invariant 3-way harmonic rhythm action via concatenated mean+max pooling across fibers; (2) 312 joint root$\times$quality logits (`Linear(D, 26)` per fiber) concatenated with an invariant `N.C.` logit; (3) `ConditionalBassHead`, which adds `EquivariantChordStateEmbedding(c_t)` to `dec_h` before predicting 12 bass pitch-class logits (ensuring inversions are conditioned on the chosen chord); (4) 12-dim chord chroma BCE; and (5) an encoder-level 84-way local key+mode head (`Linear(D, 7)` per fiber) forcing internal tonal tracking.
+
+**Chroma-Similarity Soft Target Loss.** Standard uniform label smoothing treats all non-target chords equally—penalizing `Cmaj7` or `Am7` (which share 3 of 4 pitch classes with `C`) identically to a dissonant `F#dim`. In EquiHarm v2, we replace uniform smoothing with a music-theory soft target matrix $Q \in \mathbb{R}^{312 \times 312}$:
+$$Q_{c^*, c} = (1 - \epsilon)\,\mathbb{I}[c = c^*] + \epsilon \cdot \frac{\exp(\text{ChromaF1}(c, c^*) / \tau)}{\sum_{c' \ne c^*} \exp(\text{ChromaF1}(c', c^*) / \tau)},$$
+with $\epsilon = 0.08, \tau = 0.14$. Because $\text{ChromaF1}(\tau_k(c), \tau_k(c^*)) = \text{ChromaF1}(c, c^*)$, this objective is **100% $C_{12}$-equivariant** while rewarding harmonically close substitutions.
+
+### 4.4 Machine-Precision Equivariance Verification
+
+Automated tests (`harmonizer/test_equivariance.py`, `tests/test_harmonizer_v2.py`) verify all four v1/v2 architectures plus `EquiHarm-Structured` across all 11 non-trivial transpositions $k \in \{1, \dots, 11\}$ and all 5 output heads. Maximum float32 numerical discrepancy is **$< 8.4 \times 10^{-7}$**, confirming exact mathematical equivariance up to floating-point rounding.
+
+---
+
+## 5. Decoding Paradigms & Voice-Leading Rendering
+
+A central finding of this project is that **how a harmonizer decodes and structures temporal dependencies matters as much as its backbone**. We developed and compared three complementary decoding paradigms, each targeting a distinct point on the quality–control–latency Pareto frontier.
+
+### 5.1 Bidirectional Event-Span Masked Harmonization (`EquiHarm-Masked` / `V2`)
+
+**Insight: Preventing Held-Frame Leakage.** Standard BERT-style random frame masking fails catastrophically on dense chord grids because consecutive 8th-note frames belong to the same sustained chord; a model can trivially copy unmasked neighbors without learning harmony. We introduce **Chord-Event Span Masking**: during training, ground-truth chords are grouped into contiguous chord-event spans, and entire spans are masked simultaneously using a MaskGIT cosine schedule [Chang et al., 2022] with 25% probability of masking 100% of the song (pure melody-to-harmony).
+
+**Music-Aware Iterative Decoding.** At inference, unmasking confidence based on $\max_c P(c)$ under-ranks clear harmonic pillars when probability mass splits across closely related colorations (e.g., 40% `C`, 35% `Cmaj7`, 20% `Cadd9`). We instead introduce **Root-Marginal Confidence Unmasking**, ranking positions by
+$$\text{conf}_t = \max_{r \in \{0,\dots,11,\text{N.C.}\}} \sum_{q \in \mathcal{Q}} P_t(r, q),$$
+so unmistakable harmonic anchors (tonic openings, authentic cadences) lock in first, and ambiguous passing bars are filled in conditioned on both past and future anchors. Two rounds of **Confidence-Guided Re-Masking** then keep high-confidence pillars fixed while re-masking and polishing the lowest-confidence 25% of frames. Because the decoder is natively bidirectional, this paradigm also supports **user-locked chords and partial reharmonization (inpainting)** out of the box.
+
+### 5.2 Dual-Paradigm Hybrid Ensemble (`EquiHarm Hybrid v2`, 38.96M)
+
+Empirical ablations revealed a clean complementarity between paradigms: bidirectional Masked models achieve higher frame/root accuracy (`Root = 42.59%`), whereas Cross-Attention Autoregressive `EquiHarm-AR-V2` achieves markedly stronger sequential root-motion grammar (`JSD2 = 0.0546` vs. `0.0834`) and harmonic rhythm alignment (`HR F1 = 72.44%` vs. `65.58%`). **`Hybrid-M4+ARV2-Equi-Ens`** fuses 4 diverse Masked checkpoints (`EquiHarm-Masked v1`, `V2`, `V2-Aug`, `V2-Wide`) with `EquiHarm-AR-V2` in log-probability space—using AR-V2 both as a clean-prefix parallel rescorer during refinement and as a harmonic-rhythm prior—while preserving exact $C_{12}$ equivariance.
+
+### 5.3 Single-Pass Structured Global Decoding (`EquiHarm-Structured`, 9.74M)
+
+To eliminate the 16-step iterative decoding bottleneck and fix chord-boundary fragmentation, **`EquiHarm-Structured`** (`harmonizer/models/equiharm_structured.py`, `harmonizer/structured_decode.py`) combines EquiHarm's $C_{12}$-equivariant encoder–decoder with Adaptive-style global structured decoding:
+
+1. **Single-Pass Fully Masked Emissions:** A single forward pass with all chord tokens masked produces frame log-probabilities $\log P_t(c)$ and hidden states `dec_h`.
+2. **Decoupled Actual Label-Change Supervision:** Hooktheory onset annotations mix *actual chord changes* with *same-chord re-attacks*. We add a dedicated $C_{12}$-invariant `change_head` (taking mean+max fiber pools concatenated with raw within-stride timing features) trained solely on actual label changes $\mathbb{I}[c_t \ne c_{t-1}]$ with `pos_weight = 3.0`. At decode time, we subtract $\log(3)$ from the logits to restore exact calibrated prior odds.
+3. **Auxiliary Root-Marginal Loss:** We supervise the log-sum-exp root marginal $\ell^{\text{root}}_{t, r} = \log\sum_{q=0}^{25} \exp(\ell_{t, r, q})$ with weight $0.5$, pooling evidence for common roots across rare chord qualities.
+4. **Global Viterbi Path Optimization:** Over the union of per-frame top-$k$ candidates ($k=6$, verified against exhaustive search), we run exact $O(T K^2)$ Viterbi DP maximizing:
+   $$\sum_{t=1}^{T_c} \log P_t(c_t) + \sum_{t=2}^{T_c} \Big[ \mathbb{I}[c_t = c_{t-1}] \log(1 - p^{\text{chg}}_t) + \mathbb{I}[c_t \ne c_{t-1}]\big(\log p^{\text{chg}}_t + \lambda_{\text{tr}} \Phi_{\text{tr}}(c_{t-1}, c_t)\big) \Big],$$
+   where $\Phi_{\text{tr}}$ is a **TRAIN-only, transposition-invariant relative transition prior** $\log P(q_t, (r_t - r_{t-1}) \bmod 12 \mid q_{t-1})$ smoothed with a $0.5$-count Dirichlet prior. Crucially, no hard barline change rule is imposed. Our final production bundle averages predictions equally across **3 fixed seeds** ($3 \times 3.25\text{M} = 9.74\text{M}$).
+
+### 5.4 Lightweight CPU Arranger (`Adaptive`, 4.75M)
+
+For real-time CPU responsiveness, the repository also includes `Adaptive` (`arranger/`, 6 compact networks totaling 4.75M parameters), which supports 19 voiced chord qualities, root-position bass, optional rhythmic grouping constraints (`free`, `compound`, `bar`, `adaptive`), and executes end-to-end core inference in **10–20 ms on CPU**.
+
+### 5.5 Optimal DP Minimum-Voice-Leading MIDI Renderer
+
+Translating chord symbols into playable MIDI requires smooth voice leading. `harmonizer/voicing.py` solves two sequential exact Viterbi dynamic programs:
+1. **Bass Line DP:** Selects MIDI bass pitches in `[36, 55]` matching the predicted `bass_pc` (respecting inversions), minimizing stepwise bass motion plus gentle centering around MIDI 45.
+2. **Upper-Structure Voicing DP:** Enumerates close and drop-2 open 3- and 4-note voicings (dropping the pure 5th first on 5+ tone extensions, following standard jazz/pop practice) bounded cleanly below the local melody floor (`min_melody - 2` semitones), minimizing symmetric Chamfer-$L_1$ voice motion plus $0.35\times$ outer-voice smoothness. Outputs are exported as DAW-ready 2-track MIDI files preserving original melody expression and embedding chord-symbol meta-text events.
+
+---
+
+## 6. Experiments
+
+### 6.1 Dataset, Protocol & Metrics
+
+All models are trained and evaluated on the official **artist-disjoint Hooktheory split** [Donahue et al., 2022]: **20,969** TRAIN (19,160 with melody), **1,957** VALID, and **2,493** TEST songs spanning **601 disjoint test artists**. Every evaluation runs under **true free generation (zero teacher forcing)**.
+
+- **Reference Accuracy Metrics:** Frame-level and Song-level **Root Acc**, **MajMin** (coarse triad match), **Exact-26** (full 313-way vocabulary), **Chroma F1** (pitch-class set overlap), **Bass/Inv Acc**, **HR F1 (±8th)** (annotated onset alignment within ±2 sixteenth-note frames), and **Actual Change F1** (true label changes excluding same-chord re-attacks).
+- **Musicality Metrics:** Chord-Tone-to-Non-Chord-Tone Ratio (**CTnCTR**, GT `0.836`), Chords/Bar (GT `1.36`), and Root-Bigram Jensen-Shannon Divergence (**JSD2 ↓**, measuring how closely generated root transitions match real songs).
+- **Data-Hygiene Disclosure:** In Section 6.4, the unified-timebase re-evaluation reuses the official 2,493-song TEST split that had been inspected during earlier baseline comparisons; accordingly, all model selection, hyperparameters, and decoding weights were strictly frozen on VALID prior to TEST execution, and Section 6.4 is reported as a *frozen-configuration unified re-evaluation* rather than an untouched holdout.
+
+### 6.2 Architecture Ablations & 7× Parameter Efficiency
+
+Table 1 presents full free-generation results on all 2,493 Hooktheory TEST songs (raw JSONs in `experiments/results/equiharm_test_full/`).
+
+| Model | Params | Frame Root | Song Root | MajMin | Exact26 | Chroma F1 | Bass/Inv | HR F1 (±8th) | Chords/Bar (GT 1.36) | CTnCTR (GT 0.836) | JSD2 ↓ | Key Tonic |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `KeyNorm v1` (internal, K-S detected key) | 1.00M | 26.98% | 27.49% | 17.24% | 14.38% | 47.82% | 25.66% | 37.40% | 0.37 | 0.7018 | 0.1614 | 48.25% |
+| `KeyNorm v1` (internal, Oracle GT key) | 1.00M | 33.68% | 34.73% | 21.64% | 18.43% | 52.06% | 32.43% | 39.03% | 0.38 | 0.6804 | 0.1687 | (oracle) |
+| `BiEnc-AR` (non-equiv., 12-key aug) | 22.66M | 39.05% | 39.32% | 35.72% | 30.51% | 62.16% | 36.81% | 71.95% | 1.05 | 0.8302 | 0.0731 | 69.77% |
+| `EquiHarm-AR v1` ($C_{12}$, stride=2) | 3.22M | 39.73% | 40.03% | 36.34% | 30.96% | 62.64% | 37.31% | 71.86% | 1.07 | 0.8417 | 0.0786 | 70.28% |
+| `EquiHarm-AR v1` ($C_{12}$, full 16th) | 3.21M | 39.99% | 40.07% | 36.61% | 31.08% | 62.80% | 37.68% | 71.52% | 1.05 | 0.8431 | 0.0683 | 71.02% |
+| `EquiHarm-AR-V2` (Conformer + CrossAttn) | 8.95M | 41.27% | 41.61% | 37.59% | 31.75% | 63.89% | 38.89% | **72.44%** | 1.07 | 0.8435 | **0.0546** | 69.23% |
+| `EquiHarm-Masked-V2-Wide` | 9.95M | 42.35% | 42.11% | 38.68% | 32.49% | 63.53% | 40.04% | 65.71% | 1.47 | 0.8740 | 0.0686 | 69.61% |
+| `EquiHarm-Masked v1` | 3.22M | 42.59% | 42.41% | 38.95% | 32.70% | 63.96% | 40.01% | 65.58% | 1.88 | **0.8912** | 0.0834 | 69.97% |
+| `AR-2-Equi-Ens` | 12.17M | 41.55% | 41.94% | 38.10% | 32.30% | 64.04% | 39.01% | **72.48%** | 1.07 | 0.8455 | 0.0694 | — |
+| `Masked-4-Equi-Ens` | 30.01M | 43.46% | 43.20% | 39.81% | 33.61% | 64.47% | 40.98% | 69.13% | **1.41** | 0.8806 | 0.0808 | **71.31%** |
+| **`Hybrid-M4+ARV2-Equi-Ens`** | 38.96M | **44.27%** | **44.03%** | **40.58%** | **34.37%** | **65.25%** | **41.86%** | 69.73% | 1.29 | 0.8795 | 0.0757 | **71.31%** |
+
+**Key Findings:**
+- **7× Parameter Efficiency from Exact Symmetry:** A **3.21M** `EquiHarm-AR v1` outperforms a **22.66M** non-equivariant `BiEnc-AR` trained with full 12-key augmentation across Root (+0.94 pp), MajMin (+0.89 pp), Exact-26 (+0.57 pp), Chroma F1 (+0.64 pp), Bass (+0.87 pp), JSD2 (`0.0683` vs. `0.0731`), and internal Key Tonic accuracy (`71.02%` vs. `69.77%`).
+- **Conformer + Cross-Attention Gains:** Upgrading `EquiHarm-AR v1` to `EquiHarm-AR-V2` boosts Root Acc by +1.28 pp and cuts root-bigram divergence `JSD2` to **0.0546** while achieving **72.44%** HR F1.
+- **Bidirectional Masked vs. AR Complementarity:** Even a 3.22M `EquiHarm-Masked v1` jumps to 42.59% Root Acc (+2.60 pp over `AR v1`), while fusing 4 Masked models with `AR-V2` (`Hybrid-M4+ARV2`) pushes every harmony metric higher (**44.27%** Root, **40.58%** MajMin, **34.37%** Exact-26, **65.25%** Chroma F1, **41.86%** Bass) and brings Chords/Bar (`1.29`) close to ground truth (`1.36`).
+
+### 6.3 Controlled Capacity Scaling Study
+
+To determine the right model capacity for ~20K Hooktheory songs, we fixed the 6+6 layer `EquiHarm-Masked` topology, 24-epoch budget, dropout (`0.15`), batch size (`32`), and deployment decoding (16-step unmasking + 2 refinement rounds), sweeping only fiber width $d_{\text{fiber}} \in \{24, 48, 72, 96, 128, 160, 256\}$ (209K to 22.80M parameters), with 3 random seeds (`17, 42, 123`) at the core widths `48 / 96 / 160`.
+
+| Fiber Width $d_{\text{fiber}}$ | Params | Seeds | VALID Root Acc (%) | VALID Exact-26 (%) | Composite Score |
+|---|---:|---:|---:|---:|---:|
+| 24 | 209K | 1 | 41.10 | 32.13 | 49.24 |
+| 48 | 816K | 3 | 42.17 ± 0.05 | 32.73 ± 0.14 | 49.99 ± 0.23 |
+| **96 (Practical Sweet Spot)** | **3.22M** | **3** | **42.80 ± 0.65** | **33.45 ± 0.64** | **50.46 ± 0.66** |
+| 160 | 8.94M | 3 | 42.62 ± 0.91 | 33.24 ± 0.78 | 50.22 ± 0.83 |
+| 256 | 22.80M | 1 | 43.42 | 33.90 | 50.84 |
+
+*Composite Score = `0.4 × Chroma F1 + 0.3 × MajMin + 0.2 × Exact26 + 0.1 × Actual Change F1 (±2)`.*
+
+- **Underfitting vs. Late-Epoch Overfitting:** 209K parameters clearly underfit, whereas widths $\ge 160$ (8.94M+) overfit in late epochs: on a fixed full-mask probe for `d=160` (seed 42) from epoch 12 to 24, TRAIN probe loss drops from **7.817 → 7.265** while VALID loss rises from **8.254 → 8.466**.
+- **Calibrated Selection:** $d_{\text{fiber}}=96$ (**3.22M**) offers the best trade-off across mean quality, seed stability, and parameter efficiency. Because 95% seed+artist bootstrap intervals between `d=96` and adjacent widths (`48` and `160`) cross zero, we treat 3.22M as a practical sweet spot rather than claiming a uniquely sharp statistical optimum.
+
+![Capacity scaling across fiber widths on Hooktheory VALID](../experiments/results/capacity-study/capacity.png)
+
+![Fixed full-mask probe learning curves showing late-epoch overfitting at 8.94M](../experiments/results/capacity-study/learning-curves.png)
+
+### 6.4 Unified Timebase Re-Evaluation: `EquiHarm-Structured` vs. `Hybrid v2` vs. `Adaptive`
+
+Table 2 compares all production paradigms under identical reference timebase and scoring rules on the 2,493-song TEST split, together with CPU inference latency measured on a 4-thread CPU (batch 1, warm weights, median of 3 core inference runs on *Zhuyu*, *F*, and *hate*).
+
+| Model | Params | Root Acc | Exact26 | Chroma F1 | Bass Acc | Actual Change F1 | Change F1 (±2) | 6/8 Root (17 songs) | CPU Latency (*Zhuyu*) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Adaptive` (6 networks) | 4.75M | 42.84% | 33.74% | 65.19% | 40.22% | 63.73% | 68.32% | 56.87% | **18.3 ms** |
+| `EquiHarm Hybrid v2` (5 networks) | 38.95M | 44.38% | 34.45% | 65.33% | 41.94% | 58.38% | 65.79% | **60.83%** | — |
+| Capacity Model (single, `d=96`) | 3.22M | 41.36% | 31.76% | 62.75% | — | 52.17% | 62.08% | — | 5,158.1 ms |
+| `EquiHarm-Structured` (single, seed 42) | 3.25M | 44.64% | 34.90% | 65.96% | 42.06% | 63.68% | 68.28% | 59.91% | — |
+| **`EquiHarm-Structured` (3-seed ens)** | **9.74M** | **44.89%** | **35.22%** | **66.13%** | **42.28%** | **65.55%** | **69.82%** | 58.16% | 2,179.5 ms |
+
+**Artist-Clustered Paired 95% Confidence Intervals (601 Test Artists):**
+- **`EquiHarm-Structured` (3-seed) vs. `Adaptive`:** Statistically significant gains on every core metric—Root **+2.050 pp** `[+1.379, +2.580]`, Exact-26 **+1.484 pp** `[+0.913, +1.939]`, Chroma F1 **+0.941 pp** `[+0.532, +1.258]`, Actual Change F1 **+1.827 pp** `[+1.357, +2.332]`, Change F1 (±2) **+1.499 pp** `[+0.985, +2.089]`, and Bass **+2.060 pp** `[+1.442, +2.589]`.
+- **`EquiHarm-Structured` (3-seed) vs. `EquiHarm Hybrid v2`:** At **~1/4 the parameters** (9.74M vs. 38.95M), Exact-26 improves by **+0.771 pp** `[+0.108, +1.620]` and Actual Change F1 surges by **+7.173 pp** `[+6.365, +8.175]` (Root +0.519 pp, CI crosses zero).
+- **Ensemble vs. Single Seed (`9.74M` vs. `3.25M`):** Ensembling 3 seeds adds **+0.325 pp** `[+0.026, +0.627]` on Exact-26 and **+1.871 pp** `[+1.341, +2.318]` on Actual Change F1 (while Root CI crosses zero), showing that the ensemble's primary contribution is **stabilizing harmonic rhythm boundaries**.
+- **Notation Invariance & 6/8 Analysis:** Re-notating 96 VALID `6/4` songs into `6/8` (identical physical audio and chords) yields Exact-26 consistency of **68.08%** for `Structured 96` vs. **82.11%** for a uniform quarter-clock variant (`Quarter 96`, 1.76M params, 77.9 ms CPU on *Zhuyu*), though `Quarter 96` trails `Structured 96` on overall harmony quality. On the 17 real `6/8` TEST songs, `EquiHarm-Structured` scores **58.16%** Root / **49.22%** Exact-26 / **68.15%** Change F1 (vs. `Adaptive` 56.87% / 47.00% / 61.36%), while `Hybrid v2` leads on 6/8 Root (**60.83%**).
+
+---
+
+## 7. The Objective–Perceptual Divergence: Why Higher Frame Scores Do Not Always Sound Better
+
+A pivotal insight emerged only after we built a beat-aligned, zero-dependency Web Audio A/B listening workbench (`demo/index.html`) allowing instantaneous mid-playback switching across engines on eight diverse melodies (`outputs/harmony-study/`). Contrary to the objective leaderboard in Table 2, **repeated human A/B listening consistently favored the original 5-model `EquiHarm Hybrid v2` over `EquiHarm-Structured` and `Adaptive`** for phrase-level musicality and emotional momentum.
+
+### 7.1 Progression-Level Case Studies
+
+Inspecting the actual chord progressions reveals *why* this reversal happens:
+
+1. ***See You Again* (4/4, C Major)**
+   - **`EquiHarm Hybrid v2`:** Generates the classic pop cycle `F → C → G → Am` (`IV–I–V–vi`), landing on the relative minor `Am` with genuine emotional lift and a warmer, lower accompaniment register (mean MIDI 53.2).
+   - **`EquiHarm-Structured` & `Adaptive`:** Collapse into `F → C → G → C` (`IV–I–V–I`), repeatedly resolving conservatively back to tonic `C`. Frame-wise, `C` is statistically "never wrong," yet the phrase immediately loses forward momentum.
+2. ***Nansan Renovation* /《我去看看南三装修得怎么样了》(4/4, C Minor)**
+   - **`EquiHarm Hybrid v2`:** Produces a crisp 4-bar functional cycle `Cm → E♭ → B♭ → G` (`i–III–VII–V`), where the dominant `G` creates natural leading-tone tension back to `Cm`.
+   - **`EquiHarm-Structured`:** Lingers in tonic/subtonic oscillation (`Cm → B♭ → Cm → E♭ → B♭ → Cm → …`), delaying dominant pull until the phrase ending and weakening structural drive.
+3. ***Zhuyu* /《珠玉》(6/8, F Minor)**
+   - **`EquiHarm Hybrid v2`:** Generates a flowing `Fm → D♭ → B♭m → E♭ → Fm` (`i–VI–iv–VII–i`) progression—consistent with `Hybrid v2` also holding the highest TEST Root accuracy on the 6/8 subset (**60.83%**).
+   - **`EquiHarm-Structured`:** Fragments into busier harmonic motion (`Fm → D♭ → E♭ → B♭m → D♭ → E♭`) and resolves the ending onto a major `F` chord.
+
+### 7.2 First-Principles Diagnosis
+
+Two statistical mechanisms explain this objective–perceptual divergence:
+
+1. **Frame-Level Cross-Entropy Rewards Mode-Seeking "Safe" Chords.** When a melody bar is harmonically compatible with both a high-frequency tonic (`C`) and a color/deceptive chord (`Am`), predicting the higher-prior tonic minimizes expected frame-level risk under one-to-many ground-truth ambiguity. Global Viterbi decoding with transition smoothing further amplifies high-prior paths, yielding cleaner boundaries (+7.17 pp Change F1) at the expense of harmonic contrast.
+2. **Long-Range Functional Memory in Dual-Paradigm Ensembles.** `EquiHarm Hybrid v2` combines four bidirectional Masked models with a Cross-Attention Autoregressive model (`EquiHarm-AR-V2`, `JSD2 = 0.0546`) across 38.96M parameters. The AR component explicitly conditions on previously generated chords, reinforcing coherent 4-bar functional templates (`IV–I–V–vi`, `i–III–VII–V`) and decisive dominant resolutions rather than locally safe frame averages.
+
+**Takeaway for MIR:** Beyond ~44% frame Root accuracy on Hooktheory, optimizing purely for offline frame agreement yields diminishing—and sometimes negative—perceptual returns. Real musical quality is governed by phrase-level functional arcs, cadential tension, bass voice-leading, and interactive controllability.
+
+---
+
+## 8. Limitations, Deployment & Future Work
+
+### 8.1 Honest Limitations
+
+1. **Scarce Native Compound-Meter Data:** Hooktheory contains only 27 TRAIN, 3 VALID, and 17 TEST pure `6/8` segments. Although `MeterClock` fixes the $2\times$ timebase bug, we cannot claim general mastery of all compound meters from 27 training examples.
+2. **Conservative Bass / Inversion Predictions:** While `EquiHarm-Structured` achieves 42.28% Bass Acc, its predicted non-root inversion rate remains very low; most bass accuracy gains stem from improved root prediction rather than expressive slash-chord bass lines.
+3. **CPU Latency vs. Quality Trade-Off:** `EquiHarm-Structured` (2.18 s on *Zhuyu*) and `Hybrid v2` are orders of magnitude slower on CPU than `Adaptive` (18.3 ms), preventing single-engine real-time auditioning on CPU without distillation or quantization.
+
+### 8.2 Dual-Mode DAW VST3/AU Deployment & Next Steps
+
+Rather than discarding any paradigm, our three engines form a natural **dual-mode DAW plugin architecture**:
+- **Real-Time Draft Mode (`Adaptive`, ~18 ms CPU):** Instant auditioning while playing melodies or dragging MIDI clips into a DAW.
+- **High-Quality Render & Inpainting Mode (`EquiHarm Hybrid v2` / `EquiHarm-Structured`):** One-click full-song harmonization with temperature-controlled creative variations, chord locking, and localized reharmonization via bidirectional masked inpainting.
+
+Future research will target the perceptual bottlenecks shared by all current models: **explicit bass-line/inversion modeling**, **controllable phrase cadences** (half vs. authentic vs. deceptive), and **harmonic complexity conditioning** (pop triads $\leftrightarrow$ jazz extensions and secondary dominants), alongside open-source software dissemination via JOSS.
+
+---
+
+## 9. Related Work
+
+Early neural melody harmonization systems relied on LSTMs or bi-directional RNNs over fixed beat grids and key-normalized major/minor triads [Yeh et al., 2021]. Subsequent work introduced variational autoencoders for flexible melody-to-chord translation [Rhyu et al., 2020], user-controlled harmonic surprisal conditioning [Chen et al., 2021], and graph neural networks for symbolic Roman numeral analysis [Karystinaios & Widmer, 2023]. Hooktheory was popularized as a large-scale artist-disjoint benchmark by SheetSage [Donahue et al., 2022].
+
+EquiHarm bridges symbolic MIR with geometric deep learning [Cohen & Welling, 2016]: whereas prior harmonizers rely on key normalization [Krumhansl & Kessler, 1982] or 12-key augmentation, we construct exact $C_{12}$-equivariant Axial Conformer-Transformers combining Conformer temporal convolutions [Gulati et al., 2020], RoPE [Su et al., 2024], and MaskGIT-style iterative masked generation [Chang et al., 2022] adapted with music-aware chord-event span masking and root-marginal confidence unmasking.
+
+---
+
+## Appendix: Reproducibility & Quick Start
 
 ```bash
-# 1. 启动浏览器交互 A/B 试听页（默认选中原 EquiHarm v2，按 1/2/3/4 或 A 实时切换）
+# 1. Run automated verification suite (exact C12 equivariance, Viterbi, timebase, voicing, MIDI)
+pytest -v
+
+# 2. Launch offline interactive A/B listening workbench (press 1/2/3/4 or A to switch live)
 python3 -m http.server 8765 --directory demo
 
-# 2. 原 EquiHarm Hybrid v2（听感优先）
+# 3. EquiHarm Hybrid v2 (5-model dual-paradigm ensemble — best subjective musicality)
 python scripts/harmonize_equiharm.py --midi data/珠玉.mid
+python scripts/harmonize_equiharm.py --midi data/珠玉.mid --temperature 0.8 --seed 7
 
-# 3. 融合版 EquiHarm-Structured（指标与体积均衡）
+# 4. EquiHarm-Structured (3-seed single-pass + global Viterbi — highest objective scores)
 python scripts/harmonize_structured.py data/珠玉.mid --output outputs/珠玉_structured.mid
 
-# 4. Adaptive 版（纯 CPU 极速）
+# 5. Adaptive (lightweight 6-network CPU engine — ~18 ms per song)
 python -m arranger data/珠玉.mid -o outputs/珠玉_adaptive.mid
 ```
+
+---
+
+## References
+
+- Chang, H., Zhang, H., Jiang, L., Liu, C., & Freeman, W. T. (2022). *MaskGIT: Masked Generative Image Transformer*. CVPR.
+- Chen, Y.-W., Lee, H.-S., Chen, Y.-H., & Wang, H.-M. (2021). *SurpriseNet: Melody Harmonization Conditioning on User-Controlled Surprise Contours*. ISMIR.
+- Cohen, T., & Welling, M. (2016). *Group Equivariant Convolutional Networks*. ICML.
+- Donahue, C., Thickstun, J., & Liang, P. (2022). *Melody Transcription via Generative Pre-Training*. ISMIR.
+- Gulati, A., et al. (2020). *Conformer: Convolution-augmented Transformer for Speech Recognition*. Interspeech.
+- Karystinaios, E., & Widmer, G. (2023). *Roman Numeral Analysis with Graph Neural Networks: On Set-to-Sequence Modeling from Symbolic Scores*. ISMIR.
+- Krumhansl, C. L., & Kessler, E. J. (1982). *A Theory of Tonal Hierarchies in Music*. Psychological Review, 89(4), 334–368.
+- Rhyu, S., Choi, H., Kim, S., & Lee, K. (2020). *Translating Melody to Chord: Structured and Flexible Harmonization of Melody with Variational Autoencoders*. ISMIR.
+- Su, J., Ahmed, M., Lu, Y., Pan, S., Bo, W., & Liu, Y. (2024). *RoFormer: Enhanced Transformer with Rotary Position Embedding*. Neurocomputing, 568, 127063.
+- Yeh, Y.-C., et al. (2021). *Automatic Melody Harmonization with Triad Chords: A Comparative Study*. Journal of New Music Research, 50(1), 37–51.

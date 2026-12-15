@@ -123,7 +123,7 @@ checkpoints/
   arranger/                 6-network Adaptive arranger checkpoints (LFS-tracked)
   equiharm/                 5 original EquiHarm v2 champion checkpoints (LFS-tracked)
 demo/                       Offline interactive A/B audio comparison showcase (Web Audio + Piano Roll)
-docs/EQUIHARM.md            Technical architecture & full benchmark reference
+docs/TECHNICAL_REPORT.md    English paper-style technical report & full benchmark reference
 experiments/
   study/                    Reproducible capacity scaling & structured fusion study harness
   results/

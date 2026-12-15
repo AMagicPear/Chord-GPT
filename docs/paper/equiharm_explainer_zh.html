@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EquiHarm 技术讲解：精确 C₁₂ 移调等变旋律配和弦</title>
+<style>
+/* Utilitarian · Technical Explainer (Offline Self-Contained) · Answer-first compact hero with inline emphasis metrics · Failure modes → C12 Equivariance & Architecture → 7x Pareto Efficiency → Capacity Scaling → Three Decoding Paradigms → Objective–Perceptual Divergence (full-bleed band) → Limitations & DAW Roadmap → References · System CJK Sans + System Monospace · Crisp Gallery White (#FFFFFF) + Deep Ink (#111827) + Functional Teal (#0F766E / #0D5D56) + Secondary Ochre (#B45309 / #92400E) · 0px image/diagram radius · Single emphasis numeral row (7x) · Signature visual: C12 Fiber Equivariance & Axial Flow SVG · Charts: Scatter Pareto, Dual-Curve Generalization Gap, Harmonic Progression Comparison Strip */
+
+:root {
+  --paper: #FFFFFF;
+  --band: #F3F6F8;
+  --ink: #111827;
+  --ink2: #374151;
+  --mute: #4B5563;
+  --hair: #D5DCE4;
+  --accent: #0F766E;
+  --accent-text: #0B5953;
+  --accent-2: #B45309;
+  --accent-2-text: #853D06;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+  --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 64px var(--pad-x) 92px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+/* Typography */
+h1, h2, h3 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 4.2vw, 48px);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: clamp(24px, 2.5vw, 30px);
+  line-height: 1.28;
+  letter-spacing: -0.015em;
+  margin-bottom: 18px;
+}
+
+h3 {
+  font-size: 18px;
+  line-height: 1.38;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 16px;
+  color: var(--ink2);
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+p:last-child {
+  margin-bottom: 0;
+}
+
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+a {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+
+a:hover {
+  color: var(--ink);
+}
+
+code, .mono {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  color: var(--ink);
+}
+
+.measure {
+  max-width: 68ch;
+}
+
+/* Grid helpers */
+.span-12 { grid-column: 1 / -1; }
+.span-10 { grid-column: 1 / span 10; }
+.span-8  { grid-column: 1 / span 8; }
+.span-4  { grid-column: span 4; }
+.col-1-4 { grid-column: 1 / span 4; }
+.col-5-12 { grid-column: 5 / span 8; }
+.col-1-6 { grid-column: 1 / span 6; }
+.col-7-12 { grid-column: 7 / span 6; }
+
+/* Sections */
+.sec-s {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+  margin-top: 68px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+
+.sec-first {
+  margin-top: 44px;
+}
+
+/* Hero */
+.hero {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+.hero-deck {
+  grid-column: 1 / span 10;
+  margin-top: 18px;
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--ink2);
+  max-width: 66ch;
+}
+
+.hero-meta {
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+
+/* Emphasis Metric Strip (open hairlines, zero cards) */
+.metric-strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+  padding-top: 22px;
+  border-top: 2px solid var(--ink);
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metric-val {
+  font-family: var(--font-mono);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.metric-val.accent {
+  color: var(--accent-text);
+}
+
+.metric-desc {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+/* Open 3-column strip (hairline top, 0 boxes) */
+.three-col {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 20px;
+}
+
+.col-item {
+  border-top: 1px solid var(--hair);
+  padding-top: 14px;
+}
+
+.col-item p {
+  font-size: 15px;
+  line-height: 1.68;
+}
+
+/* Open Equation Strip */
+.eq-block {
+  margin: 18px 0 20px;
+  padding: 12px 0 12px 18px;
+  border-left: 2px solid var(--accent);
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  overflow-x: auto;
+}
+
+.eq-note {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  color: var(--mute);
+}
+
+/* Figures & Charts */
+figure {
+  grid-column: 1 / -1;
+  margin: 26px 0 24px;
+  padding: 0;
+}
+
+.fig-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  margin-bottom: 14px;
+  max-width: 64ch;
+  text-wrap: pretty;
+}
+
+figcaption {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--mute);
+  max-width: 78ch;
+}
+
+svg.viz {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* Pure CSS hover delight on SVG marks */
+svg.viz .mark {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  cursor: default;
+}
+
+svg.viz:has(.mark:hover) .mark:not(:hover) {
+  opacity: 0.42;
+}
+
+/* Open Tables (max 3, zero zebra stripes) */
+.table-wrap {
+  grid-column: 1 / -1;
+  overflow-x: auto;
+  margin: 22px 0 18px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.48;
+}
+
+caption {
+  caption-side: top;
+  text-align: left;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+
+thead th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+  padding: 10px 10px 10px 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  vertical-align: bottom;
+}
+
+thead th.num, tbody td.num {
+  text-align: right;
+}
+
+tbody td {
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody td.num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+tbody tr.highlight td {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+tbody tr.group-sep td {
+  border-top: 1.5px solid #B8C4D0;
+}
+
+.best {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+/* Full-Bleed Band (at most 1 per report) */
+.full-band {
+  grid-column: 1 / -1;
+  margin-top: 68px;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 48px var(--pad-x) 52px;
+  background: var(--band);
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+/* Pull Quote */
+blockquote.pull-quote {
+  grid-column: 1 / span 10;
+  margin: 26px 0 8px;
+  padding: 4px 0 4px 22px;
+  border-left: 3px solid var(--accent);
+  font-size: clamp(20px, 2.2vw, 25px);
+  line-height: 1.48;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+blockquote.pull-quote footer {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
+/* Lists */
+ul.clean-list, ol.ref-list {
+  margin: 12px 0 18px;
+  padding-left: 20px;
+  color: var(--ink2);
+}
+
+ul.clean-list li, ol.ref-list li {
+  margin-bottom: 10px;
+  line-height: 1.68;
+}
+
+ol.ref-list {
+  font-size: 14px;
+  color: var(--mute);
+}
+
+/* Responsive (strictly @media screen so A4 print preserves multi-column layouts) */
+@media screen and (max-width: 900px) {
+  .metric-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .three-col {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .col-1-4, .col-5-12, .col-1-6, .col-7-12, .span-10, .span-8 {
+    grid-column: 1 / -1;
+  }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child), .metric-strip, .three-col { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- Answer-First Hero -->
+  <header class="hero">
+    <h1 class="span-12">用精确 C<sub>12</sub> 移调等变重写旋律配和弦：3.21M 参数反超 7 倍规模基线</h1>
+    <p class="hero-deck">
+      把十二平均律的移调对称直接写进神经网络的几何结构，彻底去掉脆弱的外部调性检测前端。本文按第一性原理拆解 <strong>EquiHarm</strong> 的核心洞察、架构设计、容量扩展规律，以及我们在人耳 A/B 盲听中发现的“离线高分反而不如双范式集成好听”的深层原因。
+    </p>
+    <p class="hero-meta">
+      作者：沈立（苏州大学计算机科学与技术学院） · 项目仓库：<a href="https://github.com/AMagicPear/Chord-GPT" target="_blank" rel="noopener noreferrer">github.com/AMagicPear/Chord-GPT</a> · 基准集：Hooktheory 官方按艺人切分测试集（2,493 首 / 601 位未见艺人，零 Teacher Forcing）
+    </p>
+
+    <div class="metric-strip">
+      <div class="metric-item">
+        <span class="metric-val accent">7×</span>
+        <span class="metric-desc">参数效率提升：3.21M 等变模型全面超越 22.66M 十二调增强基线</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-val">&lt;8.4×10<sup>−7</sup></span>
+        <span class="metric-desc">全部 12 个调性与 5 个输出头上的 float32 精确等变最大误差</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-val">44.89%</span>
+        <span class="metric-desc">统一时基下 3 种子 Structured 的最高根音准确率（Exact-26 达 35.22%）</span>
+      </div>
+      <div class="metric-item">
+        <span class="metric-val">18.3 ms</span>
+        <span class="metric-desc">轻量 CPU 引擎 Adaptive 在《珠玉》上的单曲推理延迟，支持 DAW 实时试听</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Section 1: Problem & Failure Modes -->
+  <section class="sec-s sec-first">
+    <div class="span-10">
+      <h2>为什么传统神经配和弦总在真实编曲里翻车</h2>
+      <p class="measure">
+        给一段单音旋律配和弦，人类编曲师其实同时在做五件事：听出隐含调性与中途转调、区分经过音与和弦骨干音、决定和弦在何时切换（和声节奏）、在 4 至 8 小节乐句尺度上构造起承转合的功能张力，以及把低音与声部平顺地铺在旋律下方。当我们把常见学术模型放进 DAW 实战测试时，暴露出三个结构性短板。
+      </p>
+    </div>
+
+    <div class="three-col">
+      <div class="col-item">
+        <h3>1. 外部调性检测的单点故障</h3>
+        <p>
+          许多早期系统（包括我们内部未发布的早期调性归一化基线 <code>KeyNorm v1</code>）都先用 Krumhansl–Schmuckler（K–S）算法猜出调性，再转到 C 大调 / A 小调。但在 Hooktheory 测试集上，K–S 的精确主音识别率只有 <strong>48.25%</strong>。前奏、中古调式或中途转调一旦判错，下游神经网络拿到的就是整体错位的音高，<code>KeyNorm v1</code> 的根音准确率直接从 Oracle 调性的 33.68% 暴跌至 26.98%。
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>2. 对称性盲区与增强低效</h3>
+        <p>
+          为了去掉调性检测器，常见做法是对普通 Transformer 做 12 调移调数据增强。但普通 Transformer 把 12 个音级当成彼此无关的离散 ID，被迫用大量参数重复背诵 12 套等价的和声语法，而且数学上依然无法保证“旋律升高 2 个半音，输出和弦也精确升高 2 个半音”。
+        </p>
+      </div>
+      <div class="col-item">
+        <h3>3. 粗网格、曝光偏差与指标鸿沟</h3>
+        <p>
+          按小节或半小节量化会抹平流行乐的 16 分切分抢拍，也会破坏 6/8、12/8 复合拍节律；纯自回归解码看不到后续终止式；而纯逐帧交叉熵在“一旋律多正解”的歧义小节里，会悄悄奖励高频保守的主和弦，导致离线指标变高、人耳听感却变平。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: Core Insight & Architecture -->
+  <section class="sec-s">
+    <div class="col-1-4">
+      <h2>核心直觉：把和声抬升到 C<sub>12</sub> 循环群的 12 条纤维</h2>
+    </div>
+    <div class="col-5-12">
+      <p>
+        EquiHarm 的出发点非常朴素：<strong>在十二平均律里，移调不是近似规律，而是有限循环群 C<sub>12</sub> = (ℤ<sub>12</sub>, +) 的精确群作用。</strong>把整段旋律平移 +<var>k</var> 个半音，最优和弦的根音与低音必然平移 (+<var>k</var>) mod 12，而和弦色彩（大三、小七、挂四等 26 种性质）、和弦切换边界以及相对声部进行完全不变。
+      </p>
+      <p>
+        用音乐直觉来说，这正是把人类编曲师的<strong>“首调思维 / 相对音高（movable-do）”</strong>升级为<strong>“12 路并行首调”</strong>：普通 Transformer 做 12 调增强相当于用<em>固定调（fixed-do）</em>硬背 12 套谱例；传统先判调再转调（如 <code>KeyNorm v1</code>）是<em>串行押注单个 Do</em>，一旦前奏模糊或中途转调就会全盘错位；而 EquiHarm 把每一层隐藏状态都抬升为 12 条音级纤维张量 <code>H ∈ ℝ<sup>B×T×12×D</sup></code>，让 12 条纤维同时假设 C、C#、D……B 各自是 Do，用同一套相对音程规则并行审视整首旋律，再由全局上下文自然收敛出真实主音与转调。只要输入抬升、中间层和输出头全部与循环平移算子 <var>ρ<sub>k</sub></var> 严格交换，就能从数学上保证 100% 移调一致。
+      </p>
+      <div class="eq-block">
+        f(ρ<sub>k</sub> H) = ρ<sub>k</sub> f(H) &nbsp;&nbsp;∀ k ∈ {0, …, 11}
+        <span class="eq-note">实测全部 5 个输出头在 12 个调性上的最大 float32 误差均小于 8.4 × 10<sup>−7</sup>。</span>
+      </div>
+    </div>
+
+    <!-- Visual 1: Clean Geometric Architecture & C12 Fiber Diagram -->
+    <figure>
+      <div class="fig-title">输入旋律经相对音程抬升为 12 条平行纤维后，沿时间与音级双轴协同建模，支持三种解码范式</div>
+      <svg class="viz" viewBox="0 0 720 385" role="img" aria-label="EquiHarm C12 纤维等变与双轴架构示意图">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4B5563"/>
+          </marker>
+          <marker id="arr-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0F766E"/>
+          </marker>
+          <marker id="arr-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#B45309"/>
+          </marker>
+        </defs>
+
+        <!-- Left Zone: C12 Pitch-Class Circle -->
+        <text x="108" y="20" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">C₁₂ 音级循环群对称</text>
+        <circle cx="108" cy="148" r="76" fill="none" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="4 3"/>
+        <!-- C-E-G & D-F#-A subtle triangles -->
+        <polygon points="108,72 173.8,186 70,213.8" fill="#E2E8F0" fill-opacity="0.35" stroke="#94A3B8" stroke-width="1"/>
+        <polygon points="173.8,110 108,224 32,148" fill="#CCFBF1" fill-opacity="0.35" stroke="#0F766E" stroke-width="1" stroke-dasharray="3 2"/>
+
+        <!-- 12 Pitch Nodes -->
+        <g class="mark"><title>音级 C (p=0)：原始主音位置</title><circle cx="108" cy="72" r="14" fill="#111827"/><text x="108" y="76.5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">C</text></g>
+        <g class="mark"><title>音级 C# (p=1)</title><circle cx="146" cy="82.2" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="146" y="86.5" text-anchor="middle" font-size="11.5" fill="#111827">C#</text></g>
+        <g class="mark"><title>音级 D (p=2)：移调 +2 半音后的对应纤维</title><circle cx="173.8" cy="110" r="14" fill="#0F766E"/><text x="173.8" y="114.5" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">D</text></g>
+        <g class="mark"><title>音级 Eb (p=3)</title><circle cx="184" cy="148" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="184" y="152.5" text-anchor="middle" font-size="11.5" fill="#111827">Eb</text></g>
+        <g class="mark"><title>音级 E (p=4)</title><circle cx="173.8" cy="186" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="173.8" y="190.5" text-anchor="middle" font-size="11.5" fill="#111827">E</text></g>
+        <g class="mark"><title>音级 F (p=5)</title><circle cx="146" cy="213.8" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="146" y="218" text-anchor="middle" font-size="11.5" fill="#111827">F</text></g>
+        <g class="mark"><title>音级 F# (p=6)</title><circle cx="108" cy="224" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="108" y="228.5" text-anchor="middle" font-size="11.5" fill="#111827">F#</text></g>
+        <g class="mark"><title>音级 G (p=7)</title><circle cx="70" cy="213.8" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="70" y="218" text-anchor="middle" font-size="11.5" fill="#111827">G</text></g>
+        <g class="mark"><title>音级 Ab (p=8)</title><circle cx="42.2" cy="186" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="42.2" y="190.5" text-anchor="middle" font-size="11.5" fill="#111827">Ab</text></g>
+        <g class="mark"><title>音级 A (p=9)</title><circle cx="32" cy="148" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="32" y="152.5" text-anchor="middle" font-size="11.5" fill="#111827">A</text></g>
+        <g class="mark"><title>音级 Bb (p=10)</title><circle cx="42.2" cy="110" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="42.2" y="114.5" text-anchor="middle" font-size="11.5" fill="#111827">Bb</text></g>
+        <g class="mark"><title>音级 B (p=11)</title><circle cx="70" cy="82.2" r="12" fill="#FFFFFF" stroke="#94A3B8"/><text x="70" y="86.5" text-anchor="middle" font-size="11.5" fill="#111827">B</text></g>
+
+        <!-- Shift arc +k -->
+        <path d="M 124 52 Q 168 58 188 94" fill="none" stroke="#B45309" stroke-width="2" marker-end="url(#arr-amber)"/>
+        <text x="176" y="54" font-size="12.5" font-weight="700" fill="#853D06">移调 +k</text>
+
+        <!-- Center formula text -->
+        <text x="108" y="144" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">f(ρₖH) = ρₖf(H)</text>
+        <text x="108" y="162" text-anchor="middle" font-size="12" fill="#0B5953" font-weight="600">误差 &lt; 8.4×10⁻⁷</text>
+
+        <!-- Bottom equivariant vs invariant summary -->
+        <line x1="16" y1="262" x2="202" y2="262" stroke="#D5DCE4" stroke-width="1"/>
+        <text x="16" y="284" font-size="12.5" font-weight="700" fill="#111827">等变输出（随 +k 旋转）</text>
+        <text x="16" y="303" font-size="12" fill="#4B5563">根音 · 低音 · 12维色度 · 局部主音</text>
+        <text x="16" y="330" font-size="12.5" font-weight="700" fill="#111827">不变输出（移调固定）</text>
+        <text x="16" y="349" font-size="12" fill="#4B5563">26种和弦性质 · 无和弦 · 换和弦边界</text>
+
+        <!-- Vertical divider -->
+        <line x1="224" y1="16" x2="224" y2="365" stroke="#D5DCE4" stroke-width="1"/>
+
+        <!-- Right Zone: 3-Stage Axial Pipeline -->
+        <text x="472" y="20" text-anchor="middle" font-size="14" font-weight="700" fill="#111827">双轴 Conformer 编码器与三种解码范式</text>
+
+        <!-- Stage 1: Input & Encoder -->
+        <g class="mark">
+          <title>无损 16 分音符旋律 + MeterClock 复合拍时基映射，保留 99.8% 旋律起音</title>
+          <rect x="242" y="42" width="146" height="58" rx="4" fill="#F8FAFC" stroke="#111827" stroke-width="1.2"/>
+          <text x="315" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">16分音符 + MeterClock</text>
+          <text x="315" y="85" text-anchor="middle" font-size="12" fill="#4B5563">27维不变特征 · 相对音程抬升</text>
+        </g>
+
+        <line x1="315" y1="100" x2="315" y2="124" stroke="#111827" stroke-width="1.3" marker-end="url(#arr)"/>
+
+        <g class="mark">
+          <title>N_enc 层 EquiConformerBlock：时间轴本地+全局不变 RoPE 注意力、k=3/9 多尺度卷积、音级轴全圆环形卷积</title>
+          <rect x="242" y="128" width="146" height="148" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.3"/>
+          <text x="315" y="150" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">双轴 Conformer 编码器</text>
+          <line x1="254" y1="162" x2="376" y2="162" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="315" y="182" text-anchor="middle" font-size="12" fill="#111827">时间 RoPE（局部+全局不变）</text>
+          <line x1="254" y1="196" x2="376" y2="196" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="315" y="216" text-anchor="middle" font-size="12" fill="#111827">多尺度深度卷积 (k=3, 9)</text>
+          <line x1="254" y1="230" x2="376" y2="230" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="315" y="252" text-anchor="middle" font-size="12" font-weight="700" fill="#0B5953">音级注意力 + 环形卷积 (k=12)</text>
+        </g>
+
+        <line x1="315" y1="276" x2="315" y2="300" stroke="#B45309" stroke-width="1.2" marker-end="url(#arr-amber)"/>
+        <g class="mark">
+          <title>编码器辅助头强制内部追踪 84 维局部调式与中途转调</title>
+          <rect x="242" y="304" width="146" height="46" rx="4" fill="#FFFBEB" stroke="#B45309" stroke-width="1"/>
+          <text x="315" y="324" text-anchor="middle" font-size="12.5" font-weight="700" fill="#853D06">辅助监督：84维局部调式</text>
+          <text x="315" y="341" text-anchor="middle" font-size="11.5" fill="#4B5563">无外部调性检测器也能感知转调</text>
+        </g>
+
+        <!-- Arrow Encoder -> Decoder -->
+        <path d="M 388 188 L 414 188" fill="none" stroke="#0F766E" stroke-width="1.6" marker-end="url(#arr-teal)"/>
+
+        <!-- Stage 2: Three Decoding Paradigms -->
+        <g class="mark">
+          <title>步长下采样（16分→8分）后接入三种互补的解码范式</title>
+          <rect x="418" y="42" width="152" height="234" rx="4" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.3"/>
+          <text x="494" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#0B5953">三种互补解码范式</text>
+
+          <rect x="428" y="80" width="132" height="54" rx="3" fill="#FFFFFF" stroke="#0F766E" stroke-width="1"/>
+          <text x="494" y="101" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">双向事件跨度掩码</text>
+          <text x="494" y="121" text-anchor="middle" font-size="11.5" fill="#4B5563">根音边际置信度 + 局部重配</text>
+
+          <rect x="428" y="144" width="132" height="54" rx="3" fill="#FFFFFF" stroke="#475569" stroke-width="1"/>
+          <text x="494" y="165" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">因果交叉注意力 AR-V2</text>
+          <text x="494" y="185" text-anchor="middle" font-size="11.5" fill="#4B5563">强长程功能推进 (JSD2 0.0546)</text>
+
+          <rect x="428" y="208" width="132" height="54" rx="3" fill="#FFFBEB" stroke="#B45309" stroke-width="1"/>
+          <text x="494" y="229" text-anchor="middle" font-size="12.5" font-weight="700" fill="#853D06">单次全局 Viterbi 求解</text>
+          <text x="494" y="249" text-anchor="middle" font-size="11.5" fill="#4B5563">解耦换和弦头 · 客观分最高</text>
+        </g>
+
+        <line x1="494" y1="276" x2="494" y2="300" stroke="#4B5563" stroke-width="1.2" marker-end="url(#arr)"/>
+        <g class="mark">
+          <title>色度相似度软目标损失：按和弦音重叠度给相似和弦温和软标签，保持 100% C12 等变</title>
+          <rect x="418" y="304" width="152" height="46" rx="4" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1"/>
+          <text x="494" y="324" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">色度相似度软目标损失</text>
+          <text x="494" y="341" text-anchor="middle" font-size="11.5" fill="#4B5563">宽容 Cmaj7 替代 C，惩罚离调错配</text>
+        </g>
+
+        <!-- Arrow Decoder -> Heads & Voicing -->
+        <path d="M 570 158 L 594 158" fill="none" stroke="#111827" stroke-width="1.5" marker-end="url(#arr)"/>
+
+        <!-- Stage 3: Heads + DP Voicing -->
+        <g class="mark">
+          <title>五个多任务输出头：313维联合和弦、和声节奏/换和弦、条件低音转位、12维色度</title>
+          <rect x="598" y="42" width="114" height="170" rx="4" fill="#FFFFFF" stroke="#111827" stroke-width="1.2"/>
+          <text x="655" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">多任务输出头</text>
+          <line x1="608" y1="77" x2="702" y2="77" stroke="#E2E8F0" stroke-width="1"/>
+          <text x="655" y="99" text-anchor="middle" font-size="12" fill="#111827">312 和弦 + N.C.</text>
+          <text x="655" y="128" text-anchor="middle" font-size="12" fill="#0B5953">换和弦边界概率</text>
+          <text x="655" y="157" text-anchor="middle" font-size="12" fill="#111827">条件低音转位</text>
+          <text x="655" y="186" text-anchor="middle" font-size="12" fill="#4B5563">12维和弦色度</text>
+        </g>
+
+        <line x1="655" y1="212" x2="655" y2="246" stroke="#111827" stroke-width="1.4" marker-end="url(#arr)"/>
+
+        <g class="mark">
+          <title>两阶段动态规划最小声部进行渲染器：先解低音线，再解低于旋律下界的上声部柱式排列</title>
+          <rect x="598" y="250" width="114" height="100" rx="4" fill="#111827"/>
+          <text x="655" y="276" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">DP 最小声部进行</text>
+          <text x="655" y="298" text-anchor="middle" font-size="12" fill="#CBD5E1">低音平滑 DP</text>
+          <text x="655" y="317" text-anchor="middle" font-size="12" fill="#CBD5E1">上声部避让旋律</text>
+          <text x="655" y="336" text-anchor="middle" font-size="12" fill="#5EEAD4">导出双轨 MIDI</text>
+        </g>
+      </svg>
+      <figcaption>图 1：EquiHarm 的核心数据流。左侧展示 C₁₂ 移调群作用，右侧展示从 16 分音符特征抬升、双轴 Conformer 编码到三种互补解码与 DP 声部进行渲染的完整链路。悬停各模块可查看说明。</figcaption>
+    </figure>
+
+    <div class="span-10">
+      <h3>三个关键工程细节，决定架构能否在真实 MIDI 上落地</h3>
+      <ul class="clean-list">
+        <li><strong>局部 + 全局 C<sub>12</sub> 不变时间注意力：</strong>如果每条纤维各自算时间注意力，就无法捕捉跨音级的全局乐句结构；如果直接平均池化，又会丢掉音级信息。我们把时间注意力头对半拆开——一半逐纤维独立做 RoPE 注意力，另一半把 12 条纤维的 Query/Key 展平求和后再点积：<code>⟨Q<sub>t</sub>, K<sub>s</sub>⟩ = ∑<sub>p=0..11</sub> ⟨RoPE(q<sub>t,p</sub>), RoPE(k<sub>s,p</sub>)⟩</code>。由于对 12 条纤维求和与循环移位无关，时间注意力权重<strong>严格移调不变</strong>，而加权聚合后的 Value 仍<strong>严格移调等变</strong>。</li>
+        <li><strong>全圆环形音级卷积（CircularPitchConv, k=12）：</strong>由有限循环群表示论可知，核宽为 12 的环形一维卷积是 ℝ<sup>12×D</sup> 上最一般的 C<sub>12</sub> 等变线性算子，能直接编码纯五度（Δ=7）、大小三度（Δ=4, 3）和导音解决（Δ=1），再配合带相对音程偏置的音级自注意力处理依赖语境的和声交互。</li>
+        <li><strong>修复 6/8 复合拍 2× 时基错位的 <code>MeterClock</code>：</strong>Hooktheory 按“记谱分母拍”计数（6/8 一小节计 6 拍），而标准 MIDI 按“四分音符”计数（6/8 一小节计 3 拍），直接对齐会让模型把 6/8 小节线看错一倍。我们在 <code>harmonizer/timebase.py</code> 中实现了分段线性可逆坐标映射 <code>n(q) = n<sub>k</sub> + (q − q<sub>k</sub>)·(d<sub>k</sub> / 4)</code>，无损支持中途变速与变拍号。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Section 3: 7x Parameter Efficiency & Ablations -->
+  <section class="sec-s">
+    <div class="span-10">
+      <h2>3.21M 等变模型如何以 1/7 参数量全面反超增强基线</h2>
+      <p class="measure">
+        在 Hooktheory 官方按艺人严格切分的 2,493 首盲测集（601 位训练期未见艺人，全程零 Teacher Forcing）上，我们将 3.21M 参数的精确等变模型 <code>EquiHarm-AR v1</code> 与 22.66M 参数、经过完整 12 调数据增强的普通双编码器 <code>BiEnc-AR</code> 正面对比：等变模型不仅参数量只有对手的 1/7，而且在根音、大小三和弦、26 维精确匹配、色度 F1、低音转位、根音二元转移散度（JSD2）以及内部主音识别率上全部胜出。
+      </p>
+    </div>
+
+    <!-- Visual 2: Parameter Efficiency Pareto Scatter SVG -->
+    <figure>
+      <div class="fig-title">精确 C₁₂ 等变将参数效率推高 7 倍，并将架构前沿推进至 44.89% 根音准确率</div>
+      <svg class="viz" viewBox="0 0 700 400" role="img" aria-label="Hooktheory TEST 参数量与根音准确率帕累托前沿散点图">
+        <!-- Axes & Grid (log10 params from 0.8M to 55M -> x: 74 to 665; y: 25% to 47% -> y: 342 to 36) -->
+        <!-- Y Gridlines: 25, 30, 35, 40, 45 -->
+        <g stroke="#E2E8F0" stroke-width="1">
+          <line x1="74" y1="342" x2="665" y2="342"/>
+          <line x1="74" y1="272.5" x2="665" y2="272.5" stroke-dasharray="3 3"/>
+          <line x1="74" y1="203" x2="665" y2="203" stroke-dasharray="3 3"/>
+          <line x1="74" y1="133.5" x2="665" y2="133.5" stroke-dasharray="3 3"/>
+          <line x1="74" y1="64" x2="665" y2="64" stroke-dasharray="3 3"/>
+        </g>
+        <!-- Axes -->
+        <line x1="74" y1="32" x2="74" y2="342" stroke="#111827" stroke-width="1.3"/>
+        <line x1="74" y1="342" x2="665" y2="342" stroke="#111827" stroke-width="1.3"/>
+
+        <!-- Y ticks -->
+        <g font-family="ui-monospace, Menlo, monospace" font-size="13" fill="#4B5563" text-anchor="end">
+          <text x="64" y="346">25%</text>
+          <text x="64" y="277">30%</text>
+          <text x="64" y="207">35%</text>
+          <text x="64" y="138">40%</text>
+          <text x="64" y="68">45%</text>
+        </g>
+        <text x="20" y="190" transform="rotate(-90 20 190)" text-anchor="middle" font-size="13" fill="#374151">Hooktheory TEST 帧根音准确率 (%)</text>
+
+        <!-- X ticks (log scale: x = 74 + (log10(p) - log10(0.8)) / (log10(55) - log10(0.8)) * 591) -->
+        <!-- 1M: 105.2, 3M: 258.5, 10M: 426.7, 30M: 580.0 -->
+        <g font-family="ui-monospace, Menlo, monospace" font-size="13" fill="#4B5563" text-anchor="middle">
+          <text x="105" y="365">1M</text>
+          <text x="259" y="365">3M</text>
+          <text x="427" y="365">10M</text>
+          <text x="580" y="365">30M</text>
+        </g>
+        <text x="370" y="390" text-anchor="middle" font-size="13" fill="#374151">模型参数量（百万，对数坐标）</text>
+
+        <!-- 7x Efficiency dashed arrow from BiEnc-AR (22.66M -> x=541, 39.05% -> y=146.7) to EquiHarm-AR v1 (3.21M -> x=268, 39.99% -> y=133.6) -->
+        <line x1="528" y1="146" x2="282" y2="135" stroke="#B45309" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arr-amber)"/>
+        <text x="405" y="168" text-anchor="middle" font-size="13.5" font-weight="700" fill="#853D06">参数量减少 7 倍，全指标反超</text>
+
+        <!-- Points -->
+        <!-- KeyNorm v1 K-S: 1.00M (105), 26.98% (314.5) -->
+        <g class="mark">
+          <title>KeyNorm v1（内部基线，K-S 自动判调）：1.00M，26.98% 根音准确率</title>
+          <rect x="99" y="308.5" width="12" height="12" fill="#64748B"/>
+          <text x="120" y="319" font-size="13" fill="#4B5563">KeyNorm v1 (K-S 判调)</text>
+        </g>
+
+        <!-- KeyNorm v1 Oracle: 1.00M (105), 33.68% (221.4) -->
+        <g class="mark">
+          <title>KeyNorm v1（内部基线，人工真值调性）：1.00M，33.68% 根音准确率</title>
+          <polygon points="105,214 112,221 105,228 98,221" fill="#64748B"/>
+          <text x="120" y="226" font-size="13" fill="#4B5563">KeyNorm v1 (真值调性)</text>
+        </g>
+
+        <!-- BiEnc-AR: 22.66M (541), 39.05% (146.7) -->
+        <g class="mark">
+          <title>BiEnc-AR（非等变 + 12调增强）：22.66M，39.05% 根音准确率</title>
+          <path d="M 535 140.7 L 547 152.7 M 547 140.7 L 535 152.7" stroke="#B45309" stroke-width="3.2"/>
+          <text x="541" y="186" text-anchor="middle" font-size="13.5" font-weight="700" fill="#853D06">BiEnc-AR (22.66M)</text>
+          <text x="541" y="203" text-anchor="middle" font-size="12" fill="#4B5563">非等变 · 12调数据增强</text>
+        </g>
+
+        <!-- EquiHarm-AR v1: 3.21M (268), 39.99% (133.6) -->
+        <g class="mark">
+          <title>EquiHarm-AR v1（精确 C12 等变）：3.21M，39.99% 根音准确率</title>
+          <circle cx="268" cy="133.6" r="6.5" fill="#111827"/>
+          <text x="254" y="138" text-anchor="end" font-size="13.5" font-weight="700" fill="#111827">EquiHarm-AR v1 (3.21M)</text>
+        </g>
+
+        <!-- EquiHarm-AR-V2: 8.95M (411), 41.27% (115.8) -->
+        <g class="mark">
+          <title>EquiHarm-AR-V2（Conformer + 交叉注意力）：8.95M，41.27% 根音，JSD2 0.0546 最佳</title>
+          <circle cx="411" cy="115.8" r="6.5" fill="#334155"/>
+          <text x="424" y="120" font-size="13" fill="#374151">AR-V2 (8.95M)</text>
+        </g>
+
+        <!-- EquiHarm-Masked v1: 3.22M (269), 42.59% (97.5) -->
+        <g class="mark">
+          <title>EquiHarm-Masked v1（双向掩码）：3.22M，42.59% 根音准确率</title>
+          <polygon points="269,90 276,103 262,103" fill="#0F766E"/>
+          <text x="255" y="102" text-anchor="end" font-size="13" fill="#374151">Masked v1 (3.22M)</text>
+        </g>
+
+        <!-- Adaptive: 4.75M (323), 42.84% (94.0) -->
+        <g class="mark">
+          <title>Adaptive（轻量 CPU 实时引擎）：4.75M，42.84% 根音，单曲 18.3 ms</title>
+          <rect x="317" y="88" width="12" height="12" rx="2" fill="#6D4C7D"/>
+          <text x="323" y="79" text-anchor="middle" font-size="12.5" fill="#374151">Adaptive (4.75M)</text>
+        </g>
+
+        <!-- EquiHarm-Structured 3-seed: 9.74M (423), 44.89% (65.5) -->
+        <g class="mark">
+          <title>EquiHarm-Structured（3 种子单次 Viterbi）：9.74M，44.89% 根音（客观最高）</title>
+          <circle cx="423" cy="65.5" r="8" fill="#0F766E" stroke="#111827" stroke-width="1.5"/>
+          <text x="423" y="48" text-anchor="middle" font-size="13.5" font-weight="700" fill="#0B5953">Structured (9.74M · 客观最高)</text>
+        </g>
+
+        <!-- Hybrid-M4+ARV2: 38.96M (617), 44.27% (74.1) -->
+        <g class="mark">
+          <title>EquiHarm Hybrid v2（4 Masked + AR-V2 双范式集成）：38.96M，44.27% 根音（人耳盲听最佳）</title>
+          <circle cx="617" cy="74.1" r="8" fill="#B45309" stroke="#111827" stroke-width="1.5"/>
+          <text x="617" y="56" text-anchor="middle" font-size="13.5" font-weight="700" fill="#853D06">Hybrid v2 (38.96M · 听感最佳)</text>
+        </g>
+      </svg>
+      <figcaption>图 2：Hooktheory TEST（2,493 首）上各代模型的参数量–准确率前沿。横轴为对数参数量，纵轴为帧级根音准确率。悬停数据点可查看详细指标。</figcaption>
+    </figure>
+
+    <!-- Open Table 1 -->
+    <div class="table-wrap">
+      <table>
+        <caption>表 1：Hooktheory 官方测试集（2,493 首，零 Teacher Forcing）核心消融与集成对比</caption>
+        <thead>
+          <tr>
+            <th>模型架构</th>
+            <th class="num">参数量</th>
+            <th class="num">帧根音</th>
+            <th class="num">MajMin</th>
+            <th class="num">Exact-26</th>
+            <th class="num">Chroma F1</th>
+            <th class="num">低音/转位</th>
+            <th class="num">节奏 HR F1</th>
+            <th class="num">JSD2 ↓</th>
+            <th class="num">主音识别</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>KeyNorm v1</code>（内部基线，K-S 判调）</td>
+            <td class="num">1.00M</td><td class="num">26.98%</td><td class="num">17.24%</td><td class="num">14.38%</td><td class="num">47.82%</td><td class="num">25.66%</td><td class="num">37.40%</td><td class="num">0.1614</td><td class="num">48.25%</td>
+          </tr>
+          <tr>
+            <td><code>KeyNorm v1</code>（内部基线，真值调性）</td>
+            <td class="num">1.00M</td><td class="num">33.68%</td><td class="num">21.64%</td><td class="num">18.43%</td><td class="num">52.06%</td><td class="num">32.43%</td><td class="num">39.03%</td><td class="num">0.1687</td><td class="num">(真值)</td>
+          </tr>
+          <tr>
+            <td><code>BiEnc-AR</code>（非等变 + 12调增强）</td>
+            <td class="num">22.66M</td><td class="num">39.05%</td><td class="num">35.72%</td><td class="num">30.51%</td><td class="num">62.16%</td><td class="num">36.81%</td><td class="num">71.95%</td><td class="num">0.0731</td><td class="num">69.77%</td>
+          </tr>
+          <tr class="group-sep">
+            <td><code>EquiHarm-AR v1</code>（C₁₂ 等变，16分）</td>
+            <td class="num">3.21M</td><td class="num">39.99%</td><td class="num">36.61%</td><td class="num">31.08%</td><td class="num">62.80%</td><td class="num">37.68%</td><td class="num">71.52%</td><td class="num">0.0683</td><td class="num">71.02%</td>
+          </tr>
+          <tr>
+            <td><code>EquiHarm-AR-V2</code>（Conformer + 交叉注意力）</td>
+            <td class="num">8.95M</td><td class="num">41.27%</td><td class="num">37.59%</td><td class="num">31.75%</td><td class="num">63.89%</td><td class="num">38.89%</td><td class="num best">72.44%</td><td class="num best">0.0546</td><td class="num">69.23%</td>
+          </tr>
+          <tr>
+            <td><code>EquiHarm-Masked v1</code>（双向掩码）</td>
+            <td class="num">3.22M</td><td class="num">42.59%</td><td class="num">38.95%</td><td class="num">32.70%</td><td class="num">63.96%</td><td class="num">40.01%</td><td class="num">65.58%</td><td class="num">0.0834</td><td class="num">69.97%</td>
+          </tr>
+          <tr class="group-sep highlight">
+            <td><code>Hybrid-M4+ARV2-Equi-Ens</code>（双范式集成）</td>
+            <td class="num">38.96M</td><td class="num best">44.27%</td><td class="num best">40.58%</td><td class="num best">34.37%</td><td class="num best">65.25%</td><td class="num best">41.86%</td><td class="num">69.73%</td><td class="num">0.0757</td><td class="num best">71.31%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Section 4: Capacity Scaling Study -->
+  <section class="sec-s">
+    <div class="col-1-4">
+      <h2>容量扩展规律：为什么 3.22M 是当前数据量下的实用甜点</h2>
+    </div>
+    <div class="col-5-12">
+      <p>
+        在 2 万首 Hooktheory 曲库规模下，模型是不是越大越好？我们固定 6+6 层 <code>EquiHarm-Masked</code> 拓扑、24 轮训练预算和 16 步解码流程，只扫描每条纤维的隐藏宽度 <var>d</var><sub>fiber</sub> ∈ {24, 48, 72, 96, 128, 160, 256}（参数量横跨 209K 到 22.80M），并在核心宽度 48 / 96 / 160 上各跑 3 个随机种子。
+      </p>
+      <p>
+        固定全掩码探针（full-mask probe）给出了清晰诊断：<strong>209K 明显欠拟合</strong>（VALID 根音仅 41.10%），而<strong>超过 8.94M 后出现明显的后期过拟合</strong>——在 <code>d=160</code>（seed 42）上，第 12 到 24 轮的训练集探针损失从 7.817 持续降到 7.265，验证集损失却从 8.254 反弹到 8.466；到 22.80M 时泛化鸿沟拉大到 1.51。因此 <code>d=96</code>（3.22M）是单模型性价比与稳定性最均衡的甜点（但我们诚实说明，相邻宽度间的 Bootstrap 置信区间仍跨零，它代表实用甜点而非尖锐唯一极值）。
+      </p>
+    </div>
+
+    <!-- Visual 3: Capacity & Generalization Gap SVG -->
+    <figure>
+      <div class="fig-title">参数量超过 8.94M 后验证集探针损失回升，3.22M（d=96）处于欠拟合与过拟合的最佳平衡点</div>
+      <svg class="viz" viewBox="0 0 700 375" role="img" aria-label="容量扩展固定全掩码探针训练与验证损失曲线">
+        <!-- X: 0.2M(92), 0.8M(208), 1.8M(295), 3.2M(364), 5.7M(434), 8.9M(488), 22.8M(606) -->
+        <!-- Y: 6.9 to 9.0 -> y: 325 to 35 -->
+        <!-- Shaded overfitting zone x=488..620 -->
+        <rect x="488" y="35" width="132" height="290" fill="#FEF3C7" fill-opacity="0.45"/>
+        <text x="554" y="56" text-anchor="middle" font-size="12.5" font-weight="700" fill="#853D06">后期过拟合区</text>
+
+        <!-- Sweet spot vertical band around 3.2M -->
+        <rect x="348" y="35" width="32" height="290" fill="#CCFBF1" fill-opacity="0.45"/>
+        <text x="364" y="56" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0B5953">甜点 3.22M</text>
+
+        <!-- Gridlines Y: 7.0(311), 7.5(242), 8.0(173), 8.5(104), 9.0(35) -->
+        <g stroke="#E2E8F0" stroke-width="1">
+          <line x1="74" y1="311" x2="640" y2="311" stroke-dasharray="3 3"/>
+          <line x1="74" y1="242" x2="640" y2="242" stroke-dasharray="3 3"/>
+          <line x1="74" y1="173" x2="640" y2="173" stroke-dasharray="3 3"/>
+          <line x1="74" y1="104" x2="640" y2="104" stroke-dasharray="3 3"/>
+        </g>
+        <line x1="74" y1="35" x2="74" y2="325" stroke="#111827" stroke-width="1.3"/>
+        <line x1="74" y1="325" x2="640" y2="325" stroke="#111827" stroke-width="1.3"/>
+
+        <!-- Y ticks -->
+        <g font-family="ui-monospace, Menlo, monospace" font-size="13" fill="#4B5563" text-anchor="end">
+          <text x="64" y="315">7.0</text>
+          <text x="64" y="246">7.5</text>
+          <text x="64" y="177">8.0</text>
+          <text x="64" y="108">8.5</text>
+          <text x="64" y="39">9.0</text>
+        </g>
+        <text x="20" y="180" transform="rotate(-90 20 180)" text-anchor="middle" font-size="13" fill="#374151">固定全掩码探针损失（越低越好）</text>
+
+        <!-- X ticks -->
+        <g font-family="ui-monospace, Menlo, monospace" font-size="12.5" fill="#4B5563" text-anchor="middle">
+          <text x="92" y="346">0.2M</text>
+          <text x="208" y="346">0.8M</text>
+          <text x="295" y="346">1.8M</text>
+          <text x="364" y="346">3.2M</text>
+          <text x="488" y="346">8.9M</text>
+          <text x="606" y="346">22.8M</text>
+        </g>
+        <text x="357" y="368" text-anchor="middle" font-size="13" fill="#374151">模型参数量（seed 42，第 24 轮探针，对数坐标）</text>
+
+        <!-- VALID loss polyline: 0.2M:8.544(98), 0.8M:8.338(126), 1.8M:8.258(137), 3.2M:8.299(132), 5.7M:8.332(127), 8.9M:8.466(109), 22.8M:8.549(97) -->
+        <polyline points="92,98 208,126 295,137 364,132 434,127 488,109 606,97" fill="none" stroke="#B45309" stroke-width="2.6"/>
+        <!-- TRAIN loss polyline: 0.2M:8.401(118), 0.8M:8.075(163), 1.8M:7.832(196), 3.2M:7.653(221), 5.7M:7.508(241), 8.9M:7.265(275), 22.8M:7.040(306) -->
+        <polyline points="92,118 208,163 295,196 364,221 434,241 488,275 606,306" fill="none" stroke="#0F766E" stroke-width="2.6"/>
+
+        <!-- Gap callout lines -->
+        <line x1="364" y1="138" x2="364" y2="214" stroke="#0F766E" stroke-width="1.3" stroke-dasharray="3 2"/>
+        <text x="372" y="180" font-size="12.5" font-weight="600" fill="#0B5953">差值 0.65</text>
+
+        <line x1="606" y1="104" x2="606" y2="299" stroke="#B45309" stroke-width="1.3" stroke-dasharray="3 2"/>
+        <text x="598" y="206" text-anchor="end" font-size="12.5" font-weight="700" fill="#853D06">泛化差值 1.51</text>
+
+        <!-- Data markers -->
+        <g class="mark"><title>VALID 209K: 8.544</title><rect x="88" y="94" width="8" height="8" fill="#B45309"/></g>
+        <g class="mark"><title>VALID 816K: 8.338</title><rect x="204" y="122" width="8" height="8" fill="#B45309"/></g>
+        <g class="mark"><title>VALID 3.22M (d=96): 8.299</title><rect x="360" y="128" width="8" height="8" fill="#B45309"/></g>
+        <g class="mark"><title>VALID 8.94M (d=160): 8.466</title><rect x="484" y="105" width="8" height="8" fill="#B45309"/></g>
+        <g class="mark"><title>VALID 22.80M (d=256): 8.549</title><rect x="602" y="93" width="8" height="8" fill="#B45309"/></g>
+
+        <g class="mark"><title>TRAIN 209K: 8.401</title><circle cx="92" cy="118" r="4.5" fill="#0F766E"/></g>
+        <g class="mark"><title>TRAIN 816K: 8.075</title><circle cx="208" cy="163" r="4.5" fill="#0F766E"/></g>
+        <g class="mark"><title>TRAIN 3.22M (d=96): 7.653</title><circle cx="364" cy="221" r="4.5" fill="#0F766E"/></g>
+        <g class="mark"><title>TRAIN 8.94M (d=160): 7.265</title><circle cx="488" cy="275" r="4.5" fill="#0F766E"/></g>
+        <g class="mark"><title>TRAIN 22.80M (d=256): 7.040</title><circle cx="606" cy="306" r="4.5" fill="#0F766E"/></g>
+
+        <!-- Direct line-end labels -->
+        <text x="616" y="101" font-size="13" font-weight="700" fill="#853D06">验证集损失</text>
+        <text x="616" y="310" font-size="13" font-weight="700" fill="#0B5953">训练集损失</text>
+      </svg>
+      <figcaption>图 3：固定全掩码探针在第 24 轮上的训练与验证损失对比（seed 42）。参数量从 3.22M 增至 22.80M 时训练损失继续下降，但验证损失明显抬头。</figcaption>
+    </figure>
+
+    <!-- Open Table 2 -->
+    <div class="table-wrap">
+      <table>
+        <caption>表 2：Hooktheory VALID 控制变量容量扩展实验（6+6 层 EquiHarm-Masked，24 轮）</caption>
+        <thead>
+          <tr>
+            <th class="num">纤维宽度 d</th>
+            <th class="num">参数量</th>
+            <th class="num">种子数</th>
+            <th class="num">VALID 根音 (%)</th>
+            <th class="num">VALID Exact-26 (%)</th>
+            <th class="num">综合分 Composite</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="num">24</td><td class="num">209K</td><td class="num">1</td><td class="num">41.10</td><td class="num">32.13</td><td class="num">49.24</td></tr>
+          <tr><td class="num">48</td><td class="num">816K</td><td class="num">3</td><td class="num">42.17 ± 0.05</td><td class="num">32.73 ± 0.14</td><td class="num">49.99 ± 0.23</td></tr>
+          <tr class="highlight"><td class="num">96（实用甜点）</td><td class="num">3.22M</td><td class="num">3</td><td class="num best">42.80 ± 0.65</td><td class="num best">33.45 ± 0.64</td><td class="num best">50.46 ± 0.66</td></tr>
+          <tr><td class="num">160</td><td class="num">8.94M</td><td class="num">3</td><td class="num">42.62 ± 0.91</td><td class="num">33.24 ± 0.78</td><td class="num">50.22 ± 0.83</td></tr>
+          <tr><td class="num">256</td><td class="num">22.80M</td><td class="num">1</td><td class="num">43.42</td><td class="num">33.90</td><td class="num">50.84</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Section 5: Three Decoding Paradigms -->
+  <section class="sec-s">
+    <div class="span-10">
+      <h2>三种解码范式正面对比：没有唯一赢家，只有三角权衡</h2>
+      <p class="measure">
+        研究推进到后期我们发现，<strong>如何解码和建模时间边界，与骨干网络本身同等重要</strong>。我们在完全统一的时基与打分规则下，冻结验证集超参后在 2,493 首测试集（601 位艺人）上复评了三套生产引擎：
+      </p>
+      <ul class="clean-list">
+        <li><strong><code>EquiHarm Hybrid v2</code>（38.95M，5 模型双范式集成）：</strong>融合 4 个双向事件跨度掩码模型（采用“根音边际置信度”先锁定高确定主/属和弦锚点，再做两轮低置信度局部重掩码）与 1 个交叉注意力自回归模型 <code>AR-V2</code>，兼顾全局视野与自回归序列语法，且原生支持用户锁定部分和弦后局部重配（Inpainting）。</li>
+        <li><strong><code>EquiHarm-Structured</code>（9.74M，3 种子单次前向 + 全局 Viterbi）：</strong>去掉 16 步迭代解码，只做一次全掩码前向，再加入专门监督“真实标签切换”的解耦 <code>change_head</code>（训练时 <code>pos_weight=3</code>，解码时减 <code>log 3</code> 还原校准先验）与训练集相对转移先验，通过精确 Viterbi 动态规划求解全局最优路径。</li>
+        <li><strong><code>Adaptive</code>（4.75M，6 轻量网络 CPU 引擎）：</strong>面向 DAW 实时交互，在 4 线程 CPU 上处理整首《珠玉》只需 <strong>18.3 ms</strong>，比 Structured 快 119 倍。</li>
+      </ul>
+    </div>
+
+    <!-- Open Table 3 -->
+    <div class="table-wrap">
+      <table>
+        <caption>表 3：统一时基冻结配置 TEST 复评（2,493 首 / 601 位艺人）与 CPU 实测延迟</caption>
+        <thead>
+          <tr>
+            <th>生产引擎</th>
+            <th class="num">参数量</th>
+            <th class="num">根音</th>
+            <th class="num">Exact-26</th>
+            <th class="num">Chroma F1</th>
+            <th class="num">低音</th>
+            <th class="num">真实换和弦 F1</th>
+            <th class="num">6/8 根音 (17首)</th>
+            <th class="num">CPU 延迟（珠玉）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>Adaptive</code>（6 轻量网络）</td>
+            <td class="num">4.75M</td><td class="num">42.84%</td><td class="num">33.74%</td><td class="num">65.19%</td><td class="num">40.22%</td><td class="num">63.73%</td><td class="num">56.87%</td><td class="num best">18.3 ms</td>
+          </tr>
+          <tr>
+            <td><code>EquiHarm Hybrid v2</code>（5 模型双范式）</td>
+            <td class="num">38.95M</td><td class="num">44.38%</td><td class="num">34.45%</td><td class="num">65.33%</td><td class="num">41.94%</td><td class="num">58.38%</td><td class="num best">60.83%</td><td class="num">—</td>
+          </tr>
+          <tr>
+            <td><code>EquiHarm-Structured</code>（单种子 42）</td>
+            <td class="num">3.25M</td><td class="num">44.64%</td><td class="num">34.90%</td><td class="num">65.96%</td><td class="num">42.06%</td><td class="num">63.68%</td><td class="num">59.91%</td><td class="num">—</td>
+          </tr>
+          <tr class="highlight">
+            <td><code>EquiHarm-Structured</code>（3 种子集成）</td>
+            <td class="num">9.74M</td><td class="num best">44.89%</td><td class="num best">35.22%</td><td class="num best">66.13%</td><td class="num best">42.28%</td><td class="num best">65.55%</td><td class="num">58.16%</td><td class="num">2,179.5 ms</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="span-10">
+      <p class="measure">
+        按 601 位艺人聚类的配对 95% 置信区间显示：<code>Structured</code>（3 种子）相比 <code>Adaptive</code> 在全部核心指标上均统计显著占优（根音 +2.05 pp，Exact-26 +1.48 pp，真实换和弦 F1 +1.83 pp）；相比 <code>Hybrid v2</code> 以约 1/4 的参数量把真实换和弦 F1 提升了 <strong>+7.17 pp</strong>、Exact-26 提升了 +0.77 pp。此外，将 96 首 VALID 6/4 曲目无损改记为 6/8 后，<code>Structured</code> 的记谱一致性为 68.08%，低于纯四分时钟对照模型（82.11%），说明复合拍记谱鲁棒性仍有提升空间。
+      </p>
+    </div>
+  </section>
+
+  <!-- Section 6 (Full-Bleed Band): The Objective-Perceptual Divergence -->
+  <section class="full-band">
+    <div class="span-10">
+      <h2>离线高分不等于更好听：人耳 A/B 盲听揭示的意外反转</h2>
+      <p class="measure">
+        为了不靠纸面数字盲猜听感，我们搭建了一个零依赖、按拍对齐的 Web Audio A/B 试听工作台（<code>demo/index.html</code>），可在播放中途随时无缝切换不同引擎。令人意外的是：<strong>尽管 <code>EquiHarm-Structured</code> 在表 3 全面领跑，但在 8 首真实旋律的反复盲听里，人耳始终更偏爱 <code>EquiHarm Hybrid v2</code></strong>——因为它在 4 小节乐句尺度上更有功能推进感与情绪张力。
+      </p>
+    </div>
+
+    <!-- Visual 4: Progression Comparison SVG -->
+    <figure>
+      <div class="fig-title">三首真实旋律对比：Hybrid v2 持续给出富有张力的功能进行，高分 Structured 更易退回保守主和弦</div>
+      <svg class="viz" viewBox="0 0 720 350" role="img" aria-label="三首真实旋律的和弦进行对比图">
+        <!-- Case 1: See You Again -->
+        <text x="8" y="22" font-size="14" font-weight="700" fill="#111827">案例 1：See You Again（4/4，C 大调）—— 关系小调情绪抬升 vs. 保守主和弦塌缩</text>
+
+        <text x="8" y="54" font-size="12.5" font-weight="700" fill="#0B5953">Hybrid v2（听感胜出）</text>
+        <g class="mark"><title>IV 级下属和弦 F</title><rect x="164" y="34" width="128" height="30" rx="3" fill="#E0F2FE" stroke="#0F766E"/><text x="228" y="53" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">F (IV)</text></g>
+        <g class="mark"><title>I 级主和弦 C</title><rect x="300" y="34" width="128" height="30" rx="3" fill="#F1F5F9" stroke="#64748B"/><text x="364" y="53" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">C (I)</text></g>
+        <g class="mark"><title>V 级属和弦 G</title><rect x="436" y="34" width="128" height="30" rx="3" fill="#FEF3C7" stroke="#B45309"/><text x="500" y="53" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">G (V)</text></g>
+        <g class="mark"><title>vi 级关系小调 Am：经典 4536/4156 情绪上扬</title><rect x="572" y="34" width="136" height="30" rx="3" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.6"/><text x="640" y="53" text-anchor="middle" font-size="13" font-weight="700" fill="#0B5953">Am (vi · 情绪抬升)</text></g>
+
+        <text x="8" y="92" font-size="12.5" fill="#4B5563">Structured / Adaptive</text>
+        <g class="mark"><title>IV 级 F</title><rect x="164" y="72" width="128" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="228" y="90" text-anchor="middle" font-size="12.5" fill="#374151">F (IV)</text></g>
+        <g class="mark"><title>I 级 C</title><rect x="300" y="72" width="128" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="364" y="90" text-anchor="middle" font-size="12.5" fill="#374151">C (I)</text></g>
+        <g class="mark"><title>V 级 G</title><rect x="436" y="72" width="128" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="500" y="90" text-anchor="middle" font-size="12.5" fill="#374151">G (V)</text></g>
+        <g class="mark"><title>保守退回主和弦 C：统计安全但失去推进感</title><rect x="572" y="72" width="136" height="28" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-dasharray="3 2"/><text x="640" y="90" text-anchor="middle" font-size="12.5" fill="#4B5563">C (I · 保守塌缩)</text></g>
+
+        <!-- Case 2: Nansan Renovation -->
+        <text x="8" y="138" font-size="14" font-weight="700" fill="#111827">案例 2：《我去看看南三装修得怎么样了》（4/4，C 小调）—— 果断属和弦牵引 vs. 主/下主震荡</text>
+
+        <text x="8" y="170" font-size="12.5" font-weight="700" fill="#0B5953">Hybrid v2（听感胜出）</text>
+        <g class="mark"><title>小调主和弦 Cm</title><rect x="164" y="150" width="128" height="30" rx="3" fill="#F1F5F9" stroke="#64748B"/><text x="228" y="169" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Cm (i)</text></g>
+        <g class="mark"><title>关系大调 Eb</title><rect x="300" y="150" width="128" height="30" rx="3" fill="#E0F2FE" stroke="#0F766E"/><text x="364" y="169" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Eb (III)</text></g>
+        <g class="mark"><title>下主和弦 Bb</title><rect x="436" y="150" width="128" height="30" rx="3" fill="#CCFBF1" stroke="#0F766E"/><text x="500" y="169" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Bb (VII)</text></g>
+        <g class="mark"><title>大属和弦 G：明确导音牵引回到 Cm</title><rect x="572" y="150" width="136" height="30" rx="3" fill="#FEF3C7" stroke="#B45309" stroke-width="1.6"/><text x="640" y="169" text-anchor="middle" font-size="13" font-weight="700" fill="#853D06">G (V · 果断张力)</text></g>
+
+        <text x="8" y="208" font-size="12.5" fill="#4B5563">Structured（3 种子）</text>
+        <g class="mark"><title>Cm</title><rect x="164" y="188" width="84" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="206" y="206" text-anchor="middle" font-size="12" fill="#374151">Cm</text></g>
+        <g class="mark"><title>Bb</title><rect x="254" y="188" width="84" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="296" y="206" text-anchor="middle" font-size="12" fill="#374151">Bb</text></g>
+        <g class="mark"><title>Cm</title><rect x="344" y="188" width="84" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="386" y="206" text-anchor="middle" font-size="12" fill="#374151">Cm</text></g>
+        <g class="mark"><title>Eb</title><rect x="434" y="188" width="84" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="476" y="206" text-anchor="middle" font-size="12" fill="#374151">Eb</text></g>
+        <g class="mark"><title>Bb</title><rect x="524" y="188" width="84" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="566" y="206" text-anchor="middle" font-size="12" fill="#374151">Bb</text></g>
+        <g class="mark"><title>徘徊在 Cm/Bb 之间，推迟了属和弦解决</title><rect x="614" y="188" width="94" height="28" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-dasharray="3 2"/><text x="661" y="206" text-anchor="middle" font-size="12" fill="#4B5563">Cm (偏平)</text></g>
+
+        <!-- Case 3: Zhuyu -->
+        <text x="8" y="254" font-size="14" font-weight="700" fill="#111827">案例 3：《珠玉》（6/8 复合拍，F 小调）—— 流畅功能循环 vs. 切分过碎与大调收尾</text>
+
+        <text x="8" y="286" font-size="12.5" font-weight="700" fill="#0B5953">Hybrid v2（6/8 根音最高）</text>
+        <g class="mark"><title>Fm (i)</title><rect x="164" y="266" width="102" height="30" rx="3" fill="#F1F5F9" stroke="#64748B"/><text x="215" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Fm (i)</text></g>
+        <g class="mark"><title>Db (VI)</title><rect x="272" y="266" width="102" height="30" rx="3" fill="#E0F2FE" stroke="#0F766E"/><text x="323" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Db (VI)</text></g>
+        <g class="mark"><title>Bbm (iv)</title><rect x="380" y="266" width="102" height="30" rx="3" fill="#CCFBF1" stroke="#0F766E"/><text x="431" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Bbm (iv)</text></g>
+        <g class="mark"><title>Eb (VII)</title><rect x="488" y="266" width="102" height="30" rx="3" fill="#FEF3C7" stroke="#B45309"/><text x="539" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#111827">Eb (VII)</text></g>
+        <g class="mark"><title>Fm 完整小调收束</title><rect x="596" y="266" width="112" height="30" rx="3" fill="#CCFBF1" stroke="#0F766E" stroke-width="1.6"/><text x="652" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#0B5953">Fm (小调收束)</text></g>
+
+        <text x="8" y="324" font-size="12.5" fill="#4B5563">Structured（3 种子）</text>
+        <g class="mark"><title>Fm</title><rect x="164" y="304" width="72" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="200" y="322" text-anchor="middle" font-size="12" fill="#374151">Fm</text></g>
+        <g class="mark"><title>Db</title><rect x="241" y="304" width="72" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="277" y="322" text-anchor="middle" font-size="12" fill="#374151">Db</text></g>
+        <g class="mark"><title>Eb</title><rect x="318" y="304" width="72" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="354" y="322" text-anchor="middle" font-size="12" fill="#374151">Eb</text></g>
+        <g class="mark"><title>Bbm</title><rect x="395" y="304" width="72" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="431" y="322" text-anchor="middle" font-size="12" fill="#374151">Bbm</text></g>
+        <g class="mark"><title>Db</title><rect x="472" y="304" width="72" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="508" y="322" text-anchor="middle" font-size="12" fill="#374151">Db</text></g>
+        <g class="mark"><title>Eb</title><rect x="549" y="304" width="72" height="28" rx="3" fill="#FFFFFF" stroke="#CBD5E1"/><text x="585" y="322" text-anchor="middle" font-size="12" fill="#374151">Eb</text></g>
+        <g class="mark"><title>落在 F 大三和弦收尾，改变原曲情绪色彩</title><rect x="626" y="304" width="82" height="28" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-dasharray="3 2"/><text x="667" y="322" text-anchor="middle" font-size="12" fill="#4B5563">F (大调收尾)</text></g>
+      </svg>
+      <figcaption>图 4：三首实测旋律的和弦进行拆解。在《珠玉》上，<code>Hybrid v2</code> 不仅听感更流畅，也在 17 首 6/8 测试集上保持最高根音准确率（60.83%）。</figcaption>
+    </figure>
+
+    <blockquote class="pull-quote">
+      逐帧交叉熵在“一旋律多正解”的小节里会天然奖励高先验的保守主和弦，而 Viterbi 转移平滑进一步放大了安全路径；相比之下，Hybrid v2 里的交叉注意力自回归分支显式以已生成和弦为条件，才能守住 4 小节功能模板与果断的属和弦张力。
+      <footer>—— 第一性原理归因：当 Hooktheory 根音准确率跨过 ~44% 后，单纯刷离线逐帧匹配已进入听感边际递减区。</footer>
+    </blockquote>
+  </section>
+
+  <!-- Section 7: Honest Limitations & Dual-Mode DAW Roadmap -->
+  <section class="sec-s">
+    <div class="col-1-6">
+      <h2>诚实的局限性</h2>
+      <ul class="clean-list">
+        <li><strong>原生 6/8 数据稀缺：</strong>Hooktheory 全库只有 27 首训练、3 首验证、17 首测试纯 6/8 段落。<code>MeterClock</code> 彻底修好了 2× 时基错位，但我们不能仅凭 27 首训练样本宣称已全面掌握所有复合拍。</li>
+        <li><strong>非根音转位仍偏保守：</strong>虽然低音准确率达到 42.28%，但模型预测的斜杠转位比例很低，增益主要来自更准的根音，而非丰富的低音下行线（如 <code>C → G/B → Am</code>）。</li>
+        <li><strong>CPU 延迟剪刀差：</strong><code>EquiHarm-Structured</code> 在 CPU 上跑完《珠玉》需 2.18 秒，仍比 <code>Adaptive</code>（18.3 ms）慢两个数量级。</li>
+      </ul>
+    </div>
+
+    <div class="col-7-12">
+      <h2>双模式 DAW 插件落地路径</h2>
+      <p>
+        这三套引擎并非互相替代，而是天然组成一个 <strong>VST3 / AU 双模式编曲插件</strong>：
+      </p>
+      <ul class="clean-list">
+        <li><strong>实时草案模式（<code>Adaptive</code>，~18 ms CPU）：</strong>在 DAW 里边弹旋律或拖入 MIDI 片段即可零卡顿实时听伴奏轮廓。</li>
+        <li><strong>高质渲染与局部重配模式（<code>Hybrid v2</code> / <code>Structured</code>）：</strong>一键渲染完整编配，支持温度采样探索不同和声色彩、锁定满意小节并对局部段落做双向 Inpainting 重配。</li>
+        <li><strong>下一步研究方向：</strong>面向人耳听感瓶颈，重点攻克显式低音线/转位建模、可控乐句终止式（半终止/正格/阻碍）以及流行三和弦到爵士延伸音的复杂度调节。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- References -->
+  <section class="sec-s">
+    <div class="span-10">
+      <h2>参考文献与开源代码</h2>
+      <ol class="ref-list">
+        <li>Cohen, T., &amp; Welling, M. (2016). Group Equivariant Convolutional Networks. <em>ICML</em>.</li>
+        <li>Donahue, C., Thickstun, J., &amp; Liang, P. (2022). Melody Transcription via Generative Pre-Training (SheetSage / Hooktheory Split). <em>ISMIR</em>.</li>
+        <li>Gulati, A., et al. (2020). Conformer: Convolution-augmented Transformer for Speech Recognition. <em>Interspeech</em>.</li>
+        <li>Su, J., et al. (2024). RoFormer: Enhanced Transformer with Rotary Position Embedding. <em>Neurocomputing</em>, 568:127063.</li>
+        <li>Chang, H., et al. (2022). MaskGIT: Masked Generative Image Transformer. <em>CVPR</em>.</li>
+        <li>Krumhansl, C. L., &amp; Kessler, E. J. (1982). Tracing the Dynamic Changes in Perceived Tonal Organization in a Spatial Representation of Musical Keys. <em>Psychological Review</em>, 89(4):334–368.</li>
+        <li>EquiHarm 完整代码、权重与自动化等变测试套件：<a href="https://github.com/AMagicPear/Chord-GPT" target="_blank" rel="noopener noreferrer">https://github.com/AMagicPear/Chord-GPT</a></li>
+      </ol>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

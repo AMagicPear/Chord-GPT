@@ -1,0 +1,77 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\citation{krumhansl1982tonal}
+\@writefile{toc}{\contentsline {paragraph}{Core Insight: Parallel Movable-Do Hearing via the $C_{12}$ Fiber.}{2}{section*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Contributions.}{2}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Problem Formulation \& Musical Symmetry}{2}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Melody Harmonization on a 16th-Note Grid}{2}{subsection.2.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces \textbf  {Left (a):} Exact $C_{12}$ pitch-class fiber equivariance on $\mathbb  {Z}_{12}$. Transposing the input melody by $+k$ semitones cyclically permutes the 12-fiber hidden bundle $[B,T,12,D]$ and equivariant outputs (Root, Bass, Chroma, Key Tonic) by $+k\bmod  12$ while keeping chord quality, \texttt  {N.C.}, and harmonic rhythm strictly invariant (max error $< 8.4\times 10^{-7}$). \textbf  {Right (b):} End-to-end EquiHarm Axial Conformer-Transformer pipeline, supporting Bidirectional Masked, Cross-Attention AR-V2, and Single-Pass Structured Viterbi decoding, paired with a DP minimum-voice-leading MIDI renderer.}}{3}{figure.caption.3}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:arch}{{1}{3}{\textbf {Left (a):} Exact $C_{12}$ pitch-class fiber equivariance on $\mathbb {Z}_{12}$. Transposing the input melody by $+k$ semitones cyclically permutes the 12-fiber hidden bundle $[B,T,12,D]$ and equivariant outputs (Root, Bass, Chroma, Key Tonic) by $+k\bmod 12$ while keeping chord quality, \texttt {N.C.}, and harmonic rhythm strictly invariant (max error $< 8.4\times 10^{-7}$). \textbf {Right (b):} End-to-end EquiHarm Axial Conformer-Transformer pipeline, supporting Bidirectional Masked, Cross-Attention AR-V2, and Single-Pass Structured Viterbi decoding, paired with a DP minimum-voice-leading MIDI renderer}{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Action of the Cyclic Group $C_{12}$}{3}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Lossless Representation \& Compound-Meter Timebase}{3}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Full 16th-Note Melody Features}{3}{subsection.3.1}\protected@file@percent }
+\citation{cohen2016group}
+\citation{su2024roformer}
+\citation{gulati2020conformer}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}26 Canonical Chord Qualities}{4}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Resolving the Compound-Meter Timebase Mismatch (\texttt  {MeterClock})}{4}{subsection.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}The EquiHarm Architecture}{4}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Equivariant Input \& Chord-State Lifting}{4}{subsection.4.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Exact $C_{12}$-Equivariant Axial Conformer Blocks}{4}{subsection.4.2}\protected@file@percent }
+\citation{chang2022maskgit}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Multi-Task Heads \& Chroma-Similarity Soft Targets}{5}{subsection.4.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Decoding Paradigms \& Voice-Leading Rendering}{5}{section.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Bidirectional Event-Span Masked Harmonization}{5}{subsection.5.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Dual-Paradigm Hybrid Ensemble (\texttt  {Hybrid v2})}{5}{subsection.5.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Single-Pass Structured Global Decoding}{5}{subsection.5.3}\protected@file@percent }
+\citation{donahue2022sheetsage}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Lightweight CPU Arranger \& DP MIDI Voicing}{6}{subsection.5.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Full Hooktheory TEST benchmark (2,493 artist-disjoint songs, zero teacher forcing). A 3.21M $C_{12}$-equivariant \texttt  {EquiHarm-AR v1} outperforms a 7$\times $ larger 22.66M non-equivariant \texttt  {BiEnc-AR} trained with 12-key augmentation across all metrics.}}{6}{table.caption.4}\protected@file@percent }
+\newlabel{tab:ablation}{{1}{6}{Full Hooktheory TEST benchmark (2,493 artist-disjoint songs, zero teacher forcing). A 3.21M $C_{12}$-equivariant \texttt {EquiHarm-AR v1} outperforms a 7$\times $ larger 22.66M non-equivariant \texttt {BiEnc-AR} trained with 12-key augmentation across all metrics}{table.caption.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Experiments}{6}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Dataset, Splits \& Evaluation Protocol}{6}{subsection.6.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces \textbf  {Left (a):} Parameter efficiency frontier on Hooktheory TEST (2,493 songs). Exact $C_{12}$ equivariance achieves 7$\times $ parameter efficiency over \texttt  {BiEnc-AR}. \textbf  {Right (b):} Unified-timebase trade-offs across the three production engines (\texttt  {Adaptive}, \texttt  {Hybrid v2}, and \texttt  {EquiHarm-Structured}).}}{6}{figure.caption.5}\protected@file@percent }
+\newlabel{fig:pareto}{{2}{6}{\textbf {Left (a):} Parameter efficiency frontier on Hooktheory TEST (2,493 songs). Exact $C_{12}$ equivariance achieves 7$\times $ parameter efficiency over \texttt {BiEnc-AR}. \textbf {Right (b):} Unified-timebase trade-offs across the three production engines (\texttt {Adaptive}, \texttt {Hybrid v2}, and \texttt {EquiHarm-Structured})}{figure.caption.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Architecture Ablations \& 7$\times $ Parameter Efficiency}{6}{subsection.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.3}Controlled Capacity Scaling Study}{7}{subsection.6.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Controlled capacity scaling on Hooktheory VALID (6+6 \texttt  {EquiHarm-Masked}, 24 epochs). Composite = $0.4\text  {ChromaF1} + 0.3\text  {MajMin} + 0.2\text  {Exact26} + 0.1\text  {ChangeF1}(\pm 2)$.}}{7}{table.caption.6}\protected@file@percent }
+\newlabel{tab:capacity}{{2}{7}{Controlled capacity scaling on Hooktheory VALID (6+6 \texttt {EquiHarm-Masked}, 24 epochs). Composite = $0.4\text {ChromaF1} + 0.3\text {MajMin} + 0.2\text {Exact26} + 0.1\text {ChangeF1}(\pm 2)$}{table.caption.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces \textbf  {Left (a):} Hooktheory VALID accuracy across fiber widths $d_{\text  {fiber}} \in [24, 256]$, highlighting the $d=96$ (3.22M) sweet spot. \textbf  {Right (b):} Fixed full-mask probe TRAIN vs.\ VALID loss (seed 42), diagnosing underfitting at 209K and widening overfitting above 8.94M.}}{7}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:capacity}{{3}{7}{\textbf {Left (a):} Hooktheory VALID accuracy across fiber widths $d_{\text {fiber}} \in [24, 256]$, highlighting the $d=96$ (3.22M) sweet spot. \textbf {Right (b):} Fixed full-mask probe TRAIN vs.\ VALID loss (seed 42), diagnosing underfitting at 209K and widening overfitting above 8.94M}{figure.caption.7}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Unified-timebase frozen TEST re-evaluation (2,493 songs, 601 artists) and CPU latency on \emph  {Zhuyu}.}}{7}{table.caption.8}\protected@file@percent }
+\newlabel{tab:unified}{{3}{7}{Unified-timebase frozen TEST re-evaluation (2,493 songs, 601 artists) and CPU latency on \emph {Zhuyu}}{table.caption.8}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.4}Unified Timebase Re-Evaluation}{7}{subsection.6.4}\protected@file@percent }
+\newlabel{sec:unified}{{6.4}{7}{Unified Timebase Re-Evaluation}{subsection.6.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {7}The Objective--Perceptual Divergence}{8}{section.7}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Progression-level comparison across three real melodies illustrating the objective--perceptual divergence. \texttt  {EquiHarm Hybrid v2} consistently chooses expressive functional arcs (\texttt  {IV--I--V--vi} lift, decisive \texttt  {i--III--VII--V} dominant tension, flowing \texttt  {i--VI--iv--VII--i} 6/8 motion), whereas higher-scoring \texttt  {EquiHarm-Structured} favors statistically ``safe'' tonic defaults or fragmented rhythms.}}{8}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:perceptual}{{4}{8}{Progression-level comparison across three real melodies illustrating the objective--perceptual divergence. \texttt {EquiHarm Hybrid v2} consistently chooses expressive functional arcs (\texttt {IV--I--V--vi} lift, decisive \texttt {i--III--VII--V} dominant tension, flowing \texttt {i--VI--iv--VII--i} 6/8 motion), whereas higher-scoring \texttt {EquiHarm-Structured} favors statistically ``safe'' tonic defaults or fragmented rhythms}{figure.caption.9}{}}
+\citation{yeh2021mtharmonizer}
+\citation{rhyu2020generating}
+\citation{chen2021surprisal}
+\citation{karystinaios2023chordgnn}
+\citation{cohen2016group}
+\citation{gulati2020conformer}
+\citation{su2024roformer}
+\citation{chang2022maskgit}
+\citation{donahue2022sheetsage}
+\bibstyle{plainnat}
+\bibdata{references}
+\bibcite{chang2022maskgit}{{1}{2022}{{Chang et~al.}}{{Chang, Zhang, Jiang, Liu, and Freeman}}}
+\bibcite{chen2021surprisal}{{2}{2021}{{Chen et~al.}}{{Chen, Lee, Chen, and Wang}}}
+\bibcite{cohen2016group}{{3}{2016}{{Cohen and Welling}}{{}}}
+\bibcite{donahue2022sheetsage}{{4}{2022}{{Donahue et~al.}}{{Donahue, Thickstun, and Liang}}}
+\bibcite{gulati2020conformer}{{5}{2020}{{Gulati et~al.}}{{Gulati, Qin, Chiu, Parmar, Zhang, Yu, Han, Wang, Zhang, Wu, and Pang}}}
+\bibcite{karystinaios2023chordgnn}{{6}{2023}{{Karystinaios and Widmer}}{{}}}
+\bibcite{krumhansl1982tonal}{{7}{1982}{{Krumhansl and Kessler}}{{}}}
+\bibcite{rhyu2020generating}{{8}{2020}{{Rhyu et~al.}}{{Rhyu, Choi, Kim, and Lee}}}
+\bibcite{su2024roformer}{{9}{2024}{{Su et~al.}}{{Su, Ahmed, Lu, Pan, Bo, and Liu}}}
+\bibcite{yeh2021mtharmonizer}{{10}{2021}{{Yeh et~al.}}{{Yeh, Hsiao, Fukayama, Kitahara, Genchel, Liu, Dong, Chen, Leong, and Yang}}}
+\@writefile{toc}{\contentsline {section}{\numberline {8}Limitations, Deployment \& Related Work}{9}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Limitations.}{9}{section*.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Dual-Mode DAW VST Deployment.}{9}{section*.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Related Work.}{9}{section*.12}\protected@file@percent }
+\gdef \@abspage@last{9}
