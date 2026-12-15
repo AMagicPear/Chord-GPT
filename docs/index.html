@@ -534,7 +534,7 @@ p,li{text-wrap:pretty}
       <a class="cta" href="#listen">试听</a>
     </div>
     <p class="hero-deck rv">彻底去掉脆弱的外部调性检测前端。本页按第一性原理拆解 <b>EquiHarm</b> 的核心洞察、架构设计、容量扩展规律，以及我们在人耳 A/B 盲听中发现的“离线高分反而不如双范式集成好听”的深层原因。</p>
-    <p class="hero-meta rv">作者：沈立（苏州大学计算机科学与技术学院） · 仓库：<a href="https://github.com/AMagicPear/Chord-GPT" target="_blank" rel="noopener noreferrer">github.com/AMagicPear/Chord-GPT</a> · 基准集：Hooktheory 官方按艺人切分测试集（2,493 首 / 601 位未见艺人，零 Teacher Forcing）</p>
+    <p class="hero-meta rv">仓库：<a href="https://github.com/AMagicPear/Chord-GPT" target="_blank" rel="noopener noreferrer">github.com/AMagicPear/Chord-GPT</a> · 基准集：Hooktheory 按艺人切分测试集（2,493 首 / 601 位未见艺人，零 Teacher Forcing）</p>
   </div>
 </section>
 
@@ -682,7 +682,7 @@ p,li{text-wrap:pretty}
   <div class="wrap-copy story-head">
     <p class="eyebrow rv">参数效率</p>
     <h2 class="hx rv">1/7 的参数。<br>全面反超。</h2>
-    <p class="lede rv">在 Hooktheory 官方按艺人严格切分的 2,493 首盲测集上（601 位未见艺人，零 Teacher Forcing），3.21M 的精确等变模型 <code>EquiHarm-AR v1</code> 正面对上 22.66M、完整 12 调增强的双编码器 <code>BiEnc-AR</code>：<b>根音、大小三和弦、Exact-26、色度 F1、低音转位、JSD2 与内部主音识别率全部胜出。</b></p>
+    <p class="lede rv">在 Hooktheory 按艺人严格切分的 2,493 首盲测集上（601 位未见艺人，零 Teacher Forcing），3.21M 的精确等变模型 <code>EquiHarm-AR v1</code> 正面对上 22.66M、完整 12 调增强的双编码器 <code>BiEnc-AR</code>：<b>根音、大小三和弦、Exact-26、色度 F1、低音转位、JSD2 与内部主音识别率全部胜出。</b></p>
   </div>
 
   <div class="wrap-mid">
@@ -743,7 +743,7 @@ p,li{text-wrap:pretty}
   <div class="wrap ttile rv">
     <div class="tscroll">
       <table class="dt">
-        <caption>表 1　Hooktheory 官方测试集（2,493 首，零 Teacher Forcing）核心消融与集成对比</caption>
+        <caption>表 1　Hooktheory 测试集（2,493 首，零 Teacher Forcing）核心消融与集成对比</caption>
         <thead><tr><th>模型架构</th><th>参数量</th><th>帧根音</th><th>MajMin</th><th>Exact-26</th><th>Chroma F1</th><th>低音/转位</th><th>节奏 HR F1</th><th>JSD2 ↓</th><th>主音识别</th></tr></thead>
         <tbody>
           <tr><td>KeyNorm v1<span>内部基线 · K-S 判调</span></td><td>1.00M</td><td>26.98%</td><td>17.24%</td><td>14.38%</td><td>47.82%</td><td>25.66%</td><td>37.40%</td><td>0.1614</td><td>48.25%</td></tr>
@@ -935,7 +935,7 @@ p,li{text-wrap:pretty}
 <!-- ROADMAP -->
 <section class="sec band" id="roadmap">
   <div class="wrap">
-    <h2 class="hl-head rv">诚实的局限。</h2>
+    <h2 class="hl-head rv">现有局限</h2>
   </div>
   <div class="wrap tiles t3" style="margin-top:40px">
     <article class="tile rv"><p class="k">数据</p><div class="v">27 首</div><p class="vs">原生 6/8 训练段落</p><p>Hooktheory 全库只有 27 首训练、3 首验证、17 首测试纯 6/8 段落。<code>MeterClock</code> 修好了 2× 时基错位，<b>但不能仅凭 27 首样本宣称已全面掌握复合拍。</b></p></article>
@@ -975,8 +975,8 @@ p,li{text-wrap:pretty}
   <div class="wrap">
     <p class="eyebrow rv">技术报告 · 2026</p>
     <h2 class="rv">EquiHarm: Exact C<sub>12</sub>-Equivariant Full-Context Melody Harmonization</h2>
-    <p class="authors rv">沈立 Li Shen</p>
-    <p class="affil rv">苏州大学 计算机科学与技术学院</p>
+    <!-- <p class="authors rv">沈立 Li Shen</p>
+    <p class="affil rv">苏州大学 计算机科学与技术学院</p> -->
     <div class="btns rv"><a class="btn solid" href="paper/equiharm_report.pdf">论文 PDF</a><a class="btn" href="https://github.com/AMagicPear/Chord-GPT" target="_blank" rel="noopener noreferrer">代码</a><a class="btn" href="demo/index.html">试听台</a></div>
     <div class="bib rv">
       <div class="bib-head"><span>BibTeX</span><button class="copybtn" id="bibCopy" type="button">复制</button></div>
@@ -993,7 +993,7 @@ p,li{text-wrap:pretty}
 </section>
 
 </main>
-<footer class="foot">EquiHarm · Chord-GPT · 苏州大学</footer>
+<footer class="foot">EquiHarm · Chord-GPT</footer>
 
 <script>
 (function(){
