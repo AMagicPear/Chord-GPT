@@ -13,11 +13,11 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 DATA_DIR = REPO_ROOT / "data"
 STUDY_DIR = REPO_ROOT / "outputs" / "harmony-study"
 TEST_RESULTS_DIR = REPO_ROOT / "experiments" / "results" / "capacity-study" / "test"
-OUT_JS = REPO_ROOT / "demo" / "demo_data.js"
+OUT_JS = REPO_ROOT / "docs" / "demo" / "demo_data.js"
 
 SONGS_META: list[dict[str, Any]] = [
     {

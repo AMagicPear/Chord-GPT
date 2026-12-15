@@ -282,7 +282,7 @@ Table 2 compares all production paradigms under identical reference timebase and
 
 ## 7. The Objective–Perceptual Divergence: Why Higher Frame Scores Do Not Always Sound Better
 
-A pivotal insight emerged only after we built a beat-aligned, zero-dependency Web Audio A/B listening workbench (`demo/index.html`) allowing instantaneous mid-playback switching across engines on eight diverse melodies (`outputs/harmony-study/`). Contrary to the objective leaderboard in Table 2, **repeated human A/B listening consistently favored the original 5-model `EquiHarm Hybrid v2` over `EquiHarm-Structured` and `Adaptive`** for phrase-level musicality and emotional momentum.
+A pivotal insight emerged only after we built a beat-aligned, zero-dependency Web Audio A/B listening workbench (`docs/demo/index.html`) allowing instantaneous mid-playback switching across engines on eight diverse melodies (`outputs/harmony-study/`). Contrary to the objective leaderboard in Table 2, **repeated human A/B listening consistently favored the original 5-model `EquiHarm Hybrid v2` over `EquiHarm-Structured` and `Adaptive`** for phrase-level musicality and emotional momentum.
 
 ### 7.1 Progression-Level Case Studies
 
@@ -342,7 +342,7 @@ EquiHarm bridges symbolic MIR with geometric deep learning [Cohen & Welling, 201
 pytest -v
 
 # 2. Launch offline interactive A/B listening workbench (press 1/2/3/4 or A to switch live)
-python3 -m http.server 8765 --directory demo
+python3 -m http.server 8765 --directory docs/demo
 
 # 3. EquiHarm Hybrid v2 (5-model dual-paradigm ensemble — best subjective musicality)
 python scripts/harmonize_equiharm.py --midi data/珠玉.mid

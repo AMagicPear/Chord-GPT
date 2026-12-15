@@ -2,6 +2,8 @@
 
 **Exact $C_{12}$-Equivariant Full-Context Melody Harmonization — with Structured Global Viterbi Decoding and a Lightweight CPU Adaptive Arranger.**
 
+![EquiHarm Exact C12-Equivariant Architecture](docs/paper/figures/fig_architecture.png)
+
 Trained strictly on the official artist-disjoint Hooktheory split (`data/Hooktheory.json.gz`, 20,969 train / 1,957 valid / 2,493 test), **EquiHarm** harmonizes arbitrary MIDI melodies without any external key detector, supporting full 16th-note melody precision, 26 canonical chord qualities, chord inversions / bass lines, arbitrary time signatures (4/4, 3/4, 6/8, 6/4, 5/4, 12/8, …), and DP minimum-voice-leading MIDI rendering.
 
 This repository provides two primary production harmonizers alongside the original 5-model EquiHarm v2 ensemble:
@@ -38,9 +40,9 @@ python scripts/harmonize_equiharm.py --midi path/to/melody.mid --fast
 python scripts/harmonize_equiharm.py --midi path/to/melody.mid --temperature 0.8 --seed 7
 python scripts/harmonize_equiharm.py --midi path/to/melody.mid --chords-per-bar 2
 
-# 5. Launch the interactive A/B listening comparison showcase (zero external dependencies)
-python3 -m http.server 8765 --directory demo
-# Open http://localhost:8765/ in your browser
+# 5. Launch the interactive Chinese report + embedded A/B listening showcase (zero external dependencies)
+python3 -m http.server 8765 --directory docs
+# Open http://localhost:8765/ (report + embedded demo) or http://localhost:8765/demo/ (standalone demo)
 ```
 
 ## Benchmarks (Official 2,493-Song Artist-Disjoint Hooktheory TEST)
@@ -122,8 +124,11 @@ checkpoints/
   equiharm-structured/      3-seed EquiHarm-Structured ensemble bundle (LFS-tracked)
   arranger/                 6-network Adaptive arranger checkpoints (LFS-tracked)
   equiharm/                 5 original EquiHarm v2 champion checkpoints (LFS-tracked)
-demo/                       Offline interactive A/B audio comparison showcase (Web Audio + Piano Roll)
-docs/TECHNICAL_REPORT.md    English paper-style technical report & full benchmark reference
+docs/
+  index.html                Chinese interactive technical explainer with embedded A/B listening workbench
+  demo/                     Offline interactive A/B audio comparison showcase (Web Audio + Piano Roll)
+  TECHNICAL_REPORT.md       English paper-style technical report & full benchmark reference
+  paper/                    LaTeX source & compiled arXiv-style PDF technical report
 experiments/
   study/                    Reproducible capacity scaling & structured fusion study harness
   results/

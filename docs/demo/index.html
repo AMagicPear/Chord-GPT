@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>EquiHarm 试听台 · Structured vs Adaptive vs Hybrid v2</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --page: #ffffff; --band: #f5f5f7; --fill: #e8e8ed; --hair: #d2d2d7;
+      --ink: #1d1d1f; --ink2: #6e6e73; --ink3: #86868b; --blue: #0071e3;
+      --melody: #ff9500;
+      --adaptive: #ff375f;
+      --structured: #0071e3;
+      --equiharm: #af52de;
+      --display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", sans-serif;
+      --text: "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      --gut: 20px;
+      --ease: cubic-bezier(.28,.11,.32,1);
+    }
+    @media (min-width: 735px) { :root { --gut: 40px; } }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--text);
+      background: var(--page);
+      color: var(--ink);
+      font-size: 17px;
+      line-height: 1.5;
+      letter-spacing: -.005em;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    kbd {
+      font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px;
+      background: var(--page); box-shadow: inset 0 0 0 1px var(--hair); color: var(--ink);
+    }
+
+    .wrap { width: min(1100px, calc(100% - 2 * var(--gut))); margin-inline: auto; }
+
+    /* nav pill */
+    .nav { position: fixed; z-index: 50; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(1026px, calc(100% - 16px)); height: 54px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 20px; border-radius: 18px; background: rgba(255,255,255,.78); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 6px 24px rgba(0,0,0,.04); }
+    .nav-title { font: 600 19px/1 var(--display); color: var(--ink); margin-right: auto; white-space: nowrap; }
+    .nav-title:hover { text-decoration: none; }
+    .pill { display: inline-flex; align-items: center; justify-content: center; height: 30px; padding: 0 13px; border-radius: 999px; font: 400 12px/1 var(--text); white-space: nowrap; border: 1px solid transparent; }
+    .pill.out { border-color: var(--ink2); color: var(--ink); }
+    .pill.out:hover { text-decoration: none; background: var(--band); }
+    .pill.solid { background: var(--blue); color: #fff; }
+    .pill.solid:hover { text-decoration: none; background: #0077ed; }
+
+    /* header */
+    header.hero { padding: 120px 0 56px; text-align: center; }
+    .eyebrow { font: 600 21px/1.24 var(--display); margin: 0 0 14px; }
+    h1 { font: 600 40px/1.12 var(--display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+    h1 br { display: none; }
+    .lede { margin: 28px auto 0; max-width: 40em; font-size: 17px; line-height: 1.6; color: var(--ink2); text-wrap: pretty; }
+    .lede b { color: var(--ink); font-weight: 500; }
+    .badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 28px; }
+    .badge { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 999px; background: var(--band); font-size: 13px; color: var(--ink); }
+    .badge i { width: 8px; height: 8px; border-radius: 50%; }
+    @media (min-width: 735px) {
+      header.hero { padding: 132px 0 72px; }
+      .eyebrow { font-size: 24px; }
+      h1 { font-size: 64px; line-height: 1.07; }
+      h1 br { display: inline; }
+      .lede { font-size: 21px; line-height: 1.5; }
+    }
+
+    .stage { background: var(--band); padding: 56px 0 96px; }
+    .card { background: var(--page); border-radius: 28px; padding: 24px 18px; margin-bottom: 20px; }
+    @media (min-width: 735px) { .card { padding: 36px 40px; } .stage { padding: 72px 0 120px; } }
+
+    .section-title { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 18px; }
+    .section-title h2 { margin: 0; font: 600 21px/1.25 var(--display); }
+    .section-note { font-size: 13px; color: var(--ink2); }
+    @media (min-width: 735px) { .section-title h2 { font-size: 24px; } }
+
+    /* song picker */
+    .song-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .song-btn {
+      text-align: left; background: var(--band); border: 0; border-radius: 18px; padding: 14px 16px 15px;
+      transition: background .2s var(--ease), box-shadow .2s var(--ease);
+    }
+    .song-btn:hover { background: var(--fill); }
+    .song-btn.active { background: var(--page); box-shadow: inset 0 0 0 2px var(--blue); }
+    .song-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 15px/1.3 var(--display); }
+    .song-meter { flex-shrink: 0; font: 500 11px/1 var(--mono); padding: 4px 7px; border-radius: 6px; background: var(--page); color: var(--ink2); }
+    .song-btn.active .song-meter { background: rgba(0,113,227,.09); color: var(--blue); }
+    .song-sub { margin-top: 4px; font-size: 12px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* mode segmented control */
+    .controls-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+    .mode-group { display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--fill); overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+    .mode-group::-webkit-scrollbar { display: none; }
+    .mode-btn {
+      flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px;
+      border: 0; border-radius: 12px; background: none; font: 600 13px/1 var(--text); color: var(--ink2); white-space: nowrap;
+      transition: background-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease);
+    }
+    .mode-btn.active { background: var(--page); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+    .mode-btn .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .mode-btn .kbd { font: 500 10px/1 var(--mono); padding: 3px 5px; border-radius: 5px; background: rgba(0,0,0,.06); color: var(--ink2); }
+    .mode-btn[data-mode="melody"] .dot { background: var(--melody); }
+    .mode-btn[data-mode="adaptive"] .dot { background: var(--adaptive); }
+    .mode-btn[data-mode="structured"] .dot { background: var(--structured); }
+    .mode-btn[data-mode="equiharm"] .dot { background: var(--equiharm); }
+
+    .transport { display: flex; align-items: center; gap: 10px; }
+    .btn-play { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; background: var(--blue); color: #fff; font: 500 15px/1 var(--text); }
+    .btn-play:hover { background: #0077ed; }
+    .btn-play svg { width: 14px; height: 14px; }
+    .btn-round { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fill); color: var(--ink); display: grid; place-items: center; }
+    .btn-round:hover { background: var(--hair); }
+    .btn-round svg { width: 16px; height: 16px; }
+    .btn-round.active { background: rgba(0,113,227,.12); color: var(--blue); }
+    .btn-ab { height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--ink2); background: none; font: 500 14px/1 var(--text); color: var(--ink); white-space: nowrap; }
+    .btn-ab:hover { background: var(--band); }
+
+    /* sliders */
+    .sliders-row { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; padding: 14px 18px; border-radius: 18px; background: var(--band); margin-bottom: 18px; font-size: 13px; color: var(--ink2); }
+    .slider-item { display: flex; align-items: center; gap: 10px; }
+    .slider-item input[type="range"] { -webkit-appearance: none; appearance: none; width: 110px; height: 28px; background: none; cursor: pointer; margin: 0; }
+    .slider-item input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--hair); }
+    .slider-item input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--hair); }
+    .slider-item input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--ink); }
+    .slider-item input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff; border: .5px solid rgba(0,0,0,.04); box-shadow: 0 .5px 4px rgba(0,0,0,.14), 0 4px 10px rgba(0,0,0,.12); }
+    .slider-item input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: .5px solid rgba(0,0,0,.04); box-shadow: 0 .5px 4px rgba(0,0,0,.14), 0 4px 10px rgba(0,0,0,.12); }
+    .slider-val { font: 500 12px/1 var(--mono); color: var(--ink); min-width: 38px; font-variant-numeric: tabular-nums; }
+    .time-readout { margin-left: auto; font: 500 12px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+    .song-highlight { margin: 0 0 22px; font-size: 15px; line-height: 1.6; color: var(--ink2); max-width: 62em; }
+
+    /* now playing */
+    .now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; margin-bottom: 14px; }
+    .now-chord { margin: 0; }
+    .now-chord small { display: block; font: 500 12px/1 var(--text); color: var(--ink2); margin-bottom: 8px; }
+    .now-chord span { font: 600 40px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+    .legend-items { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--ink2); }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 14px; height: 6px; border-radius: 3px; display: inline-block; }
+    @media (min-width: 735px) { .now-chord span { font-size: 56px; } }
+
+    .canvas-wrap { position: relative; background: #fff; border-radius: 18px; overflow: hidden; margin-bottom: 18px; box-shadow: inset 0 0 0 1px var(--fill); }
+    canvas#pianoRoll { display: block; width: 100%; height: 300px; cursor: pointer; }
+
+    .chord-strip-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 13px; color: var(--ink2); }
+    .chord-pills { display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow-y: auto; padding: 2px 4px 2px 2px; }
+    .chord-pill { padding: 6px 11px; border-radius: 999px; background: var(--band); border: 0; font: 500 12px/1 var(--mono); color: var(--ink); transition: background .15s, color .15s; }
+    .chord-pill:hover { background: var(--fill); }
+    .chord-pill.current { color: #fff; font-weight: 600; }
+    .chord-pill.current.structured { background: var(--structured); }
+    .chord-pill.current.adaptive { background: var(--adaptive); }
+    .chord-pill.current.equiharm { background: var(--equiharm); }
+
+    /* benchmark table */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 13px 0 13px 14px; border-top: 1px solid var(--hair); text-align: right; white-space: nowrap; font-size: 14px; }
+    th { border-top: 0; font-size: 12px; font-weight: 500; color: var(--ink2); padding-bottom: 10px; }
+    th:first-child, td:first-child { text-align: left; padding-left: 0; }
+    td { color: var(--ink2); }
+    td:first-child { color: var(--ink); font-weight: 500; }
+    td:first-child i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--hair); }
+    tr.row-structured td:first-child i { background: var(--structured); }
+    tr.row-adaptive td:first-child i { background: var(--adaptive); }
+    tr.row-equiharm td:first-child i { background: var(--equiharm); }
+    .best { color: var(--blue); font-weight: 600; }
+    @media (min-width: 735px) { th, td { font-size: 15px; } th { font-size: 13px; } }
+
+    .footer-hint { font-size: 13px; line-height: 2; color: var(--ink2); text-align: center; margin: 28px 0 0; }
+
+    .emb-title { display: none; }
+
+    /* Compact embedded mode (?embed=1) for docs/index.html */
+    body.embedded { background: var(--band); padding: 18px 16px 20px; }
+    body.embedded .nav,
+    body.embedded header.hero,
+    body.embedded #benchCard,
+    body.embedded .footer-hint { display: none; }
+    body.embedded .emb-title { display: flex; align-items: center; height: 36px; margin: 0 92px 14px 4px; font: 600 17px/1 var(--display); }
+    body.embedded .stage { padding: 0; background: none; }
+    body.embedded .wrap { width: 100%; }
+    body.embedded .card { margin-bottom: 14px; padding: 22px 20px; }
+    body.embedded .card:last-of-type { margin-bottom: 0; }
+    body.embedded .song-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+    body.embedded canvas#pianoRoll { height: 250px; }
+    @media (min-width: 735px) { body.embedded { padding: 18px 24px 24px; } body.embedded .card { padding: 28px 32px; } }
+  </style>
+</head>
+<body>
+  <nav class="nav" aria-label="EquiHarm">
+    <a class="nav-title" href="../index.html">EquiHarm</a>
+    <a class="pill out" href="../index.html">技术讲解</a>
+    <a class="pill solid" href="../paper/equiharm_report.pdf">论文</a>
+  </nav>
+
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">交互试听</p>
+      <h1>同一段旋律，<br>四种听法。</h1>
+      <p class="lede">在同一旋律下实时无缝切换 <b>Adaptive</b>、<b>融合版 EquiHarm-Structured</b> 与 <b>原 EquiHarm v2</b>。点击钢琴卷帘任意位置或和弦标签即可跳转；按 <kbd>A</kbd> 在 Adaptive 与融合版之间一键 A/B 盲听。</p>
+      <div class="badges">
+        <span class="badge"><i style="background: var(--structured)"></i>融合版 Structured · 3 种子 · 9.74M</span>
+        <span class="badge"><i style="background: var(--adaptive)"></i>Adaptive · 6 网络 · 4.75M · 18.3 ms</span>
+        <span class="badge"><i style="background: var(--equiharm)"></i>原 EquiHarm v2 · 参考基线</span>
+        <span class="badge">纯浏览器 Web Audio · 节拍对齐切换</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="wrap">
+      <p class="emb-title">EquiHarm 试听台</p>
+
+      <!-- Song Picker -->
+      <section class="card">
+        <div class="section-title">
+          <h2>选择曲目</h2>
+          <span class="section-note">8 首完整对比集 · 含 4/4 与 6/8 拍，以及 F / F_C 移调等变性对照</span>
+        </div>
+        <div id="songGrid" class="song-grid"></div>
+      </section>
+
+      <!-- Player & Piano Roll -->
+      <section class="card">
+        <div class="controls-top">
+          <div class="mode-group" id="modeGroup" role="group" aria-label="伴奏模式">
+            <button class="mode-btn" data-mode="melody"><span class="dot"></span>仅原旋律<span class="kbd">1</span></button>
+            <button class="mode-btn" data-mode="adaptive"><span class="dot"></span>Adaptive<span class="kbd">2</span></button>
+            <button class="mode-btn" data-mode="structured"><span class="dot"></span>融合版 Structured<span class="kbd">3</span></button>
+            <button class="mode-btn active" data-mode="equiharm"><span class="dot"></span>原 EquiHarm v2<span class="kbd">4</span></button>
+          </div>
+
+          <div class="transport">
+            <button id="abToggleBtn" class="btn-ab" title="在融合版与 Adaptive 之间一键切换（快捷键 A）">A/B 切换</button>
+            <button id="stopBtn" class="btn-round" title="回到开头" aria-label="回到开头"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h2v11H3zM13.5 2.5v11L6 8z" fill="currentColor"/></svg></button>
+            <button id="loopBtn" class="btn-round active" title="循环播放" aria-label="循环播放" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 7.5V6.5A2.5 2.5 0 0 1 5.5 4H12M10 2l2 2-2 2M13 8.5v1A2.5 2.5 0 0 1 10.5 12H4M6 14l-2-2 2-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button id="playBtn" class="btn-play" aria-label="播放（空格）"><svg viewBox="0 0 14 14" aria-hidden="true"><path id="playIcon" d="M3 1.5v11l9.5-5.5z" fill="currentColor"/></svg><span id="playLabel">播放</span></button>
+          </div>
+        </div>
+
+        <div class="sliders-row">
+          <label class="slider-item">BPM<input id="bpmSlider" type="range" min="60" max="150" value="100" /><span id="bpmVal" class="slider-val">100</span></label>
+          <label class="slider-item">旋律音量<input id="melVol" type="range" min="0" max="100" value="88" /><span id="melVolVal" class="slider-val">88%</span></label>
+          <label class="slider-item">和弦音量<input id="chdVol" type="range" min="0" max="100" value="72" /><span id="chdVolVal" class="slider-val">72%</span></label>
+          <div id="timeReadout" class="time-readout">Beat 0.0 / 0.0</div>
+        </div>
+
+        <p id="songHighlight" class="song-highlight"></p>
+
+        <div class="now">
+          <p class="now-chord"><small id="nowLabel">当前和弦</small><span id="currentChordBadge">—</span></p>
+          <div class="legend-items">
+            <span class="legend-item"><span class="swatch" style="background: var(--melody);"></span>原旋律</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--adaptive);"></span>Adaptive</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--structured);"></span>融合版 Structured</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--equiharm);"></span>原 EquiHarm v2</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="pianoRoll"></canvas>
+        </div>
+
+        <div class="chord-strip-header">
+          <span id="chordStripTitle">当前模式和弦进行（点击跳转播放）</span>
+          <span id="chordCountText"></span>
+        </div>
+        <div id="chordPills" class="chord-pills"></div>
+      </section>
+
+      <!-- Benchmark Table -->
+      <section class="card" id="benchCard">
+        <div class="section-title">
+          <h2>冻结测试集客观指标</h2>
+          <span class="section-note">Hooktheory TEST 2,493 首 · 自动提取自 experiments/results/capacity-study/test/*.json</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>模型版本</th><th>参数量</th><th>Root Acc</th><th>Maj/Min</th><th>Exact26</th><th>Chroma F1</th><th>Bass Acc</th><th>Change F1</th><th>6/8 Root</th><th>CPU 延迟（珠玉）</th>
+              </tr>
+            </thead>
+            <tbody id="benchBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="footer-hint">
+        <kbd>Space</kbd> 播放/暂停 · <kbd>1</kbd> 仅旋律 · <kbd>2</kbd> Adaptive · <kbd>3</kbd> 融合版 · <kbd>4</kbd> 原 EquiHarm v2 · <kbd>A</kbd> 融合版 ⇄ Adaptive
+      </p>
+    </div>
+  </main>
+
+  <script src="demo_data.js"></script>
+  <script>
+    (function () {
+      const EMBED = new URLSearchParams(window.location.search).get("embed") === "1";
+      if (EMBED) document.body.classList.add("embedded");
+
+      const DATA = window.EQUIHARM_DEMO;
+      if (!DATA || !Array.isArray(DATA.songs) || DATA.songs.length === 0) {
+        document.body.innerHTML = "<p style='color:#ff375f;padding:32px;font-family:-apple-system,sans-serif'>未找到 demo_data.js，请先运行 python3 docs/demo/build_demo.py。</p>";
+        return;
+      }
+
+      const MODE_COLORS = {
+        melody: "#ff9500",
+        adaptive: "#ff375f",
+        structured: "#0071e3",
+        equiharm: "#af52de",
+      };
+
+      const MODE_NAMES = {
+        melody: "仅原旋律",
+        adaptive: "Adaptive 版",
+        structured: "融合版 EquiHarm-Structured",
+        equiharm: "原 EquiHarm v2",
+      };
+
+      // State
+      let songIdx = 0;
+      let mode = "equiharm";
+      let isPlaying = false;
+      let isLooping = true;
+      let bpm = DATA.songs[0].default_bpm || 100;
+      let melGainVal = 0.88;
+      let chdGainVal = 0.72;
+      let currentBeat = 0;
+
+      // Web Audio state
+      let audioCtx = null;
+      let masterGain = null;
+      let melBus = null;
+      let chdBus = null;
+      let reverbNode = null;
+      let playStartAudioTime = 0;
+      let playStartBeat = 0;
+      let schedulerTimer = null;
+      let scheduledUpToBeat = 0;
+      let activeVoices = [];
+      let rafId = null;
+
+      // DOM
+      const songGrid = document.getElementById("songGrid");
+      const modeGroup = document.getElementById("modeGroup");
+      const playBtn = document.getElementById("playBtn");
+      const playIcon = document.getElementById("playIcon");
+      const playLabel = document.getElementById("playLabel");
+      const stopBtn = document.getElementById("stopBtn");
+      const loopBtn = document.getElementById("loopBtn");
+      const abToggleBtn = document.getElementById("abToggleBtn");
+      const bpmSlider = document.getElementById("bpmSlider");
+      const bpmVal = document.getElementById("bpmVal");
+      const melVol = document.getElementById("melVol");
+      const melVolVal = document.getElementById("melVolVal");
+      const chdVol = document.getElementById("chdVol");
+      const chdVolVal = document.getElementById("chdVolVal");
+      const timeReadout = document.getElementById("timeReadout");
+      const songHighlight = document.getElementById("songHighlight");
+      const currentChordBadge = document.getElementById("currentChordBadge");
+      const nowLabel = document.getElementById("nowLabel");
+      const chordStripTitle = document.getElementById("chordStripTitle");
+      const chordCountText = document.getElementById("chordCountText");
+      const chordPills = document.getElementById("chordPills");
+      const canvas = document.getElementById("pianoRoll");
+      const ctx2d = canvas.getContext("2d");
+
+      const ICON_PLAY = "M3 1.5v11l9.5-5.5z";
+      const ICON_PAUSE = "M3 1.5h3v11H3zM8 1.5h3v11H8z";
+      function setPlayUI(playing) {
+        playIcon.setAttribute("d", playing ? ICON_PAUSE : ICON_PLAY);
+        playLabel.textContent = playing ? "暂停" : "播放";
+        playBtn.setAttribute("aria-label", playing ? "暂停（空格）" : "播放（空格）");
+      }
+
+      function currentSong() {
+        return DATA.songs[songIdx];
+      }
+
+      function midiToFreq(m) {
+        return 440 * Math.pow(2, (m - 69) / 12);
+      }
+
+      function ensureAudio() {
+        if (audioCtx) {
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return;
+        }
+        const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextCls();
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.85;
+
+        // Stereo hall reverb impulse
+        reverbNode = audioCtx.createConvolver();
+        const sr = audioCtx.sampleRate;
+        const len = Math.floor(sr * 1.6);
+        const ir = audioCtx.createBuffer(2, len, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = ir.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            const decay = Math.pow(1 - i / len, 2.8);
+            data[i] = (Math.random() * 2 - 1) * decay * 0.28;
+          }
+        }
+        reverbNode.buffer = ir;
+
+        const dry = audioCtx.createGain();
+        dry.gain.value = 0.82;
+        const wet = audioCtx.createGain();
+        wet.gain.value = 0.24;
+
+        melBus = audioCtx.createGain();
+        melBus.gain.value = melGainVal;
+
+        chdBus = audioCtx.createGain();
+        chdBus.gain.value = chdGainVal;
+
+        melBus.connect(dry);
+        melBus.connect(reverbNode);
+        chdBus.connect(dry);
+        chdBus.connect(reverbNode);
+        reverbNode.connect(wet);
+        dry.connect(masterGain);
+        wet.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+      }
+
+      function stopAllVoices(fadeSec = 0.03) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        for (const v of activeVoices) {
+          try {
+            v.gain.gain.cancelScheduledValues(now);
+            v.gain.gain.setValueAtTime(Math.max(0.0001, v.gain.gain.value), now);
+            v.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+            v.stopAt(now + fadeSec + 0.01);
+          } catch (_) {}
+        }
+        activeVoices = [];
+      }
+
+      function schedulePianoNote(pitch, vel, startTime, durSec, isChord) {
+        const bus = isChord ? chdBus : melBus;
+        const freq = midiToFreq(pitch);
+        const now = audioCtx.currentTime;
+        const t0 = Math.max(now + 0.005, startTime);
+        const safeDur = Math.max(0.06, durSec);
+
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const gain = audioCtx.createGain();
+
+        osc1.type = "triangle";
+        osc1.frequency.setValueAtTime(freq, t0);
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(freq * 2, t0);
+
+        const osc2Gain = audioCtx.createGain();
+        osc2Gain.gain.value = isChord ? 0.14 : 0.22;
+
+        filter.type = "lowpass";
+        const baseCut = isChord ? Math.min(2600, freq * 5.5) : Math.min(4200, freq * 7.5);
+        filter.frequency.setValueAtTime(baseCut * 1.4, t0);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(320, baseCut * 0.55), t0 + safeDur + 0.18);
+
+        const peak = (vel / 127) * (isChord ? 0.16 : 0.28);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(peak, t0 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(peak * 0.55, t0 + Math.min(0.28, safeDur));
+        gain.gain.setValueAtTime(peak * 0.55, t0 + safeDur);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + safeDur + 0.18);
+
+        osc1.connect(filter);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(filter);
+        filter.connect(gain);
+        gain.connect(bus);
+
+        osc1.start(t0);
+        osc2.start(t0);
+        const stopTime = t0 + safeDur + 0.22;
+        osc1.stop(stopTime);
+        osc2.stop(stopTime);
+
+        const voice = {
+          gain,
+          endTime: stopTime,
+          stopAt(t) {
+            try { osc1.stop(t); } catch (_) {}
+            try { osc2.stop(t); } catch (_) {}
+          },
+        };
+        activeVoices.push(voice);
+      }
+
+      function beatToAudioTime(beat) {
+        return playStartAudioTime + ((beat - playStartBeat) * 60) / bpm;
+      }
+
+      function getPlaybackBeat() {
+        if (!isPlaying || !audioCtx) return currentBeat;
+        return playStartBeat + ((audioCtx.currentTime - playStartAudioTime) * bpm) / 60;
+      }
+
+      function schedulerTick() {
+        if (!isPlaying || !audioCtx) return;
+        const song = currentSong();
+        const now = audioCtx.currentTime;
+        const nowBeat = getPlaybackBeat();
+
+        // Prune finished voices
+        activeVoices = activeVoices.filter((v) => v.endTime > now);
+
+        if (nowBeat >= song.duration_beats) {
+          if (isLooping) {
+            playStartBeat = 0;
+            playStartAudioTime = now + 0.04;
+            scheduledUpToBeat = 0;
+            currentBeat = 0;
+          } else {
+            stopPlayback(true);
+            return;
+          }
+        }
+
+        const lookaheadBeats = (0.28 * bpm) / 60;
+        const targetBeat = Math.min(song.duration_beats + 0.01, getPlaybackBeat() + lookaheadBeats);
+        const fromBeat = scheduledUpToBeat;
+
+        // Schedule melody
+        for (const n of song.melody) {
+          if (n.t >= fromBeat && n.t < targetBeat) {
+            schedulePianoNote(n.p, n.v, beatToAudioTime(n.t), (n.d * 60) / bpm, false);
+          }
+        }
+
+        // Schedule active chords
+        if (mode !== "melody") {
+          const chNotes = song.chords[mode] || [];
+          for (const n of chNotes) {
+            if (n.t >= fromBeat && n.t < targetBeat) {
+              schedulePianoNote(n.p, n.v, beatToAudioTime(n.t), (n.d * 60) / bpm, true);
+            }
+          }
+        }
+
+        scheduledUpToBeat = targetBeat;
+      }
+
+      function startPlayback(fromBeat = currentBeat) {
+        ensureAudio();
+        stopAllVoices(0.02);
+        const song = currentSong();
+        const clamped = Math.max(0, Math.min(song.duration_beats - 0.01, fromBeat));
+        isPlaying = true;
+        currentBeat = clamped;
+        playStartBeat = clamped;
+        playStartAudioTime = audioCtx.currentTime + 0.03;
+        scheduledUpToBeat = clamped;
+
+        // Also trigger any sustained chord already ringing at clamped beat
+        if (mode !== "melody") {
+          for (const n of song.chords[mode] || []) {
+            if (n.t < clamped && n.t + n.d > clamped + 0.08) {
+              const remDur = ((n.t + n.d - clamped) * 60) / bpm;
+              schedulePianoNote(n.p, Math.round(n.v * 0.85), playStartAudioTime, remDur, true);
+            }
+          }
+        }
+
+        clearInterval(schedulerTimer);
+        schedulerTick();
+        schedulerTimer = setInterval(schedulerTick, 45);
+        setPlayUI(true);
+        startRenderLoop();
+      }
+
+      function pausePlayback() {
+        if (!isPlaying) return;
+        currentBeat = getPlaybackBeat();
+        isPlaying = false;
+        clearInterval(schedulerTimer);
+        stopAllVoices(0.04);
+        setPlayUI(false);
+        drawPianoRoll();
+      }
+
+      function stopPlayback(resetBeat = true) {
+        isPlaying = false;
+        clearInterval(schedulerTimer);
+        stopAllVoices(0.04);
+        if (resetBeat) currentBeat = 0;
+        setPlayUI(false);
+        updateActiveChordUI();
+        drawPianoRoll();
+      }
+
+      function switchMode(newMode) {
+        if (mode === newMode) return;
+        const wasPlaying = isPlaying;
+        const beatNow = wasPlaying ? getPlaybackBeat() : currentBeat;
+        mode = newMode;
+        for (const btn of modeGroup.querySelectorAll(".mode-btn")) {
+          btn.classList.toggle("active", btn.dataset.mode === mode);
+          btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
+        }
+        renderChordPills();
+        updateActiveChordUI();
+        if (wasPlaying) {
+          startPlayback(beatNow);
+        } else {
+          drawPianoRoll();
+        }
+      }
+
+      function renderSongs() {
+        songGrid.innerHTML = "";
+        DATA.songs.forEach((s, idx) => {
+          const btn = document.createElement("button");
+          btn.className = "song-btn" + (idx === songIdx ? " active" : "");
+          btn.setAttribute("aria-pressed", String(idx === songIdx));
+          btn.innerHTML = `
+            <div class="song-title">
+              <span>${s.title}</span>
+              <span class="song-meter">${s.meter}</span>
+            </div>
+            <div class="song-sub">${s.subtitle}</div>
+          `;
+          btn.addEventListener("click", () => selectSong(idx));
+          songGrid.appendChild(btn);
+        });
+      }
+
+      function selectSong(idx) {
+        const wasPlaying = isPlaying;
+        stopPlayback(true);
+        songIdx = idx;
+        const s = currentSong();
+        bpm = s.default_bpm || 100;
+        bpmSlider.value = bpm;
+        bpmVal.textContent = String(bpm);
+        songHighlight.textContent = s.highlight;
+        renderSongs();
+        renderChordPills();
+        updateActiveChordUI();
+        drawPianoRoll();
+        if (wasPlaying) startPlayback(0);
+      }
+
+      function renderChordPills() {
+        const s = currentSong();
+        chordPills.innerHTML = "";
+        if (mode === "melody") {
+          chordStripTitle.textContent = "仅原旋律模式（无和弦伴奏）";
+          chordCountText.textContent = `共 ${s.melody.length} 个旋律音符`;
+          return;
+        }
+        const labels = s.labels[mode] || [];
+        chordStripTitle.textContent = `${MODE_NAMES[mode]} 和弦进行 · 点击跳转`;
+        chordCountText.textContent = `共 ${labels.length} 个和弦事件`;
+        labels.forEach((ev, i) => {
+          const pill = document.createElement("button");
+          pill.className = "chord-pill";
+          pill.dataset.idx = String(i);
+          pill.textContent = ev.s;
+          pill.title = `Beat ${ev.t.toFixed(1)} · 时值 ${ev.d.toFixed(2)} 拍`;
+          pill.addEventListener("click", () => {
+            if (isPlaying) {
+              startPlayback(ev.t);
+            } else {
+              currentBeat = ev.t;
+              updateActiveChordUI();
+              drawPianoRoll();
+            }
+          });
+          chordPills.appendChild(pill);
+        });
+      }
+
+      function updateActiveChordUI() {
+        const s = currentSong();
+        const beat = getPlaybackBeat();
+        timeReadout.textContent = `Beat ${beat.toFixed(1)} / ${s.duration_beats.toFixed(1)}`;
+        if (mode === "melody") {
+          nowLabel.textContent = "当前模式";
+          currentChordBadge.textContent = "仅原旋律";
+          currentChordBadge.style.color = MODE_COLORS.melody;
+          return;
+        }
+        nowLabel.textContent = `当前和弦 · ${MODE_NAMES[mode]}`;
+        currentChordBadge.style.color = "";
+        const labels = s.labels[mode] || [];
+        let activeIdx = -1;
+        for (let i = 0; i < labels.length; i++) {
+          if (beat >= labels[i].t && beat < labels[i].t + labels[i].d) {
+            activeIdx = i;
+            break;
+          }
+        }
+        currentChordBadge.textContent = activeIdx >= 0 ? labels[activeIdx].s : "—";
+
+        const pills = chordPills.querySelectorAll(".chord-pill");
+        pills.forEach((p, idx) => {
+          p.classList.remove("current", "structured", "adaptive", "equiharm");
+          if (idx === activeIdx) {
+            p.classList.add("current", mode);
+          }
+        });
+      }
+
+      function roundRect(x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx2d.beginPath();
+        ctx2d.moveTo(x + rr, y);
+        ctx2d.arcTo(x + w, y, x + w, y + h, rr);
+        ctx2d.arcTo(x + w, y + h, x, y + h, rr);
+        ctx2d.arcTo(x, y + h, x, y, rr);
+        ctx2d.arcTo(x, y, x + w, y, rr);
+        ctx2d.closePath();
+        ctx2d.fill();
+      }
+
+      function drawPianoRoll() {
+        const s = currentSong();
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(300, Math.floor(rect.width));
+        const h = Math.floor(rect.height);
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        ctx2d.fillStyle = "#ffffff";
+        ctx2d.fillRect(0, 0, w, h);
+
+        const activeChords = mode === "melody" ? [] : (s.chords[mode] || []);
+        const all = s.melody.concat(activeChords);
+        let minP = 42, maxP = 84;
+        if (all.length) {
+          minP = Math.min(...all.map((n) => n.p)) - 3;
+          maxP = Math.max(...all.map((n) => n.p)) + 3;
+        }
+        const pitchSpan = Math.max(24, maxP - minP);
+        const totalBeats = Math.max(8, s.duration_beats);
+        const topPad = 28;
+        const rollH = h - topPad - 10;
+
+        // Beat & bar grid
+        const barBeats = s.meter === "6/8" ? 3 : 4;
+        for (let b = 0; b <= totalBeats; b += 1) {
+          const x = Math.round((b / totalBeats) * w) + 0.5;
+          const isBar = Math.abs(b % barBeats) < 1e-6;
+          ctx2d.strokeStyle = isBar ? "rgba(0, 0, 0, 0.10)" : "rgba(0, 0, 0, 0.035)";
+          ctx2d.lineWidth = 1;
+          ctx2d.beginPath();
+          ctx2d.moveTo(x, topPad);
+          ctx2d.lineTo(x, h);
+          ctx2d.stroke();
+        }
+
+        // Chord label strip on top
+        ctx2d.fillStyle = "#f5f5f7";
+        ctx2d.fillRect(0, 0, w, topPad - 4);
+        if (mode !== "melody") {
+          const labels = s.labels[mode] || [];
+          ctx2d.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+          for (const ev of labels) {
+            const x = (ev.t / totalBeats) * w;
+            const bw = Math.max(2, (ev.d / totalBeats) * w);
+            ctx2d.fillStyle = "rgba(0, 0, 0, 0.08)";
+            ctx2d.fillRect(Math.round(x), 4, 1, topPad - 12);
+            if (bw >= 22) {
+              ctx2d.fillStyle = MODE_COLORS[mode];
+              ctx2d.fillText(ev.s, x + 5, 17);
+            }
+          }
+        }
+
+        // Draw chord notes
+        const noteH = Math.max(4, Math.min(10, rollH / pitchSpan));
+        if (mode !== "melody") {
+          ctx2d.fillStyle = MODE_COLORS[mode];
+          ctx2d.globalAlpha = 0.32;
+          for (const n of activeChords) {
+            const x = (n.t / totalBeats) * w;
+            const nw = Math.max(2, (n.d / totalBeats) * w - 1.5);
+            const y = topPad + ((maxP - n.p) / pitchSpan) * rollH;
+            roundRect(x, y, nw, noteH, 3);
+          }
+          ctx2d.globalAlpha = 1.0;
+        }
+
+        // Draw melody notes on top
+        ctx2d.fillStyle = MODE_COLORS.melody;
+        for (const n of s.melody) {
+          const x = (n.t / totalBeats) * w;
+          const nw = Math.max(3, (n.d / totalBeats) * w - 1.5);
+          const y = topPad + ((maxP - n.p) / pitchSpan) * rollH;
+          roundRect(x, y, nw, noteH + 1, 3);
+        }
+
+        // Playhead
+        const beat = getPlaybackBeat();
+        const px = Math.min(w - 1, Math.max(1, (beat / totalBeats) * w));
+        ctx2d.strokeStyle = "#1d1d1f";
+        ctx2d.lineWidth = 2;
+        ctx2d.beginPath();
+        ctx2d.moveTo(px, 0);
+        ctx2d.lineTo(px, h);
+        ctx2d.stroke();
+        ctx2d.fillStyle = "#1d1d1f";
+        ctx2d.beginPath();
+        ctx2d.arc(px, 4, 4, 0, Math.PI * 2);
+        ctx2d.fill();
+      }
+
+      function startRenderLoop() {
+        cancelAnimationFrame(rafId);
+        function frame() {
+          updateActiveChordUI();
+          drawPianoRoll();
+          if (isPlaying) rafId = requestAnimationFrame(frame);
+        }
+        rafId = requestAnimationFrame(frame);
+      }
+
+      function renderBenchmarks() {
+        const b = DATA.benchmarks || {};
+        const rows = [
+          { key: "structured_ensemble", label: "融合版 EquiHarm-Structured（3 种子）", cls: "row-structured" },
+          { key: "structured_single", label: "融合版 EquiHarm-Structured（单模型）", cls: "" },
+          { key: "adaptive", label: "Adaptive 版（6 网络）", cls: "row-adaptive" },
+          { key: "equiharm_original", label: "原 EquiHarm v2（5 模型）", cls: "row-equiharm" },
+        ].filter((r) => b[r.key]);
+
+        const metricCols = [
+          "root_acc",
+          "majmin_acc",
+          "exact_acc",
+          "chroma_f1",
+          "bass_acc",
+          "change_f1",
+          "meter_6_8_root_acc",
+        ];
+        const maxPerCol = {};
+        for (const col of metricCols) {
+          maxPerCol[col] = Math.max(...rows.map((r) => Number(b[r.key][col] ?? -1)));
+        }
+
+        const tbody = document.getElementById("benchBody");
+        tbody.innerHTML = "";
+        for (const r of rows) {
+          const m = b[r.key];
+          const paramsM = m.n_params ? `${(m.n_params / 1e6).toFixed(2)}M` : "—";
+          const lat = m.cpu_latency_ms != null ? `${m.cpu_latency_ms.toFixed(1)} ms` : "—";
+          const tr = document.createElement("tr");
+          if (r.cls) tr.className = r.cls;
+          const cells = metricCols
+            .map((col) => {
+              const v = m[col];
+              if (v == null) return "<td>—</td>";
+              const isBest = Math.abs(v - maxPerCol[col]) < 1e-6;
+              return `<td class="${isBest ? "best" : ""}">${v.toFixed(2)}%</td>`;
+            })
+            .join("");
+          tr.innerHTML = `<td><i></i>${r.label}</td><td>${paramsM}</td>${cells}<td>${lat}</td>`;
+          tbody.appendChild(tr);
+        }
+      }
+
+      // Event bindings
+      modeGroup.addEventListener("click", (e) => {
+        const btn = e.target.closest(".mode-btn");
+        if (btn) switchMode(btn.dataset.mode);
+      });
+
+      abToggleBtn.addEventListener("click", () => {
+        switchMode(mode === "structured" ? "adaptive" : "structured");
+      });
+
+      playBtn.addEventListener("click", () => {
+        if (isPlaying) pausePlayback();
+        else startPlayback(currentBeat);
+      });
+
+      stopBtn.addEventListener("click", () => stopPlayback(true));
+
+      loopBtn.addEventListener("click", () => {
+        isLooping = !isLooping;
+        loopBtn.classList.toggle("active", isLooping);
+        loopBtn.setAttribute("aria-pressed", String(isLooping));
+      });
+
+      bpmSlider.addEventListener("input", () => {
+        const wasPlaying = isPlaying;
+        const beatNow = wasPlaying ? getPlaybackBeat() : currentBeat;
+        bpm = Number(bpmSlider.value);
+        bpmVal.textContent = String(bpm);
+        if (wasPlaying) startPlayback(beatNow);
+      });
+
+      melVol.addEventListener("input", () => {
+        melGainVal = Number(melVol.value) / 100;
+        melVolVal.textContent = `${melVol.value}%`;
+        if (melBus) melBus.gain.value = melGainVal;
+      });
+
+      chdVol.addEventListener("input", () => {
+        chdGainVal = Number(chdVol.value) / 100;
+        chdVolVal.textContent = `${chdVol.value}%`;
+        if (chdBus) chdBus.gain.value = chdGainVal;
+      });
+
+      canvas.addEventListener("click", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const targetBeat = frac * currentSong().duration_beats;
+        if (isPlaying) {
+          startPlayback(targetBeat);
+        } else {
+          currentBeat = targetBeat;
+          updateActiveChordUI();
+          drawPianoRoll();
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (e.code === "Space") {
+          e.preventDefault();
+          if (isPlaying) pausePlayback();
+          else startPlayback(currentBeat);
+        } else if (e.key === "1") {
+          switchMode("melody");
+        } else if (e.key === "2") {
+          switchMode("adaptive");
+        } else if (e.key === "3") {
+          switchMode("structured");
+        } else if (e.key === "4") {
+          switchMode("equiharm");
+        } else if (e.key === "a" || e.key === "A") {
+          switchMode(mode === "structured" ? "adaptive" : "structured");
+        }
+      });
+
+      window.addEventListener("resize", () => drawPianoRoll());
+
+      // Embedded: report content height so the parent page can size the iframe.
+      if (EMBED && window.parent !== window) {
+        const postHeight = () => {
+          window.parent.postMessage({ type: "equiharm-demo-height", h: document.body.scrollHeight }, "*");
+        };
+        if ("ResizeObserver" in window) new ResizeObserver(postHeight).observe(document.body);
+        window.addEventListener("load", postHeight);
+        postHeight();
+      }
+
+      // Init
+      renderBenchmarks();
+      selectSong(0);
+    })();
+  </script>
+</body>
+</html>
