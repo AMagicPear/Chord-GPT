@@ -5,16 +5,14 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-#if defined(_WIN32) && !defined(ORT_API_VERSION)
-// Windows 11 / Server 2025 ships a system onnxruntime.dll (1.17.x, max API 17).
-// Requesting API 17 keeps full compatibility with both our bundled 1.20+ DLL
-// and any host process that already preloaded the Windows system ORT DLL.
-#define ORT_API_VERSION 17
+#ifndef ORT_API_MANUAL_INIT
+#define ORT_API_MANUAL_INIT
 #endif
 #include <onnxruntime_cxx_api.h>
 
@@ -50,15 +48,15 @@ public:
     using Options = OnnxStructuredOptions;
 
     OnnxStructuredEngine()
-        : env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {}
+        : ort_init_(), env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {}
 
     explicit OnnxStructuredEngine(const std::filesystem::path& model_path, const Options& opts = Options{})
-        : env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {
+        : ort_init_(), env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {
         load(model_path, opts);
     }
 
     explicit OnnxStructuredEngine(const ModelSpec& spec, bool enable_coreml = false)
-        : env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {
+        : ort_init_(), env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {
         load_spec(spec, enable_coreml);
     }
 
@@ -182,6 +180,26 @@ public:
     }
 
 private:
+    struct OrtApiInitializer {
+        OrtApiInitializer() {
+            static std::once_flag once;
+            std::call_once(once, []() {
+                constexpr uint32_t kApiVersion =
+#if defined(_WIN32)
+                    17;  // Compatible with both bundled ORT 1.20+ and Windows 11 System32 ORT 1.17
+#else
+                    ORT_API_VERSION;
+#endif
+                const OrtApi* api = OrtGetApiBase()->GetApi(kApiVersion);
+                if (!api) {
+                    throw std::runtime_error("Failed to initialize ONNX Runtime C API");
+                }
+                Ort::InitApi(api);
+            });
+        }
+    };
+
+    OrtApiInitializer ort_init_;
     Ort::Env env_;
     std::unique_ptr<Ort::Session> session_;
     Options opts_;
