@@ -58,18 +58,19 @@ void TimelineCanvas::rebuildChordHitBoxes() {
 
     const float chord_top = static_cast<float>(getHeight()) - kChordLaneHeight + 6.0f;
     const float chord_h = kChordLaneHeight - 14.0f;
+    const bool use_notated = (snapshot_->model_time_unit == inference::TimeUnit::NotatedBeat);
     core::MeterClock clock(snapshot_->meters, core::ClockSource::Quarter);
-    const double step_notated = static_cast<double>(snapshot_->chord_stride) / static_cast<double>(core::FRAMES_PER_BEAT);
+    const double step_beats = static_cast<double>(snapshot_->chord_stride) / static_cast<double>(core::FRAMES_PER_BEAT);
 
     for (std::size_t i = 0; i < snapshot_->voiced.size(); ++i) {
         const auto& vc = snapshot_->voiced[i];
         const float x0 = beatToX(vc.event.onset_beat);
         const float x1 = beatToX(vc.event.offset_beat);
 
-        const double n0 = clock.quarter_to_notated(vc.event.onset_beat);
-        const double n1 = clock.quarter_to_notated(vc.event.offset_beat);
-        const int s0 = std::clamp(core::py_round_int(n0 / step_notated), 0, std::max(0, snapshot_->chord_steps - 1));
-        const int s1 = std::clamp(std::max(s0 + 1, core::py_round_int(n1 / step_notated)), s0 + 1, snapshot_->chord_steps);
+        const double b0 = use_notated ? clock.quarter_to_notated(vc.event.onset_beat) : vc.event.onset_beat;
+        const double b1 = use_notated ? clock.quarter_to_notated(vc.event.offset_beat) : vc.event.offset_beat;
+        const int s0 = std::clamp(core::py_round_int(b0 / step_beats), 0, std::max(0, snapshot_->chord_steps - 1));
+        const int s1 = std::clamp(std::max(s0 + 1, core::py_round_int(b1 / step_beats)), s0 + 1, snapshot_->chord_steps);
 
         bool locked = false;
         for (int t = s0; t < s1 && t < static_cast<int>(snapshot_->locked_mask.size()); ++t) {

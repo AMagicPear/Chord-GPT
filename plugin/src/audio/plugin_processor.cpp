@@ -75,6 +75,15 @@ std::filesystem::path ChordGPTAudioProcessor::locateAssetsDirectory() {
     return candidates.empty() ? std::filesystem::path{} : candidates.front();
 }
 
+std::filesystem::path ChordGPTAudioProcessor::locateUserModelsDirectory() {
+    const auto app_data = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+#if JUCE_MAC
+    return std::filesystem::path(app_data.getChildFile("Application Support/Chord-GPT/models").getFullPathName().toStdString());
+#else
+    return std::filesystem::path(app_data.getChildFile("Chord-GPT/models").getFullPathName().toStdString());
+#endif
+}
+
 ChordGPTAudioProcessor::ChordGPTAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts_(*this, nullptr, "ChordGPTParams", createParameterLayout()),
@@ -97,9 +106,11 @@ ChordGPTAudioProcessor::ChordGPTAudioProcessor()
     });
 
     const auto assets_dir = locateAssetsDirectory();
+    const auto user_models_dir = locateUserModelsDirectory();
     std::string err;
-    if (worker_.load_assets(assets_dir, &err)) {
-        init_status_ = "EquiHarm-Structured ready (" + assets_dir.filename().string() + ")";
+    if (worker_.load_assets(assets_dir, &err, user_models_dir)) {
+        const auto active = worker_.active_model();
+        init_status_ = active.name + " ready (" + std::to_string(worker_.available_models().size()) + " models available)";
     } else {
         init_status_ = "Model load failed: " + err;
     }
@@ -586,6 +597,36 @@ void ChordGPTAudioProcessor::triggerReharmonize() {
     submitFullInference(std::move(src), bpm, end_q, std::move(meters), std::move(melody));
 }
 
+bool ChordGPTAudioProcessor::selectModelById(const juce::String& modelId) {
+    inference::ModelSpec spec;
+    if (!worker_.find_model_by_id(modelId.toStdString(), spec)) {
+        return false;
+    }
+
+    inference::InferenceRequest req;
+    req.kind = inference::InferenceRequest::Kind::SwitchModel;
+    req.target_model = spec;
+    req.decode_cfg = readDecodeConfigFromParams();
+    {
+        std::lock_guard<std::mutex> lk(state_mu_);
+        req.source_name = source_name_;
+        req.bpm = song_bpm_;
+        req.source_end_quarters = source_end_quarters_;
+        req.meters = meters_;
+        req.melody_notes = melody_notes_;
+        req.locked_mask = locked_mask_;
+        req.locked_chord_ids = locked_chord_ids_;
+    }
+    worker_.submit(std::move(req));
+    return true;
+}
+
+bool ChordGPTAudioProcessor::loadCustomModelFile(const juce::File& onnxFile) {
+    if (!onnxFile.existsAsFile()) return false;
+    const auto spec = worker_.register_custom_model(onnxFile.getFullPathName().toStdString());
+    return selectModelById(juce::String(spec.id));
+}
+
 juce::String ChordGPTAudioProcessor::initStatusMessage() const {
     std::lock_guard<std::mutex> lk(state_mu_);
     return init_status_;
@@ -594,6 +635,14 @@ juce::String ChordGPTAudioProcessor::initStatusMessage() const {
 void ChordGPTAudioProcessor::getStateInformation(juce::MemoryBlock& destData) {
     juce::ValueTree root("ChordGPTState");
     root.addChild(apvts_.copyState(), -1, nullptr);
+
+    const auto active = worker_.active_model();
+    juce::ValueTree modelTree("Model");
+    modelTree.setProperty("id", juce::String(active.id), nullptr);
+    if (active.is_custom) {
+        modelTree.setProperty("custom_path", juce::String(active.onnx_path.string()), nullptr);
+    }
+    root.addChild(modelTree, -1, nullptr);
 
     std::lock_guard<std::mutex> lk(state_mu_);
     juce::ValueTree songTree("Song");
@@ -649,6 +698,21 @@ void ChordGPTAudioProcessor::setStateInformation(const void* data, int sizeInByt
 
     if (const auto paramsTree = root.getChildWithName(apvts_.state.getType()); paramsTree.isValid()) {
         apvts_.replaceState(paramsTree);
+    }
+
+    // Restore selected model version (bundled or custom .onnx) before re-running inference
+    bool switched_model = false;
+    if (const auto modelTree = root.getChildWithName("Model"); modelTree.isValid()) {
+        const juce::String custom_path = modelTree.getProperty("custom_path", "").toString();
+        const juce::String saved_id = modelTree.getProperty("id", "").toString();
+        if (custom_path.isNotEmpty() && juce::File(custom_path).existsAsFile()) {
+            const auto spec = worker_.register_custom_model(custom_path.toStdString());
+            if (spec.id != worker_.active_model().id) {
+                switched_model = selectModelById(juce::String(spec.id));
+            }
+        } else if (saved_id.isNotEmpty() && saved_id.toStdString() != worker_.active_model().id) {
+            switched_model = selectModelById(saved_id);
+        }
     }
 
     const auto songTree = root.getChildWithName("Song");
@@ -713,6 +777,7 @@ void ChordGPTAudioProcessor::setStateInformation(const void* data, int sizeInByt
     if (!melody.empty()) {
         submitFullInference(std::move(src), bpm, end_q, std::move(meters), std::move(melody));
     }
+    (void)switched_model;
 }
 
 }  // namespace chord_gpt::audio

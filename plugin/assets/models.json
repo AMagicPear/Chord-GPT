@@ -1,0 +1,45 @@
+{
+  "default_model": "structured",
+  "models": [
+    {
+      "id": "structured",
+      "name": "EquiHarm-Structured (3-Seed)",
+      "file": "equiharm_structured.onnx",
+      "arch": "equiharm_structured",
+      "time_unit": "notated_beat",
+      "chord_stride": 2,
+      "change_logit_offset": 1.0986122886681098,
+      "description": "3-seed ensemble, highest accuracy (notated beat)"
+    },
+    {
+      "id": "structured_fast",
+      "name": "EquiHarm-Structured Fast (1-Seed)",
+      "file": "equiharm_structured_fast.onnx",
+      "arch": "equiharm_structured",
+      "time_unit": "notated_beat",
+      "chord_stride": 2,
+      "change_logit_offset": 1.0986122886681098,
+      "description": "Single-seed Structured model, 3x faster"
+    },
+    {
+      "id": "v2_aug_d128",
+      "name": "EquiHarm v2 Conformer (d128 Aug)",
+      "file": "equiharm_v2_aug_d128.onnx",
+      "arch": "equiharm_masked_v2",
+      "time_unit": "legacy_quarter",
+      "chord_stride": 2,
+      "change_logit_offset": 0.0,
+      "description": "Conformer-Axial v2 with musical augmentation"
+    },
+    {
+      "id": "v1_d96",
+      "name": "EquiHarm v1 Light (d96)",
+      "file": "equiharm_v1_d96.onnx",
+      "arch": "equiharm_masked",
+      "time_unit": "legacy_quarter",
+      "chord_stride": 2,
+      "change_logit_offset": 0.0,
+      "description": "Compact 12 MB Wave-1 model"
+    }
+  ]
+}

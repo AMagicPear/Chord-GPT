@@ -23,12 +23,16 @@ public:
 private:
     void timerCallback() override;
     void refreshFromSnapshot();
+    void populateModelSelector();
 
     audio::ChordGPTAudioProcessor& processor_;
     uint64_t last_ui_counter_ = 0;
+    std::vector<inference::ModelSpec> listed_models_;
+    static constexpr int kLoadCustomModelItemId = 9999;
 
     // Top bar controls
     juce::Label title_label_;
+    juce::ComboBox model_selector_;
     juce::Label key_meter_badge_;
     juce::TextButton open_midi_btn_{"Open MIDI"};
     juce::TextButton record_btn_{"Record"};

@@ -1,27 +1,32 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <onnxruntime_cxx_api.h>
 
 #include "core/melody_grid.hpp"
 #include "core/viterbi_decoder.hpp"
+#include "inference/model_registry.hpp"
 
 namespace chord_gpt::inference {
 
-// Abstract interface so lightweight single-seed or adaptive models can be hot-swapped later.
+// Abstract interface so Structured, single-seed fast, v2 Conformer, or future Adaptive models can be hot-swapped.
 class InferenceModel {
 public:
     virtual ~InferenceModel() = default;
     virtual bool is_loaded() const = 0;
     virtual std::string name() const = 0;
     virtual int chord_stride() const = 0;
+    virtual float change_logit_offset() const = 0;
+    virtual TimeUnit time_unit() const = 0;
     virtual core::CachedNeuralEmissions run(const core::MelodyGrid& grid) = 0;
 };
 
@@ -29,6 +34,8 @@ struct OnnxStructuredOptions {
     int intra_op_threads = 0;   // 0 = ONNX Runtime default
     int inter_op_threads = 0;   // 0 = ONNX Runtime default
     int chord_stride = 2;
+    float change_logit_offset = 1.0986122886681098f;  // std::log(3.0)
+    TimeUnit time_unit = TimeUnit::NotatedBeat;
     bool enable_coreml = false;  // CPU is exact & deterministic; CoreML optional on Apple Silicon
 };
 
@@ -42,6 +49,21 @@ public:
     explicit OnnxStructuredEngine(const std::filesystem::path& model_path, const Options& opts = Options{})
         : env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {
         load(model_path, opts);
+    }
+
+    explicit OnnxStructuredEngine(const ModelSpec& spec, bool enable_coreml = false)
+        : env_(ORT_LOGGING_LEVEL_WARNING, "ChordGPT") {
+        load_spec(spec, enable_coreml);
+    }
+
+    void load_spec(const ModelSpec& spec, bool enable_coreml = false) {
+        Options opts;
+        opts.chord_stride = spec.chord_stride;
+        opts.change_logit_offset = spec.change_logit_offset;
+        opts.time_unit = spec.time_unit;
+        opts.enable_coreml = enable_coreml;
+        load(spec.onnx_path, opts);
+        model_name_ = spec.name;
     }
 
     void load(const std::filesystem::path& model_path, const Options& opts = Options{}) {
@@ -63,7 +85,6 @@ public:
 #if defined(__APPLE__) && defined(CHORD_GPT_HAS_COREML_EP)
         if (opts.enable_coreml) {
             try {
-                // Best-effort CoreML EP; falls back cleanly to CPU if unavailable.
                 std::unordered_map<std::string, std::string> ep_opts;
                 ep_opts["ModelFormat"] = "MLProgram";
                 session_opts.AppendExecutionProvider("CoreML", ep_opts);
@@ -79,6 +100,8 @@ public:
     bool is_loaded() const override { return session_ != nullptr; }
     std::string name() const override { return model_name_; }
     int chord_stride() const override { return opts_.chord_stride; }
+    float change_logit_offset() const override { return opts_.change_logit_offset; }
+    TimeUnit time_unit() const override { return opts_.time_unit; }
 
     core::CachedNeuralEmissions run(const core::MelodyGrid& raw_grid) override {
         if (!session_) {
@@ -139,6 +162,7 @@ public:
         core::CachedNeuralEmissions out;
         out.chord_steps = Tc;
         out.chord_stride = opts_.chord_stride;
+        out.change_logit_offset = opts_.change_logit_offset;
         out.mel_pc = grid.mel_pc;
 
         const float* p_chord = outputs[0].GetTensorData<float>();

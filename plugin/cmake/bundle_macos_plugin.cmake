@@ -14,13 +14,18 @@ set(FRAMEWORKS_DIR "${BUNDLE_DIR}/Contents/Frameworks")
 file(MAKE_DIRECTORY "${RESOURCES_ASSETS_DIR}")
 file(MAKE_DIRECTORY "${FRAMEWORKS_DIR}")
 
-# 1. Copy runtime model & prior assets into Contents/Resources/assets/
-foreach(asset IN ITEMS equiharm_structured.onnx decoder.json transition_prior.npy key_prior.npy)
+# 1. Copy runtime models (*.onnx), model registry (models.json), & prior assets into Contents/Resources/assets/
+foreach(asset IN ITEMS models.json decoder.json transition_prior.npy key_prior.npy)
     if(EXISTS "${ASSETS_DIR}/${asset}")
         configure_file("${ASSETS_DIR}/${asset}" "${RESOURCES_ASSETS_DIR}/${asset}" COPYONLY)
     else()
         message(WARNING "Missing plugin asset: ${ASSETS_DIR}/${asset}")
     endif()
+endforeach()
+file(GLOB ONNX_MODELS "${ASSETS_DIR}/*.onnx")
+foreach(onnx_file IN LISTS ONNX_MODELS)
+    get_filename_component(onnx_name "${onnx_file}" NAME)
+    configure_file("${onnx_file}" "${RESOURCES_ASSETS_DIR}/${onnx_name}" COPYONLY)
 endforeach()
 
 # 2. Discover exact linked onnxruntime dependency path via otool -L

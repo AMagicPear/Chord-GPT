@@ -73,6 +73,12 @@ public:
     void clearAllLocks();
     void triggerReharmonize();
 
+    // Model version management (hot-swappable without audio glitches)
+    std::vector<inference::ModelSpec> availableModels() const { return worker_.available_models(); }
+    inference::ModelSpec activeModel() const { return worker_.active_model(); }
+    bool selectModelById(const juce::String& modelId);
+    bool loadCustomModelFile(const juce::File& onnxFile);
+
     // Snapshot & status for UI
     std::shared_ptr<const inference::HarmonizationSnapshot> latestSnapshot() const {
         return worker_.latest_snapshot();
@@ -84,6 +90,7 @@ public:
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
     static std::filesystem::path locateAssetsDirectory();
+    static std::filesystem::path locateUserModelsDirectory();
 
 private:
     void parameterChanged(const juce::String& parameterID, float newValue) override;

@@ -18,6 +18,7 @@
 #include "core/meter_clock.hpp"
 #include "core/viterbi_decoder.hpp"
 #include "core/voice_leading.hpp"
+#include "inference/model_registry.hpp"
 #include "inference/onnx_engine.hpp"
 
 namespace chord_gpt::inference {
@@ -33,6 +34,9 @@ struct HarmonizationSnapshot {
     bool use_flats = false;
     double last_onnx_ms = 0.0;
     double last_decode_us = 0.0;
+    std::string model_id;
+    std::string model_name;
+    TimeUnit model_time_unit = TimeUnit::NotatedBeat;
     std::string source_name;
     std::string status_message;
 
@@ -48,10 +52,12 @@ struct InferenceRequest {
     enum class Kind {
         FullInference,  // Melody/meter changed -> run ONNX + cache emissions + Viterbi + DP voicing
         FastRedecode,   // Only locks or decoder params changed -> zero ONNX, microsecond Viterbi + DP
+        SwitchModel,    // Hot-swap ONNX model on worker thread, then re-harmonize existing melody
     };
 
     Kind kind = Kind::FullInference;
     uint64_t request_id = 0;
+    ModelSpec target_model;  // Used when kind == SwitchModel
     std::string source_name;
     double bpm = 120.0;
     double source_end_quarters = 0.0;
@@ -85,11 +91,14 @@ public:
     InferenceWorker(const InferenceWorker&) = delete;
     InferenceWorker& operator=(const InferenceWorker&) = delete;
 
-    // Load ONNX model and priors on the background thread (or synchronously during init).
-    bool load_assets(const std::filesystem::path& assets_dir, std::string* error_out = nullptr) {
+    // Discover bundled + user models, load priors, and load the default ONNX model.
+    bool load_assets(
+        const std::filesystem::path& assets_dir,
+        std::string* error_out = nullptr,
+        const std::filesystem::path& user_models_dir = {}) {
+
         std::lock_guard<std::mutex> lk(engine_mu_);
         try {
-            const auto model_path = assets_dir / "equiharm_structured.onnx";
             const auto trans_path = assets_dir / "transition_prior.npy";
             const auto key_path = assets_dir / "key_prior.npy";
             const auto dec_path = assets_dir / "decoder.json";
@@ -99,13 +108,25 @@ public:
             }
             priors_ = core::load_structured_priors(trans_path, key_path);
 
+            catalog_ = discover_models(assets_dir, user_models_dir);
+            if (catalog_.models.empty()) {
+                assets_loaded_.store(false, std::memory_order_release);
+                if (error_out) *error_out = "No ONNX models found in " + assets_dir.string();
+                return false;
+            }
+
+            const ModelSpec* initial = &catalog_.models.front();
+            for (const auto& m : catalog_.models) {
+                if (m.id == catalog_.default_model_id) {
+                    initial = &m;
+                    break;
+                }
+            }
+
             auto engine = std::make_unique<OnnxStructuredEngine>();
-            OnnxStructuredOptions opts;
-            opts.intra_op_threads = 0;
-            opts.inter_op_threads = 0;
-            opts.chord_stride = 2;
-            engine->load(model_path, opts);
+            engine->load_spec(*initial);
             model_ = std::move(engine);
+            active_spec_ = *initial;
             assets_loaded_.store(true, std::memory_order_release);
             return true;
         } catch (const std::exception& e) {
@@ -113,6 +134,40 @@ public:
             if (error_out) *error_out = e.what();
             return false;
         }
+    }
+
+    std::vector<ModelSpec> available_models() const {
+        std::lock_guard<std::mutex> lk(engine_mu_);
+        return catalog_.models;
+    }
+
+    ModelSpec active_model() const {
+        std::lock_guard<std::mutex> lk(engine_mu_);
+        return active_spec_;
+    }
+
+    // Register a custom model in the catalog (if not already present) and return its spec.
+    ModelSpec register_custom_model(const std::filesystem::path& onnx_path) {
+        ModelSpec spec = make_custom_model_spec(onnx_path);
+        std::lock_guard<std::mutex> lk(engine_mu_);
+        for (auto& existing : catalog_.models) {
+            if (existing.onnx_path == spec.onnx_path) {
+                return existing;
+            }
+        }
+        catalog_.models.push_back(spec);
+        return spec;
+    }
+
+    bool find_model_by_id(const std::string& id, ModelSpec& out) const {
+        std::lock_guard<std::mutex> lk(engine_mu_);
+        for (const auto& m : catalog_.models) {
+            if (m.id == id) {
+                out = m;
+                return true;
+            }
+        }
+        return false;
     }
 
     bool is_model_loaded() const noexcept { return assets_loaded_.load(std::memory_order_acquire); }
@@ -129,10 +184,22 @@ public:
         req.request_id = id;
         {
             std::lock_guard<std::mutex> lk(mu_);
-            // Coalesce/debounce: if a FullInference is already pending and a FastRedecode arrives,
-            // keep FullInference but apply the latest locks & decode_cfg.
-            if (has_pending_ && pending_.kind == InferenceRequest::Kind::FullInference &&
-                req.kind == InferenceRequest::Kind::FastRedecode) {
+            if (has_pending_ && pending_.kind == InferenceRequest::Kind::SwitchModel &&
+                req.kind != InferenceRequest::Kind::SwitchModel) {
+                // Keep pending model switch, update decode/melody fields so both take effect together.
+                if (req.kind == InferenceRequest::Kind::FullInference) {
+                    pending_.source_name = std::move(req.source_name);
+                    pending_.bpm = req.bpm;
+                    pending_.source_end_quarters = req.source_end_quarters;
+                    pending_.meters = std::move(req.meters);
+                    pending_.melody_notes = std::move(req.melody_notes);
+                }
+                pending_.decode_cfg = req.decode_cfg;
+                pending_.locked_mask = std::move(req.locked_mask);
+                pending_.locked_chord_ids = std::move(req.locked_chord_ids);
+                pending_.request_id = id;
+            } else if (has_pending_ && pending_.kind == InferenceRequest::Kind::FullInference &&
+                       req.kind == InferenceRequest::Kind::FastRedecode) {
                 pending_.decode_cfg = req.decode_cfg;
                 pending_.locked_mask = std::move(req.locked_mask);
                 pending_.locked_chord_ids = std::move(req.locked_chord_ids);
@@ -164,7 +231,6 @@ private:
             slot.time_sig_den = snap.meters.front().beat_unit;
         }
 
-        // Add melody notes (channel 1)
         for (const auto& m : snap.melody_notes) {
             audio::TimedNote tn;
             tn.onset_beat = m.onset;
@@ -176,7 +242,6 @@ private:
             slot.push_note(tn);
         }
 
-        // Add voice-led bass + upper chord notes (channel 2, slight 1/32nd beat release gap)
         constexpr double kReleaseGap = 1.0 / 32.0;
         for (const auto& vc : snap.voiced) {
             const double st = std::max(0.0, vc.event.onset_beat);
@@ -223,11 +288,35 @@ private:
 
             try {
                 std::lock_guard<std::mutex> eng_lk(engine_mu_);
+                bool force_full = (req.kind == InferenceRequest::Kind::FullInference);
+
+                if (req.kind == InferenceRequest::Kind::SwitchModel) {
+                    auto new_engine = std::make_unique<OnnxStructuredEngine>();
+                    new_engine->load_spec(req.target_model);
+                    model_ = std::move(new_engine);
+                    active_spec_ = req.target_model;
+                    assets_loaded_.store(true, std::memory_order_release);
+                    cached_emissions_ = {};
+                    force_full = true;
+                    if (!req.melody_notes.empty()) {
+                        cached_source_name_ = req.source_name;
+                        cached_bpm_ = req.bpm > 10.0 ? req.bpm : 120.0;
+                        cached_meters_ = req.meters.empty() ? std::vector<core::MeterEvent>{{0.0, 4, 4}} : req.meters;
+                        cached_melody_ = req.melody_notes;
+                        cached_num_quarters_ = core::compute_padded_num_quarters(cached_melody_, cached_meters_);
+                        cached_source_end_ = (req.source_end_quarters > 0.0) ? req.source_end_quarters : cached_num_quarters_;
+                    }
+                }
+
+                snap->model_id = active_spec_.id;
+                snap->model_name = active_spec_.name;
+                snap->model_time_unit = active_spec_.time_unit;
+
                 if (!model_ || !model_->is_loaded()) {
                     snap->status_message = "Model not loaded (equiharm_structured.onnx missing)";
                 } else {
                     const int stride = model_->chord_stride();
-                    if (req.kind == InferenceRequest::Kind::FullInference || !cached_emissions_.valid()) {
+                    if (req.kind == InferenceRequest::Kind::FullInference) {
                         cached_source_name_ = req.source_name;
                         cached_bpm_ = req.bpm > 10.0 ? req.bpm : 120.0;
                         cached_meters_ = req.meters.empty()
@@ -236,16 +325,25 @@ private:
                         cached_melody_ = req.melody_notes;
                         cached_num_quarters_ = core::compute_padded_num_quarters(cached_melody_, cached_meters_);
                         cached_source_end_ = (req.source_end_quarters > 0.0) ? req.source_end_quarters : cached_num_quarters_;
+                    }
 
+                    if (force_full || !cached_emissions_.valid()) {
                         if (cached_melody_.empty()) {
                             cached_emissions_ = {};
-                            snap->status_message = "Drop a .mid file or click Record to capture melody";
+                            snap->status_message = "Switched to " + active_spec_.name + " — drop a .mid or click Record";
                         } else {
-                            auto [notated_grid, clock] =
-                                core::midi_grid_to_notated(cached_melody_, cached_num_quarters_, cached_meters_);
-                            cached_clock_ = std::move(clock);
-                            const auto aligned = core::align_grid_to_stride(notated_grid, stride);
+                            core::MelodyGrid grid;
+                            if (active_spec_.time_unit == TimeUnit::NotatedBeat) {
+                                auto [notated_grid, clock] =
+                                    core::midi_grid_to_notated(cached_melody_, cached_num_quarters_, cached_meters_);
+                                cached_clock_ = std::move(clock);
+                                grid = std::move(notated_grid);
+                            } else {
+                                cached_clock_ = core::MeterClock({{0.0, 4, 4}}, core::ClockSource::Quarter);
+                                grid = core::encode_melody_to_grid(cached_melody_, cached_num_quarters_, cached_meters_);
+                            }
 
+                            const auto aligned = core::align_grid_to_stride(grid, stride);
                             const auto t0 = std::chrono::steady_clock::now();
                             cached_emissions_ = model_->run(aligned);
                             const auto t1 = std::chrono::steady_clock::now();
@@ -272,9 +370,11 @@ private:
 
                         auto events = core::grid_to_chord_events(
                             decoded.chord_ids, &decoded.bass_pcs, &decoded.onsets, stride, core::FRAMES_PER_BEAT);
-                        for (auto& ev : events) {
-                            ev.onset_beat = cached_clock_.notated_to_quarter(ev.onset_beat);
-                            ev.offset_beat = cached_clock_.notated_to_quarter(ev.offset_beat);
+                        if (active_spec_.time_unit == TimeUnit::NotatedBeat) {
+                            for (auto& ev : events) {
+                                ev.onset_beat = cached_clock_.notated_to_quarter(ev.onset_beat);
+                                ev.offset_beat = cached_clock_.notated_to_quarter(ev.offset_beat);
+                            }
                         }
                         events = core::clip_events_to_end(events, cached_source_end_);
                         auto voiced = core::voice_chord_progression(events, &cached_melody_);
@@ -299,16 +399,17 @@ private:
                         snap->voiced = std::move(voiced);
                         snap->status_message =
                             (req.kind == InferenceRequest::Kind::FastRedecode)
-                                ? ("Re-decoded in " + std::to_string(static_cast<int>(decode_us)) + " us (0 ms NN)")
-                                : ("Harmonized (" + std::to_string(static_cast<int>(last_onnx_ms_)) + " ms NN + " +
-                                   std::to_string(static_cast<int>(decode_us)) + " us Viterbi)");
+                                ? ("[" + active_spec_.name + "] Re-decoded in " +
+                                   std::to_string(static_cast<int>(decode_us)) + " us (0 ms NN)")
+                                : ("[" + active_spec_.name + "] " +
+                                   std::to_string(static_cast<int>(last_onnx_ms_)) + " ms NN + " +
+                                   std::to_string(static_cast<int>(decode_us)) + " us Viterbi");
                     }
                 }
             } catch (const std::exception& e) {
                 snap->status_message = std::string("Error: ") + e.what();
             }
 
-            // Publish to lock-free audio triple buffer FIRST (no allocations on audio thread)
             publish_to_audio_buffer(*snap);
 
             {
@@ -331,7 +432,9 @@ private:
 
     audio::TripleBuffer<audio::AudioTimelineSlot>* audio_buffer_ = nullptr;
 
-    std::mutex engine_mu_;
+    mutable std::mutex engine_mu_;
+    ModelCatalog catalog_;
+    ModelSpec active_spec_;
     std::unique_ptr<InferenceModel> model_;
     core::StructuredPriors priors_;
     core::StructuredDecodeConfig default_cfg_;

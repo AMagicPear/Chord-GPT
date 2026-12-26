@@ -14,8 +14,9 @@ locking), `MeterClock` (4/4, 3/4, 6/8, etc.), and DP minimum-voice-leading rende
   - `voice_leading.hpp`: Exact DP bass + upper-structure minimum-voice-leading (`harmonizer/voicing.py`).
   - `midi_io.hpp` & `npy_loader.hpp`: Self-contained Standard MIDI File reader/writer and `.npy` prior loader.
 - [`src/inference/`](src/inference/) — Background ONNX Runtime layer:
+  - `model_registry.hpp`: Discovers bundled models from `assets/models.json`, scans `~/Library/Application Support/Chord-GPT/models/*.onnx`, and supports loading any custom `.onnx` file.
   - `onnx_engine.hpp`: `InferenceModel` interface + `OnnxStructuredEngine`.
-  - `inference_worker.hpp`: Dedicated worker thread with request coalescing; caches neural emissions so chord locks & slider tweaks re-run Viterbi + DP voicing in **< 1 ms** without re-running the neural network.
+  - `inference_worker.hpp`: Dedicated worker thread with request coalescing & async model hot-swapping across `notated_beat` (Structured 3-seed / 1-seed Fast) and `legacy_quarter` (v2 Conformer / v1 Light) models; caches neural emissions so chord locks & slider tweaks re-run Viterbi + DP voicing in **< 1 ms** without re-running the neural network.
 - [`src/audio/`](src/audio/) — Real-time audio & MIDI layer (zero allocation / zero deallocation on audio thread):
   - `state_exchange.hpp`: Wait-free `TripleBuffer<AudioTimelineSlot>` + SPSC ring buffer for MIDI capture.
   - `preview_synth.hpp`: Lightweight 16-voice electric piano preview synthesizer.

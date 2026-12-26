@@ -157,6 +157,31 @@ int main(int argc, char** argv) {
         std::cout << "[PASS] InferenceWorker async FullInference (" << snap1->last_onnx_ms
                   << " ms) + FastRedecode (" << snap2->last_decode_us
                   << " us) + Lock-Free TripleBuffer verified.\n";
+
+        // 5. Verify hot-swapping across every bundled model version (including NotatedBeat + LegacyQuarter)
+        const auto models = worker.available_models();
+        assert(models.size() >= 4);
+        int expected_pub = published;
+        for (const auto& m : models) {
+            if (m.id == snap2->model_id) continue;
+            inference::InferenceRequest sw;
+            sw.kind = inference::InferenceRequest::Kind::SwitchModel;
+            sw.target_model = m;
+            sw.decode_cfg = worker.default_config();
+            worker.submit(std::move(sw));
+
+            ++expected_pub;
+            {
+                std::unique_lock<std::mutex> lk(mu);
+                cv.wait(lk, [&]() { return published >= expected_pub; });
+            }
+            auto sw_snap = worker.latest_snapshot();
+            assert(sw_snap && sw_snap->model_id == m.id);
+            assert(!sw_snap->voiced.empty());
+            std::cout << "[PASS] Hot-switched model -> " << m.name
+                      << " (" << sw_snap->last_onnx_ms << " ms NN, "
+                      << sw_snap->voiced.size() << " chords)\n";
+        }
     }
 
     std::cout << "Chord-GPT state exchange & worker tests passed\n";

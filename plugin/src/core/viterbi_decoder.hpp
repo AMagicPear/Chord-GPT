@@ -315,6 +315,7 @@ inline std::vector<int> viterbi_path(
 struct CachedNeuralEmissions {
     int chord_steps = 0;
     int chord_stride = 2;
+    float change_logit_offset = 1.0986122886681098f;  // std::log(3.0) for Structured; 0.0 for v1/v2
     std::vector<float> chord_313_logits;  // [Tc * 313]
     std::vector<float> change_logits;     // [Tc]
     std::vector<float> key_logits;        // [Tc * 84]
@@ -440,11 +441,10 @@ inline DecodedSequence decode_from_cached_emissions(
         }
     }
 
-    // 4. Undo training pos_weight=3.0 shift on change_logits
-    const float log3 = std::log(3.0f);
+    // 4. Undo model-specific change-logit calibration shift (ln(3) for Structured, 0 for v1/v2)
     std::vector<float> calibrated_change(static_cast<std::size_t>(Tc));
     for (int t = 0; t < Tc; ++t) {
-        calibrated_change[t] = cached.change_logits[t] - log3;
+        calibrated_change[t] = cached.change_logits[t] - cached.change_logit_offset;
     }
 
     // 5. Global Viterbi or local argmax

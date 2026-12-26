@@ -45,8 +45,8 @@ ChordGPTPluginEditor::ChordGPTPluginEditor(audio::ChordGPTAudioProcessor& proces
 
     setWantsKeyboardFocus(false);
     setResizable(true, true);
-    setResizeLimits(780, 440, 1800, 1100);
-    setSize(980, 560);
+    setResizeLimits(860, 440, 1800, 1100);
+    setSize(1080, 560);
 
     // Header
     title_label_.setText("CHORD-GPT", juce::dontSendNotification);
@@ -54,7 +54,44 @@ ChordGPTPluginEditor::ChordGPTPluginEditor(audio::ChordGPTAudioProcessor& proces
     title_label_.setColour(juce::Label::textColourId, juce::Colours::white);
     addAndMakeVisible(title_label_);
 
-    key_meter_badge_.setText("EquiHarm-Structured", juce::dontSendNotification);
+    // Model version selector dropdown
+    model_selector_.setWantsKeyboardFocus(false);
+    model_selector_.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xFF1C2332));
+    model_selector_.setColour(juce::ComboBox::textColourId, juce::Colour(0xFFE2E8F0));
+    model_selector_.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xFF334155));
+    model_selector_.setColour(juce::ComboBox::arrowColourId, juce::Colour(0xFF5EEAD4));
+    model_selector_.onChange = [this]() {
+        const int sel = model_selector_.getSelectedId();
+        if (sel == kLoadCustomModelItemId) {
+            file_chooser_ = std::make_unique<juce::FileChooser>(
+                "Select Custom EquiHarm ONNX Model", juce::File{}, "*.onnx");
+            file_chooser_->launchAsync(
+                juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                [this](const juce::FileChooser& fc) {
+                    const auto f = fc.getResult();
+                    if (f.existsAsFile()) {
+                        status_label_.setText("Loading custom model: " + f.getFileName() + "...",
+                                              juce::dontSendNotification);
+                        processor_.loadCustomModelFile(f);
+                    }
+                    populateModelSelector();
+                });
+            return;
+        }
+        const int idx = sel - 1;
+        if (idx >= 0 && idx < static_cast<int>(listed_models_.size())) {
+            const auto& chosen = listed_models_[static_cast<std::size_t>(idx)];
+            if (chosen.id != processor_.activeModel().id) {
+                status_label_.setText("Switching model to " + juce::String(chosen.name) + "...",
+                                      juce::dontSendNotification);
+                processor_.selectModelById(juce::String(chosen.id));
+            }
+        }
+    };
+    addAndMakeVisible(model_selector_);
+    populateModelSelector();
+
+    key_meter_badge_.setText("Ready", juce::dontSendNotification);
     key_meter_badge_.setFont(juce::FontOptions(12.0f, juce::Font::bold));
     key_meter_badge_.setColour(juce::Label::textColourId, juce::Colour(0xFF5EEAD4));
     key_meter_badge_.setColour(juce::Label::backgroundColourId, juce::Colour(0xFF16252B));
@@ -174,15 +211,17 @@ void ChordGPTPluginEditor::resized() {
 
     // Top bar (36 px)
     auto top = area.removeFromTop(36);
-    title_label_.setBounds(top.removeFromLeft(118));
-    key_meter_badge_.setBounds(top.removeFromLeft(178).reduced(2, 4));
-    top.removeFromLeft(10);
+    title_label_.setBounds(top.removeFromLeft(112));
+    model_selector_.setBounds(top.removeFromLeft(245).reduced(2, 3));
+    top.removeFromLeft(6);
+    key_meter_badge_.setBounds(top.removeFromLeft(132).reduced(2, 4));
+    top.removeFromLeft(8);
 
-    drag_midi_btn_.setBounds(top.removeFromRight(96).reduced(2, 2));
-    clear_locks_btn_.setBounds(top.removeFromRight(90).reduced(2, 2));
-    play_btn_.setBounds(top.removeFromRight(70).reduced(2, 2));
-    record_btn_.setBounds(top.removeFromRight(96).reduced(2, 2));
-    open_midi_btn_.setBounds(top.removeFromRight(88).reduced(2, 2));
+    drag_midi_btn_.setBounds(top.removeFromRight(92).reduced(2, 2));
+    clear_locks_btn_.setBounds(top.removeFromRight(86).reduced(2, 2));
+    play_btn_.setBounds(top.removeFromRight(66).reduced(2, 2));
+    record_btn_.setBounds(top.removeFromRight(90).reduced(2, 2));
+    open_midi_btn_.setBounds(top.removeFromRight(84).reduced(2, 2));
 
     area.removeFromTop(8);
 
@@ -219,10 +258,31 @@ void ChordGPTPluginEditor::resized() {
     canvas_.setBounds(area);
 }
 
+void ChordGPTPluginEditor::populateModelSelector() {
+    listed_models_ = processor_.availableModels();
+    const auto active = processor_.activeModel();
+
+    model_selector_.clear(juce::dontSendNotification);
+    int selected_id = 0;
+    for (std::size_t i = 0; i < listed_models_.size(); ++i) {
+        const int item_id = static_cast<int>(i) + 1;
+        model_selector_.addItem(juce::String(listed_models_[i].name), item_id);
+        if (listed_models_[i].id == active.id) {
+            selected_id = item_id;
+        }
+    }
+    model_selector_.addSeparator();
+    model_selector_.addItem("Load Custom .onnx...", kLoadCustomModelItemId);
+    if (selected_id > 0) {
+        model_selector_.setSelectedId(selected_id, juce::dontSendNotification);
+    }
+}
+
 void ChordGPTPluginEditor::refreshFromSnapshot() {
     auto snap = processor_.latestSnapshot();
     canvas_.setSnapshot(snap);
     drag_midi_btn_.repaint();
+    populateModelSelector();
 
     if (!snap) {
         status_label_.setText(processor_.initStatusMessage(), juce::dontSendNotification);
