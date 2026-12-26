@@ -7,6 +7,7 @@ if(NOT DEFINED BINARY_PATH OR NOT DEFINED ASSETS_DIR OR NOT DEFINED ORT_DLL)
 endif()
 
 get_filename_component(BINARY_DIR "${BINARY_PATH}" DIRECTORY)
+file(MAKE_DIRECTORY "${BINARY_DIR}")
 message(STATUS "[Bundle-Win] Packaging ${BINARY_PATH}")
 
 # 1. Copy onnxruntime.dll (and optional providers shared dll) next to the binary

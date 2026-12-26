@@ -193,7 +193,9 @@ if(CHORD_GPT_BUILD_JUCE)
                     target_link_libraries(${target_name} PRIVATE delayimp)
                     target_link_options(${target_name} PRIVATE /DELAYLOAD:onnxruntime.dll)
                 endif()
-                add_custom_command(TARGET ${target_name} POST_BUILD
+                # Run PRE_LINK so onnxruntime.dll & assets are already in place before
+                # JUCE's POST_BUILD juce_vst3_helper loads the VST3 to generate moduleinfo.json.
+                add_custom_command(TARGET ${target_name} PRE_LINK
                     COMMAND "${CMAKE_COMMAND}"
                         "-DBINARY_PATH=$<TARGET_FILE:${target_name}>"
                         "-DASSETS_DIR=${CHORD_GPT_ASSETS_DIR}"

@@ -75,7 +75,7 @@ void preloadBundledOnnxRuntime() {
         const auto ort_dll = exe_dir / L"onnxruntime.dll";
         std::error_code ec;
         if (std::filesystem::exists(ort_dll, ec)) {
-            ::LoadLibraryW(ort_dll.c_str());
+            ::LoadLibraryExW(ort_dll.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
         }
     });
 #endif

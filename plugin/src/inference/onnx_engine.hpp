@@ -10,6 +10,12 @@
 #include <unordered_map>
 #include <vector>
 
+#if defined(_WIN32) && !defined(ORT_API_VERSION)
+// Windows 11 / Server 2025 ships a system onnxruntime.dll (1.17.x, max API 17).
+// Requesting API 17 keeps full compatibility with both our bundled 1.20+ DLL
+// and any host process that already preloaded the Windows system ORT DLL.
+#define ORT_API_VERSION 17
+#endif
 #include <onnxruntime_cxx_api.h>
 
 #include "core/melody_grid.hpp"
