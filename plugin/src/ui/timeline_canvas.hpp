@@ -19,6 +19,7 @@ public:
     void setPixelsPerBeat(float ppb);
     float pixelsPerBeat() const noexcept { return pixels_per_beat_; }
     void zoomBy(float factor);
+    int hoveredChordIndex() const noexcept { return hovered_chord_idx_; }
 
     // juce::Component
     void paint(juce::Graphics& g) override;

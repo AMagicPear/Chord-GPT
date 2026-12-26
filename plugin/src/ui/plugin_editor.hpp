@@ -6,6 +6,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "audio/plugin_processor.hpp"
+#include "ui/c12_vinyl_widget.hpp"
+#include "ui/equiharm_theme.hpp"
 #include "ui/midi_drag_button.hpp"
 #include "ui/timeline_canvas.hpp"
 
@@ -23,8 +25,10 @@ public:
 private:
     void timerCallback() override;
     void refreshFromSnapshot();
+    void updateVinylWidget();
     void populateModelSelector();
 
+    EquiHarmLookAndFeel look_and_feel_;
     audio::ChordGPTAudioProcessor& processor_;
     uint64_t last_ui_counter_ = 0;
     std::vector<inference::ModelSpec> listed_models_;
@@ -68,8 +72,12 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> midi_out_att_;
 
     TimelineCanvas canvas_;
+    C12VinylWidget vinyl_widget_;
     juce::Label status_label_;
     juce::Label locks_label_;
+
+    juce::Rectangle<float> param_strip_bounds_;
+    juce::Rectangle<float> key_badge_bounds_;
 
     std::unique_ptr<juce::FileChooser> file_chooser_;
     juce::TooltipWindow tooltip_window_{this, 600};

@@ -5,8 +5,31 @@
 
 #include "core/chord_vocab.hpp"
 #include "core/meter_clock.hpp"
+#include "ui/equiharm_theme.hpp"
 
 namespace chord_gpt::ui {
+
+namespace {
+
+// Draws a cute vector musical eighth note at (x, y) for the empty-state illustration.
+void drawEighthNote(juce::Graphics& g, float x, float y, float scale, juce::Colour colour, bool withFlag) {
+    g.setColour(colour);
+    const float rx = 5.5f * scale;
+    const float ry = 4.0f * scale;
+    g.fillEllipse(x - rx, y - ry, rx * 2.0f, ry * 2.0f);
+    const float stem_x = x + rx - 1.2f * scale;
+    const float stem_top = y - 22.0f * scale;
+    g.drawLine(stem_x, y, stem_x, stem_top, 2.2f * scale);
+    if (withFlag) {
+        juce::Path flag;
+        flag.startNewSubPath(stem_x, stem_top);
+        flag.quadraticTo(stem_x + 9.0f * scale, stem_top + 4.0f * scale,
+                         stem_x + 7.0f * scale, stem_top + 11.0f * scale);
+        g.strokePath(flag, juce::PathStrokeType(2.2f * scale, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+}
+
+}  // namespace
 
 TimelineCanvas::TimelineCanvas(audio::ChordGPTAudioProcessor& processor)
     : processor_(processor) {
@@ -56,8 +79,8 @@ void TimelineCanvas::rebuildChordHitBoxes() {
     chord_boxes_.clear();
     if (!snapshot_ || snapshot_->voiced.empty()) return;
 
-    const float chord_top = static_cast<float>(getHeight()) - kChordLaneHeight + 6.0f;
-    const float chord_h = kChordLaneHeight - 14.0f;
+    const float chord_top = static_cast<float>(getHeight()) - kChordLaneHeight + 7.0f;
+    const float chord_h = kChordLaneHeight - 17.0f;
     const bool use_notated = (snapshot_->model_time_unit == inference::TimeUnit::NotatedBeat);
     core::MeterClock clock(snapshot_->meters, core::ClockSource::Quarter);
     const double step_beats = static_cast<double>(snapshot_->chord_stride) / static_cast<double>(core::FRAMES_PER_BEAT);
@@ -81,7 +104,7 @@ void TimelineCanvas::rebuildChordHitBoxes() {
         }
 
         ChordHitBox box;
-        box.bounds = juce::Rectangle<float>(x0 + 1.5f, chord_top, std::max(10.0f, x1 - x0 - 3.0f), chord_h);
+        box.bounds = juce::Rectangle<float>(x0 + 2.0f, chord_top, std::max(12.0f, x1 - x0 - 4.0f), chord_h);
         box.event_index = static_cast<int>(i);
         box.start_step = s0;
         box.end_step = s1;
@@ -97,180 +120,248 @@ void TimelineCanvas::resized() {
 }
 
 void TimelineCanvas::paint(juce::Graphics& g) {
-    const auto bounds = getLocalBounds().toFloat();
-    const float w = bounds.getWidth();
-    const float h = bounds.getHeight();
+    const auto full = getLocalBounds().toFloat().reduced(1.0f);
+    const auto card = full.withTrimmedRight(2.5f).withTrimmedBottom(2.5f);
+    const float radius = 12.0f;
 
-    // Background panels
-    g.setColour(juce::Colour(0xFF10131A));
-    g.fillRoundedRectangle(bounds, 8.0f);
+    // Hard offset shadow + warm cream canvas
+    drawPopCard(g, card, radius, palette::kCreamCard, palette::kInk, 2.0f, 2.5f);
 
-    const float piano_top = kRulerHeight;
+    const float w = card.getWidth();
+    const float h = card.getHeight();
+    const float piano_top = card.getY() + kRulerHeight;
     const float piano_h = std::max(40.0f, h - kRulerHeight - kChordLaneHeight);
     const float chord_top = piano_top + piano_h;
 
-    // Ruler strip
-    g.setColour(juce::Colour(0xFF181D27));
-    g.fillRect(0.0f, 0.0f, w, kRulerHeight);
+    {
+        juce::Graphics::ScopedSaveState ss(g);
+        juce::Path clip;
+        clip.addRoundedRectangle(card.reduced(1.0f), radius - 1.0f);
+        g.reduceClipRegion(clip);
 
-    // Chord lane strip
-    g.setColour(juce::Colour(0xFF141822));
-    g.fillRect(0.0f, chord_top, w, kChordLaneHeight);
+        // Ruler strip (warm tan)
+        g.setColour(palette::kCreamAlt);
+        g.fillRect(card.getX(), card.getY(), w, kRulerHeight);
 
-    // Horizontal dividers
-    g.setColour(juce::Colour(0xFF262D3D));
-    g.drawHorizontalLine(static_cast<int>(piano_top), 0.0f, w);
-    g.drawHorizontalLine(static_cast<int>(chord_top), 0.0f, w);
+        // Chord lane strip (warm cream)
+        g.setColour(palette::kCreamBg);
+        g.fillRect(card.getX(), chord_top, w, kChordLaneHeight);
 
-    const double total_beats = (snapshot_ && snapshot_->length_quarters > 0.0) ? snapshot_->length_quarters : 16.0;
-    const int ts_num = (snapshot_ && !snapshot_->meters.empty()) ? snapshot_->meters.front().beats_per_bar : 4;
-    const int ts_den = (snapshot_ && !snapshot_->meters.empty()) ? snapshot_->meters.front().beat_unit : 4;
-    const double bar_quarters = static_cast<double>(core::frames_per_bar_from_meter(ts_num, ts_den)) / 4.0;
-    const double beat_step = (ts_den == 8 && ts_num % 3 == 0) ? 1.5 : 1.0;
+        // Horizontal ink dividers
+        g.setColour(palette::kInk);
+        g.drawHorizontalLine(static_cast<int>(piano_top), card.getX(), card.getRight());
+        g.drawHorizontalLine(static_cast<int>(chord_top), card.getX(), card.getRight());
 
-    // Draw bar & beat gridlines
-    const int num_bars = static_cast<int>(std::ceil(total_beats / std::max(0.5, bar_quarters))) + 1;
-    g.setFont(juce::FontOptions(11.0f));
-    for (int bar = 0; bar <= num_bars; ++bar) {
-        const double bar_q = static_cast<double>(bar) * bar_quarters;
-        const float bx = beatToX(bar_q);
-        if (bx >= -40.0f && bx <= w + 40.0f) {
-            g.setColour(juce::Colour(0xFF2B3345));
-            g.drawVerticalLine(static_cast<int>(bx), 0.0f, h);
-            g.setColour(juce::Colour(0xFF94A3B8));
-            g.drawText(juce::String(bar + 1), static_cast<int>(bx) + 4, 5, 34, 18, juce::Justification::centredLeft);
-        }
-        // Sub-beat lines inside bar
-        for (double sub = beat_step; sub < bar_quarters - 1e-4; sub += beat_step) {
-            const float sx = beatToX(bar_q + sub);
-            if (sx >= 0.0f && sx <= w) {
-                g.setColour(juce::Colour(0xFF1C2230));
-                g.drawVerticalLine(static_cast<int>(sx), piano_top, chord_top);
+        const double total_beats = (snapshot_ && snapshot_->length_quarters > 0.0) ? snapshot_->length_quarters : 16.0;
+        const int ts_num = (snapshot_ && !snapshot_->meters.empty()) ? snapshot_->meters.front().beats_per_bar : 4;
+        const int ts_den = (snapshot_ && !snapshot_->meters.empty()) ? snapshot_->meters.front().beat_unit : 4;
+        const double bar_quarters = static_cast<double>(core::frames_per_bar_from_meter(ts_num, ts_den)) / 4.0;
+        const double beat_step = (ts_den == 8 && ts_num % 3 == 0) ? 1.5 : 1.0;
+
+        // Draw bar & beat gridlines
+        const int num_bars = static_cast<int>(std::ceil(total_beats / std::max(0.5, bar_quarters))) + 1;
+        g.setFont(juce::FontOptions(11.5f, juce::Font::bold));
+        for (int bar = 0; bar <= num_bars; ++bar) {
+            const double bar_q = static_cast<double>(bar) * bar_quarters;
+            const float bx = beatToX(bar_q);
+            if (bx >= card.getX() - 40.0f && bx <= card.getRight() + 40.0f) {
+                g.setColour(palette::kGridMajor);
+                g.drawVerticalLine(static_cast<int>(bx), card.getY(), card.getBottom());
+                g.setColour(palette::kInk);
+                g.drawText(juce::String(bar + 1), static_cast<int>(bx) + 5, static_cast<int>(card.getY()) + 5,
+                           34, 18, juce::Justification::centredLeft);
             }
-        }
-    }
-
-    // Empty state prompt
-    if (!snapshot_ || snapshot_->melody_notes.empty()) {
-        g.setColour(juce::Colour(0xFF8B97AD));
-        g.setFont(juce::FontOptions(16.0f, juce::Font::bold));
-        g.drawText("Drop a .mid file here, click Open MIDI, or arm Record",
-                   juce::Rectangle<float>(0.0f, piano_top, w, piano_h),
-                   juce::Justification::centred);
-        g.setFont(juce::FontOptions(12.5f));
-        g.setColour(juce::Colour(0xFF5F6B82));
-        g.drawText("Click any generated chord below to lock it and re-harmonize the entire progression in <1 ms",
-                   juce::Rectangle<float>(0.0f, chord_top, w, kChordLaneHeight),
-                   juce::Justification::centred);
-    } else {
-        // Compute melody pitch range
-        int min_p = 127;
-        int max_p = 0;
-        for (const auto& n : snapshot_->melody_notes) {
-            min_p = std::min(min_p, n.midi);
-            max_p = std::max(max_p, n.midi);
-        }
-        min_p = std::max(24, min_p - 3);
-        max_p = std::min(108, std::max(min_p + 14, max_p + 3));
-        const int span = std::max(12, max_p - min_p + 1);
-        const float row_h = (piano_h - 14.0f) / static_cast<float>(span);
-
-        // Subtle C-octave lines
-        for (int p = min_p; p <= max_p; ++p) {
-            if (p % 12 == 0) {
-                const float y = piano_top + 7.0f + static_cast<float>(max_p - p) * row_h;
-                g.setColour(juce::Colour(0xFF1D2434));
-                g.drawHorizontalLine(static_cast<int>(y), 0.0f, w);
-            }
-        }
-
-        // Draw melody notes
-        for (const auto& n : snapshot_->melody_notes) {
-            const float x0 = beatToX(n.onset);
-            const float x1 = beatToX(n.offset);
-            if (x1 < 0.0f || x0 > w) continue;
-
-            const float y = piano_top + 7.0f + static_cast<float>(max_p - n.midi) * row_h;
-            const float nh = std::clamp(row_h * 0.88f, 4.0f, 16.0f);
-            const juce::Rectangle<float> rect(x0, y, std::max(4.0f, x1 - x0 - 1.0f), nh);
-
-            g.setColour(juce::Colour(0xFF38BDF8));
-            g.fillRoundedRectangle(rect, 3.0f);
-            g.setColour(juce::Colour(0xFFBAE6FD).withAlpha(0.55f));
-            g.drawRoundedRectangle(rect, 3.0f, 0.8f);
-        }
-
-        // Draw chord blocks in the bottom chord lane
-        rebuildChordHitBoxes();
-        for (const auto& box : chord_boxes_) {
-            if (box.bounds.getRight() < 0.0f || box.bounds.getX() > w) continue;
-            const auto& vc = snapshot_->voiced[static_cast<std::size_t>(box.event_index)];
-            const bool is_hover = (box.event_index == hovered_chord_idx_);
-
-            juce::Colour fill = box.is_locked ? juce::Colour(0xFF3A2B13) : juce::Colour(0xFF1B2B34);
-            juce::Colour border = box.is_locked ? juce::Colour(0xFFF59E0B) : juce::Colour(0xFF2DD4BF);
-            if (is_hover) {
-                fill = fill.brighter(0.18f);
-                border = border.brighter(0.25f);
-            }
-
-            g.setColour(fill);
-            g.fillRoundedRectangle(box.bounds, 6.0f);
-            g.setColour(border);
-            g.drawRoundedRectangle(box.bounds, 6.0f, box.is_locked ? 1.8f : 1.0f);
-
-            const std::string sym = core::chord_to_symbol(vc.event.chord_id, vc.event.bass_pc, snapshot_->use_flats);
-            g.setColour(juce::Colours::white);
-            g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
-            g.drawText(juce::String(sym),
-                       box.bounds.withTrimmedTop(6.0f).withHeight(22.0f).reduced(5.0f, 0.0f),
-                       juce::Justification::centredLeft, true);
-
-            // Show lock badge or DP voicing note summary
-            if (box.bounds.getWidth() > 44.0f) {
-                if (box.is_locked) {
-                    g.setColour(juce::Colour(0xFFFBBF24));
-                    g.setFont(juce::FontOptions(10.0f, juce::Font::bold));
-                    g.drawText("LOCKED",
-                               box.bounds.withTrimmedBottom(6.0f).withTop(box.bounds.getBottom() - 20.0f).reduced(5.0f, 0.0f),
-                               juce::Justification::centredLeft, true);
-                } else {
-                    juce::String voicing_txt;
-                    const auto& names = snapshot_->use_flats ? core::PC_NAMES_FLAT : core::PC_NAMES_SHARP;
-                    voicing_txt << names[core::mod12(vc.bass_midi)] << (vc.bass_midi / 12 - 1);
-                    for (int p : vc.upper_notes) {
-                        voicing_txt << " " << names[core::mod12(p)] << (p / 12 - 1);
-                    }
-                    g.setColour(juce::Colour(0xFF7FA7B5));
-                    g.setFont(juce::FontOptions(9.5f));
-                    g.drawText(voicing_txt,
-                               box.bounds.withTrimmedBottom(5.0f).withTop(box.bounds.getBottom() - 20.0f).reduced(5.0f, 0.0f),
-                               juce::Justification::centredLeft, true);
+            for (double sub = beat_step; sub < bar_quarters - 1e-4; sub += beat_step) {
+                const float sx = beatToX(bar_q + sub);
+                if (sx >= card.getX() && sx <= card.getRight()) {
+                    g.setColour(palette::kStaffLine.withAlpha(0.75f));
+                    g.drawVerticalLine(static_cast<int>(sx), piano_top, chord_top);
                 }
             }
         }
+
+        // Empty state prompt with cover-inspired curved staff & playful notes
+        if (!snapshot_ || snapshot_->melody_notes.empty()) {
+            // Subtle wavy 5-line musical staff
+            g.setColour(palette::kStaffLine.withAlpha(0.85f));
+            const float staff_mid = piano_top + piano_h * 0.62f;
+            for (int line = -2; line <= 2; ++line) {
+                juce::Path staff;
+                const float y0 = staff_mid + static_cast<float>(line) * 8.0f;
+                staff.startNewSubPath(card.getX(), y0 + 12.0f);
+                staff.cubicTo(card.getX() + w * 0.30f, y0 - 16.0f,
+                              card.getX() + w * 0.68f, y0 + 18.0f,
+                              card.getRight(), y0 - 6.0f);
+                g.strokePath(staff, juce::PathStrokeType(1.1f));
+            }
+
+            // Cover-style floating musical notes
+            drawEighthNote(g, card.getX() + w * 0.17f, staff_mid + 8.0f, 0.95f, palette::kInk, false);
+            drawEighthNote(g, card.getX() + w * 0.25f, staff_mid + 12.0f, 0.95f, palette::kCoral, false);
+            drawEighthNote(g, card.getX() + w * 0.74f, staff_mid - 2.0f, 0.95f, palette::kIndigo, false);
+            drawEighthNote(g, card.getX() + w * 0.83f, staff_mid + 6.0f, 0.95f, palette::kCoral, true);
+
+            // Title & hint pill
+            g.setColour(palette::kInk);
+            g.setFont(juce::FontOptions(16.5f, juce::Font::bold));
+            g.drawText("Drop a .mid file here, click Open MIDI, or arm Record",
+                       juce::Rectangle<float>(card.getX(), piano_top, w, piano_h * 0.72f),
+                       juce::Justification::centred);
+
+            // Yellow highlight ribbon in chord lane (cover motif)
+            const float ribbon_w = std::min(w - 40.0f, 490.0f);
+            const juce::Rectangle<float> ribbon(card.getCentreX() - ribbon_w * 0.5f,
+                                                chord_top + (kChordLaneHeight - 30.0f) * 0.5f,
+                                                ribbon_w, 30.0f);
+            drawPopCard(g, ribbon, 8.0f, palette::kGold, palette::kInk, 1.6f, 2.0f);
+            g.setColour(palette::kInk);
+            g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+            g.drawText("Click any chord below to lock & re-harmonize the entire progression in <1 ms",
+                       ribbon, juce::Justification::centred);
+        } else {
+            // Compute melody pitch range
+            int min_p = 127;
+            int max_p = 0;
+            for (const auto& n : snapshot_->melody_notes) {
+                min_p = std::min(min_p, n.midi);
+                max_p = std::max(max_p, n.midi);
+            }
+            min_p = std::max(24, min_p - 3);
+            max_p = std::min(108, std::max(min_p + 14, max_p + 3));
+            const int span = std::max(12, max_p - min_p + 1);
+            const float row_h = (piano_h - 14.0f) / static_cast<float>(span);
+
+            // Subtle C-octave lines
+            for (int p = min_p; p <= max_p; ++p) {
+                if (p % 12 == 0) {
+                    const float y = piano_top + 7.0f + static_cast<float>(max_p - p) * row_h;
+                    g.setColour(palette::kStaffLine);
+                    g.drawHorizontalLine(static_cast<int>(y), card.getX(), card.getRight());
+                }
+            }
+
+            // Draw melody notes in bold electric indigo with crisp ink outline
+            for (const auto& n : snapshot_->melody_notes) {
+                const float x0 = beatToX(n.onset);
+                const float x1 = beatToX(n.offset);
+                if (x1 < card.getX() || x0 > card.getRight()) continue;
+
+                const float y = piano_top + 7.0f + static_cast<float>(max_p - n.midi) * row_h;
+                const float nh = std::clamp(row_h * 0.90f, 5.0f, 16.0f);
+                const juce::Rectangle<float> rect(x0, y, std::max(5.0f, x1 - x0 - 1.0f), nh);
+
+                const bool is_active = (playhead_beat_ >= n.onset && playhead_beat_ < n.offset);
+                g.setColour(is_active ? palette::kCoral : palette::kIndigo);
+                g.fillRoundedRectangle(rect, 3.5f);
+                g.setColour(palette::kInk);
+                g.drawRoundedRectangle(rect, 3.5f, 1.3f);
+            }
+
+            // Draw chord blocks in the bottom chord lane
+            rebuildChordHitBoxes();
+            for (const auto& box : chord_boxes_) {
+                if (box.bounds.getRight() < card.getX() || box.bounds.getX() > card.getRight()) continue;
+                const auto& vc = snapshot_->voiced[static_cast<std::size_t>(box.event_index)];
+                const bool is_hover = (box.event_index == hovered_chord_idx_);
+                const bool is_playing = (playhead_beat_ >= vc.event.onset_beat &&
+                                         playhead_beat_ < vc.event.offset_beat);
+
+                juce::Colour fill = box.is_locked
+                    ? palette::kGold
+                    : (is_playing ? palette::kIndigoSoft : palette::kWhite);
+                if (is_hover) {
+                    fill = box.is_locked ? palette::kGold.brighter(0.10f) : palette::kIndigoSoft;
+                }
+
+                auto draw_box = box.bounds.withTrimmedRight(1.5f).withTrimmedBottom(2.0f);
+                if (is_hover) {
+                    draw_box = draw_box.translated(0.0f, -1.0f);
+                }
+
+                // Crisp ink offset shadow + card fill
+                g.setColour(palette::kInk);
+                g.fillRoundedRectangle(draw_box.translated(1.8f, 1.8f), 7.0f);
+                g.setColour(fill);
+                g.fillRoundedRectangle(draw_box, 7.0f);
+
+                // Left accent stripe for unlocked chords
+                if (!box.is_locked && draw_box.getWidth() > 24.0f) {
+                    juce::Path stripe;
+                    stripe.addRoundedRectangle(draw_box.getX(), draw_box.getY(),
+                                               5.0f, draw_box.getHeight(), 7.0f, 7.0f,
+                                               true, false, true, false);
+                    g.setColour(is_playing ? palette::kCoral : palette::kIndigo);
+                    g.fillPath(stripe);
+                }
+
+                g.setColour(is_playing ? palette::kCoral : palette::kInk);
+                g.drawRoundedRectangle(draw_box, 7.0f, (box.is_locked || is_playing || is_hover) ? 2.0f : 1.6f);
+
+                const float text_left = box.is_locked ? 6.0f : 9.0f;
+                const std::string sym = core::chord_to_symbol(vc.event.chord_id, vc.event.bass_pc, snapshot_->use_flats);
+                g.setColour(palette::kInk);
+                g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+                g.drawText(juce::String(sym),
+                           draw_box.withTrimmedTop(5.0f).withHeight(22.0f).withTrimmedLeft(text_left).withTrimmedRight(4.0f),
+                           juce::Justification::centredLeft, true);
+
+                // Show lock badge or DP voicing note summary
+                if (draw_box.getWidth() > 46.0f) {
+                    if (box.is_locked) {
+                        const auto badge = draw_box.withTrimmedLeft(text_left)
+                                               .withTop(draw_box.getBottom() - 21.0f)
+                                               .withHeight(15.0f)
+                                               .withWidth(std::min(52.0f, draw_box.getWidth() - text_left - 5.0f));
+                        g.setColour(palette::kCoral);
+                        g.fillRoundedRectangle(badge, 4.0f);
+                        g.setColour(palette::kInk);
+                        g.drawRoundedRectangle(badge, 4.0f, 1.1f);
+                        g.setColour(palette::kWhite);
+                        g.setFont(juce::FontOptions(9.2f, juce::Font::bold));
+                        g.drawText("LOCKED", badge, juce::Justification::centred, false);
+                    } else {
+                        juce::String voicing_txt;
+                        const auto& names = snapshot_->use_flats ? core::PC_NAMES_FLAT : core::PC_NAMES_SHARP;
+                        voicing_txt << names[core::mod12(vc.bass_midi)] << (vc.bass_midi / 12 - 1);
+                        for (int p : vc.upper_notes) {
+                            voicing_txt << " " << names[core::mod12(p)] << (p / 12 - 1);
+                        }
+                        g.setColour(palette::kInkMuted);
+                        g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+                        g.drawText(voicing_txt,
+                                   draw_box.withTrimmedBottom(5.0f).withTop(draw_box.getBottom() - 20.0f)
+                                       .withTrimmedLeft(text_left).withTrimmedRight(4.0f),
+                                   juce::Justification::centredLeft, true);
+                    }
+                }
+            }
+        }
+
+        // Playhead cursor (vivid coral with ink-outlined triangular cap)
+        const float px = beatToX(playhead_beat_);
+        if (px >= card.getX() && px <= card.getRight()) {
+            g.setColour(palette::kCoral);
+            g.drawLine(px, card.getY(), px, card.getBottom(), 2.2f);
+            juce::Path tri;
+            tri.addTriangle(px - 6.0f, card.getY(), px + 6.0f, card.getY(), px, card.getY() + 9.0f);
+            g.setColour(palette::kCoral);
+            g.fillPath(tri);
+            g.setColour(palette::kInk);
+            g.strokePath(tri, juce::PathStrokeType(1.3f));
+        }
+
+        // File drag-over highlight
+        if (file_drag_hover_) {
+            g.setColour(palette::kIndigo.withAlpha(0.14f));
+            g.fillRoundedRectangle(card, radius);
+            g.setColour(palette::kIndigo);
+            g.drawRoundedRectangle(card.reduced(2.0f), radius, 3.0f);
+        }
     }
 
-    // Playhead cursor
-    const float px = beatToX(playhead_beat_);
-    if (px >= 0.0f && px <= w) {
-        g.setColour(juce::Colour(0xFFF43F5E));
-        g.drawLine(px, 0.0f, px, h, 2.0f);
-        juce::Path tri;
-        tri.addTriangle(px - 5.0f, 0.0f, px + 5.0f, 0.0f, px, 8.0f);
-        g.fillPath(tri);
-    }
-
-    // File drag-over highlight
-    if (file_drag_hover_) {
-        g.setColour(juce::Colour(0xFF38BDF8).withAlpha(0.16f));
-        g.fillRoundedRectangle(bounds, 8.0f);
-        g.setColour(juce::Colour(0xFF38BDF8));
-        g.drawRoundedRectangle(bounds.reduced(1.5f), 8.0f, 2.5f);
-    } else {
-        g.setColour(juce::Colour(0xFF262D3D));
-        g.drawRoundedRectangle(bounds.reduced(0.5f), 8.0f, 1.0f);
-    }
+    // Re-stroke crisp outer ink border cleanly over clipped contents
+    g.setColour(palette::kInk);
+    g.drawRoundedRectangle(card, radius, 2.0f);
 }
 
 void TimelineCanvas::mouseMove(const juce::MouseEvent& e) {

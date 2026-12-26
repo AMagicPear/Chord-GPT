@@ -64,3 +64,4 @@ outputs/harmony-study/audio/
 # CMake plugin build directories
 plugin/build*/
 plugin/tests/fixtures/*.bin
+.cache/

@@ -3,6 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <mutex>
+
+#if JUCE_WINDOWS
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 #include "core/midi_io.hpp"
 #include "ui/plugin_editor.hpp"
@@ -48,17 +56,45 @@ juce::AudioProcessorValueTreeState::ParameterLayout ChordGPTAudioProcessor::crea
     return {params.begin(), params.end()};
 }
 
+namespace {
+
+std::filesystem::path juceFileToFsPath(const juce::File& file) {
+#if JUCE_WINDOWS
+    return std::filesystem::path(file.getFullPathName().toWideCharPointer());
+#else
+    return std::filesystem::path(file.getFullPathName().toStdString());
+#endif
+}
+
+void preloadBundledOnnxRuntime() {
+#if JUCE_WINDOWS
+    static std::once_flag once;
+    std::call_once(once, []() {
+        const auto exe_dir = juceFileToFsPath(
+            juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory());
+        const auto ort_dll = exe_dir / L"onnxruntime.dll";
+        std::error_code ec;
+        if (std::filesystem::exists(ort_dll, ec)) {
+            ::LoadLibraryW(ort_dll.c_str());
+        }
+    });
+#endif
+}
+
+}  // namespace
+
 std::filesystem::path ChordGPTAudioProcessor::locateAssetsDirectory() {
     std::vector<std::filesystem::path> candidates;
 
     const auto exe_file = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
-    const std::filesystem::path exe_dir = exe_file.getParentDirectory().getFullPathName().toStdString();
+    const std::filesystem::path exe_dir = juceFileToFsPath(exe_file.getParentDirectory());
     // macOS bundle: Contents/MacOS/<binary> -> Contents/Resources/assets
+    // Windows VST3: Contents/x86_64-win/<binary> -> Contents/Resources/assets
     candidates.push_back(exe_dir.parent_path() / "Resources" / "assets");
     candidates.push_back(exe_dir / "assets");
 
     const auto app_file = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
-    const std::filesystem::path app_path = app_file.getFullPathName().toStdString();
+    const std::filesystem::path app_path = juceFileToFsPath(app_file);
     candidates.push_back(app_path / "Contents" / "Resources" / "assets");
     candidates.push_back(app_path.parent_path() / "assets");
 
@@ -78,9 +114,9 @@ std::filesystem::path ChordGPTAudioProcessor::locateAssetsDirectory() {
 std::filesystem::path ChordGPTAudioProcessor::locateUserModelsDirectory() {
     const auto app_data = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
 #if JUCE_MAC
-    return std::filesystem::path(app_data.getChildFile("Application Support/Chord-GPT/models").getFullPathName().toStdString());
+    return juceFileToFsPath(app_data.getChildFile("Application Support/Chord-GPT/models"));
 #else
-    return std::filesystem::path(app_data.getChildFile("Chord-GPT/models").getFullPathName().toStdString());
+    return juceFileToFsPath(app_data.getChildFile("Chord-GPT/models"));
 #endif
 }
 
@@ -88,6 +124,8 @@ ChordGPTAudioProcessor::ChordGPTAudioProcessor()
     : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
       apvts_(*this, nullptr, "ChordGPTParams", createParameterLayout()),
       worker_(&audio_timeline_) {
+
+    preloadBundledOnnxRuntime();
 
     apvts_.addParameterListener(kParamChangeWeight, this);
     apvts_.addParameterListener(kParamChangeBias, this);

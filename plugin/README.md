@@ -21,7 +21,9 @@ locking), `MeterClock` (4/4, 3/4, 6/8, etc.), and DP minimum-voice-leading rende
   - `state_exchange.hpp`: Wait-free `TripleBuffer<AudioTimelineSlot>` + SPSC ring buffer for MIDI capture.
   - `preview_synth.hpp`: Lightweight 16-voice electric piano preview synthesizer.
   - `plugin_processor.hpp/.cpp`: JUCE `AudioProcessor`, host `AudioPlayHead` sync, MIDI Capture, MIDI Out, APVTS + song/lock XML state persistence.
-- [`src/ui/`](src/ui/) — Native JUCE 8 Components:
+- [`src/ui/`](src/ui/) — Native JUCE 8 Components (EquiHarm Pop-Vector theme):
+  - `equiharm_theme.hpp`: Warm cream / electric indigo / marigold / coral palette and custom `EquiHarmLookAndFeel`.
+  - `c12_vinyl_widget.hpp`: Beat-synced animated C12 pitch-class vinyl wheel & headphone-cat mascot.
   - `timeline_canvas.hpp/.cpp`: Zoomable bar ruler, read-only melody piano roll, drag-in `.mid`, interactive lockable chord lane.
   - `midi_drag_button.hpp`: External drag-and-drop `.mid` export directly onto DAW tracks (`performExternalDragDropOfFiles`).
   - `plugin_editor.hpp/.cpp`: Toolbar, parameter strip, and status bar with DAW spacebar passthrough.

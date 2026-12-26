@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(ChordGPTPlugin VERSION 0.1.0 LANGUAGES C CXX)
+project(ChordGPTPlugin VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -19,8 +19,15 @@ target_include_directories(chord_gpt_core INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}
 
 # Locate ONNX Runtime
 set(CHORD_GPT_ORT_FOUND OFF)
+set(CHORD_GPT_ORT_DLL "")
 if(CHORD_GPT_ENABLE_ONNX)
-    list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew/opt/onnxruntime" "/usr/local/opt/onnxruntime")
+    set(_ort_hints
+        "${ONNXRUNTIME_ROOT}"
+        "$ENV{ONNXRUNTIME_ROOT}"
+        "/opt/homebrew/opt/onnxruntime"
+        "/usr/local/opt/onnxruntime"
+    )
+    list(APPEND CMAKE_PREFIX_PATH ${_ort_hints})
     find_package(onnxruntime CONFIG QUIET)
     if(TARGET onnxruntime::onnxruntime)
         set(CHORD_GPT_ORT_FOUND ON)
@@ -31,18 +38,32 @@ if(CHORD_GPT_ENABLE_ONNX)
         message(STATUS "Found ONNX Runtime via CMake config: ${CHORD_GPT_ORT_LIB}")
     else()
         find_path(ONNXRUNTIME_INCLUDE_DIR onnxruntime_cxx_api.h
-            HINTS /opt/homebrew/opt/onnxruntime/include/onnxruntime /usr/local/opt/onnxruntime/include/onnxruntime)
+            HINTS ${_ort_hints}
+            PATH_SUFFIXES include include/onnxruntime include/onnxruntime/core/session)
         find_library(ONNXRUNTIME_LIB onnxruntime
-            HINTS /opt/homebrew/opt/onnxruntime/lib /usr/local/opt/onnxruntime/lib)
+            HINTS ${_ort_hints}
+            PATH_SUFFIXES lib)
         if(ONNXRUNTIME_INCLUDE_DIR AND ONNXRUNTIME_LIB)
             add_library(onnxruntime::onnxruntime SHARED IMPORTED)
-            set_target_properties(onnxruntime::onnxruntime PROPERTIES
-                IMPORTED_LOCATION "${ONNXRUNTIME_LIB}"
-                INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_INCLUDE_DIR}"
-            )
+            if(WIN32)
+                find_file(ONNXRUNTIME_DLL onnxruntime.dll
+                    HINTS ${_ort_hints}
+                    PATH_SUFFIXES lib bin)
+                set(CHORD_GPT_ORT_DLL "${ONNXRUNTIME_DLL}")
+                set_target_properties(onnxruntime::onnxruntime PROPERTIES
+                    IMPORTED_IMPLIB "${ONNXRUNTIME_LIB}"
+                    IMPORTED_LOCATION "${ONNXRUNTIME_DLL}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_INCLUDE_DIR}"
+                )
+            else()
+                set_target_properties(onnxruntime::onnxruntime PROPERTIES
+                    IMPORTED_LOCATION "${ONNXRUNTIME_LIB}"
+                    INTERFACE_INCLUDE_DIRECTORIES "${ONNXRUNTIME_INCLUDE_DIR}"
+                )
+            endif()
             set(CHORD_GPT_ORT_FOUND ON)
             set(CHORD_GPT_ORT_LIB "${ONNXRUNTIME_LIB}")
-            message(STATUS "Found ONNX Runtime manually: ${ONNXRUNTIME_LIB}")
+            message(STATUS "Found ONNX Runtime manually: ${ONNXRUNTIME_LIB} (DLL: ${CHORD_GPT_ORT_DLL})")
         endif()
     endif()
 endif()
@@ -161,5 +182,30 @@ if(CHORD_GPT_BUILD_JUCE)
         chord_gpt_bundle_macos(ChordGPT_AU "Components")
         chord_gpt_bundle_macos(ChordGPT_VST3 "VST3")
         chord_gpt_bundle_macos(ChordGPT_Standalone "")
+    elseif(WIN32)
+        if(MSVC)
+            target_compile_options(ChordGPT PRIVATE /utf-8)
+        endif()
+
+        function(chord_gpt_bundle_windows target_name is_vst3_bundle)
+            if(TARGET ${target_name})
+                if(MSVC)
+                    target_link_libraries(${target_name} PRIVATE delayimp)
+                    target_link_options(${target_name} PRIVATE /DELAYLOAD:onnxruntime.dll)
+                endif()
+                add_custom_command(TARGET ${target_name} POST_BUILD
+                    COMMAND "${CMAKE_COMMAND}"
+                        "-DBINARY_PATH=$<TARGET_FILE:${target_name}>"
+                        "-DASSETS_DIR=${CHORD_GPT_ASSETS_DIR}"
+                        "-DORT_DLL=${CHORD_GPT_ORT_DLL}"
+                        "-DIS_VST3_BUNDLE=${is_vst3_bundle}"
+                        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/bundle_windows_plugin.cmake"
+                    COMMENT "Bundling assets and onnxruntime.dll for ${target_name}"
+                )
+            endif()
+        endfunction()
+
+        chord_gpt_bundle_windows(ChordGPT_VST3 TRUE)
+        chord_gpt_bundle_windows(ChordGPT_Standalone FALSE)
     endif()
 endif()

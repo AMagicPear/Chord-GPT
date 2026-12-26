@@ -3,6 +3,8 @@
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "ui/equiharm_theme.hpp"
+
 namespace chord_gpt::ui {
 
 // Button that exports harmonized chords+melody to a temporary .mid file and initiates
@@ -22,21 +24,46 @@ public:
 
     void paint(juce::Graphics& g) override {
         const bool ready = has_data_fn_ && has_data_fn_();
-        const auto bounds = getLocalBounds().toFloat().reduced(1.0f);
+        auto bounds = getLocalBounds().toFloat().reduced(1.5f, 1.5f);
+        auto box = bounds.withTrimmedRight(2.0f).withTrimmedBottom(2.0f);
+        if (ready && dragging_) {
+            box = box.translated(1.5f, 1.5f);
+        }
 
-        juce::Colour bg = ready ? juce::Colour(0xFF1F6F78) : juce::Colour(0xFF232936);
-        if (ready && hovered_) bg = bg.brighter(0.15f);
-        if (ready && dragging_) bg = bg.darker(0.1f);
+        juce::Colour bg = ready ? palette::kGold : palette::kCreamAlt;
+        if (ready && hovered_) bg = bg.brighter(0.08f);
+        if (ready && dragging_) bg = palette::kGoldDark;
+
+        const float radius = 8.0f;
+        if (!ready || !dragging_) {
+            g.setColour(ready ? palette::kInk : palette::kInk.withAlpha(0.35f));
+            g.fillRoundedRectangle(box.translated(2.0f, 2.0f), radius);
+        }
 
         g.setColour(bg);
-        g.fillRoundedRectangle(bounds, 6.0f);
+        g.fillRoundedRectangle(box, radius);
 
-        g.setColour(ready ? juce::Colour(0xFF4FD1C5) : juce::Colour(0xFF3A4254));
-        g.drawRoundedRectangle(bounds, 6.0f, 1.0f);
+        g.setColour(ready ? palette::kInk : palette::kInkMuted.withAlpha(0.6f));
+        g.drawRoundedRectangle(box, radius, 1.8f);
 
-        g.setColour(ready ? juce::Colours::white : juce::Colour(0xFF7B8599));
-        g.setFont(juce::FontOptions(12.5f, juce::Font::bold));
-        g.drawText(dragging_ ? "Drop in DAW..." : "Drag .mid", bounds, juce::Justification::centred);
+        // Grip dots icon on the left when ready
+        if (ready && !dragging_) {
+            g.setColour(palette::kInk);
+            const float gx = box.getX() + 8.5f;
+            const float cy = box.getCentreY();
+            for (int r = -1; r <= 1; ++r) {
+                for (int c = 0; c < 2; ++c) {
+                    g.fillEllipse(gx + static_cast<float>(c) * 3.8f,
+                                  cy + static_cast<float>(r) * 3.8f - 1.1f,
+                                  2.2f, 2.2f);
+                }
+            }
+        }
+
+        g.setColour(ready ? palette::kInk : palette::kInkMuted);
+        g.setFont(juce::FontOptions(12.2f, juce::Font::bold));
+        auto text_area = (ready && !dragging_) ? box.withTrimmedLeft(14.0f) : box;
+        g.drawText(dragging_ ? "Drop..." : "Drag .mid", text_area, juce::Justification::centred);
     }
 
     void mouseEnter(const juce::MouseEvent&) override {

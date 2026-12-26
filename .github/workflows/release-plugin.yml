@@ -1,0 +1,199 @@
+name: Build & Release ChordGPT Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x64 (VST3 + Standalone)
+    runs-on: windows-latest
+    env:
+      ORT_VERSION: "1.20.1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Pull bundled ONNX models (Git LFS)
+        shell: bash
+        run: |
+          git lfs pull --include="plugin/assets/*.onnx"
+          ls -lh plugin/assets/
+
+      - name: Download ONNX Runtime (Windows x64)
+        shell: pwsh
+        run: |
+          $ortDir = Join-Path $env:RUNNER_TEMP "onnxruntime"
+          $zipPath = Join-Path $env:RUNNER_TEMP "ort.zip"
+          $url = "https://github.com/microsoft/onnxruntime/releases/download/v$env:ORT_VERSION/onnxruntime-win-x64-$env:ORT_VERSION.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath $ortDir -Force
+          $extracted = Join-Path $ortDir "onnxruntime-win-x64-$env:ORT_VERSION"
+          echo "ONNXRUNTIME_ROOT=$extracted" >> $env:GITHUB_ENV
+
+      - name: Configure CMake (MSVC x64)
+        shell: pwsh
+        run: |
+          cmake -S plugin -B plugin/build-win `
+            -G "Visual Studio 17 2022" -A x64 `
+            -DCHORD_GPT_BUILD_JUCE=ON `
+            -DCHORD_GPT_BUILD_TESTS=ON `
+            -DCHORD_GPT_ENABLE_ONNX=ON `
+            -DCHORD_GPT_COPY_PLUGIN_AFTER_BUILD=OFF `
+            "-DONNXRUNTIME_ROOT=$env:ONNXRUNTIME_ROOT"
+
+      - name: Build VST3, Standalone, and smoke tests
+        shell: pwsh
+        run: |
+          cmake --build plugin/build-win --config Release `
+            --target chord_gpt_core_smoke ChordGPT_VST3 ChordGPT_Standalone `
+            --parallel
+
+      - name: Run C++ core smoke test
+        shell: pwsh
+        run: |
+          ctest --test-dir plugin/build-win -C Release -R chord_gpt_core_smoke --output-on-failure
+
+      - name: Package Windows distribution zip
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP "Chord-GPT-Windows-x64"
+          if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+          New-Item -ItemType Directory -Path $stage | Out-Null
+
+          $artRoot = "plugin/build-win/ChordGPT_artefacts/Release"
+          Copy-Item "$artRoot/VST3/Chord-GPT.vst3" (Join-Path $stage "Chord-GPT.vst3") -Recurse
+
+          $standaloneStage = Join-Path $stage "Chord-GPT-Standalone"
+          New-Item -ItemType Directory -Path $standaloneStage | Out-Null
+          Copy-Item "$artRoot/Standalone/*" $standaloneStage -Recurse
+
+          @"
+          ChordGPT (powered by EquiHarm) — Windows x64
+          ============================================
+
+          1. 在宿主 DAW 中使用 (VST3 插件，支持 Cubase / Studio One / FL Studio / Ableton Live / Reaper 等)
+             - 将整个 `Chord-GPT.vst3` 文件夹复制到：
+               C:\Program Files\Common Files\VST3\
+             - 打开宿主重新扫描 VST3 插件，新建乐器轨 (Instrument Track) 加载 `Chord-GPT`。
+
+          2. 独立运行体验 (Standalone)
+             - 打开 `Chord-GPT-Standalone` 文件夹，直接双击 `Chord-GPT.exe`。
+             - 可以直接拖入任意单音旋律 `.mid` 文件、点击 Play 试听、点击任意和弦块锁定并重配、或按住右上角 `Drag .mid` 拖回宿主。
+
+          注意：请勿删除 `Chord-GPT.vst3` 或 `Chord-GPT-Standalone` 内部的 `onnxruntime.dll` 与 `assets` 文件夹。
+          "@ | Set-Content -Path (Join-Path $stage "README-Windows.txt") -Encoding UTF8
+
+          $outZip = "Chord-GPT-Windows-x64.zip"
+          Compress-Archive -Path "$stage\*" -DestinationPath $outZip -Force
+          Get-Item $outZip | Format-List Name, Length
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-GPT-Windows-x64
+          path: Chord-GPT-Windows-x64.zip
+
+  build-macos:
+    name: macOS arm64 (AU + VST3 + Standalone)
+    runs-on: macos-14
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Pull bundled ONNX models (Git LFS)
+        run: |
+          git lfs pull --include="plugin/assets/*.onnx"
+          ls -lh plugin/assets/
+
+      - name: Install dependencies (onnxruntime, ninja)
+        run: brew install onnxruntime ninja
+
+      - name: Configure & build AU, VST3, Standalone
+        run: |
+          cmake -S plugin -B plugin/build-mac -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCHORD_GPT_BUILD_JUCE=ON \
+            -DCHORD_GPT_BUILD_TESTS=ON \
+            -DCHORD_GPT_ENABLE_ONNX=ON \
+            -DCHORD_GPT_COPY_PLUGIN_AFTER_BUILD=OFF
+          cmake --build plugin/build-mac \
+            --target chord_gpt_core_smoke ChordGPT_AU ChordGPT_VST3 ChordGPT_Standalone \
+            -j$(sysctl -n hw.ncpu)
+
+      - name: Run C++ core smoke test
+        run: ctest --test-dir plugin/build-mac -R chord_gpt_core_smoke --output-on-failure
+
+      - name: Package macOS distribution zip
+        run: |
+          STAGE="${RUNNER_TEMP}/Chord-GPT-macOS-arm64"
+          rm -rf "${STAGE}"
+          mkdir -p "${STAGE}"
+
+          ART="plugin/build-mac/ChordGPT_artefacts/Release"
+          ditto "${ART}/AU/Chord-GPT.component" "${STAGE}/Chord-GPT.component"
+          ditto "${ART}/VST3/Chord-GPT.vst3" "${STAGE}/Chord-GPT.vst3"
+          ditto "${ART}/Standalone/Chord-GPT.app" "${STAGE}/Chord-GPT.app"
+
+          cat <<'EOF' > "${STAGE}/README-macOS.txt"
+          ChordGPT (powered by EquiHarm) — macOS Apple Silicon (arm64)
+          ============================================================
+
+          1. AU 插件 (Logic Pro / GarageBand):
+             将 `Chord-GPT.component` 复制到 `~/Library/Audio/Plug-Ins/Components/`
+
+          2. VST3 插件 (Ableton Live / Cubase / Reaper / Studio One):
+             将 `Chord-GPT.vst3` 复制到 `~/Library/Audio/Plug-Ins/VST3/`
+
+          3. 独立版:
+             直接运行 `Chord-GPT.app`（如首次提示未公证，可在终端执行 `xattr -cr Chord-GPT.app`）。
+          EOF
+
+          ditto -c -k --sequesterRsrc --keepParent "${STAGE}" "Chord-GPT-macOS-arm64.zip"
+          ls -lh Chord-GPT-macOS-arm64.zip
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chord-GPT-macOS-arm64
+          path: Chord-GPT-macOS-arm64.zip
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.zip
+          generate_release_notes: true
+          body: |
+            ## ChordGPT Plugin (powered by EquiHarm)
+
+            ### Windows (x64)
+            Download **`Chord-GPT-Windows-x64.zip`**, extract it, then:
+            - **DAW (VST3)**: Copy `Chord-GPT.vst3` to `C:\Program Files\Common Files\VST3\` and rescan plugins.
+            - **Standalone**: Open `Chord-GPT-Standalone` and run `Chord-GPT.exe`.
+
+            ### macOS (Apple Silicon / arm64)
+            Download **`Chord-GPT-macOS-arm64.zip`**, extract it, then:
+            - **AU**: Copy `Chord-GPT.component` to `~/Library/Audio/Plug-Ins/Components/`
+            - **VST3**: Copy `Chord-GPT.vst3` to `~/Library/Audio/Plug-Ins/VST3/`
+            - **Standalone**: Run `Chord-GPT.app`
