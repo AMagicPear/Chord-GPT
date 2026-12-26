@@ -120,6 +120,8 @@ def viterbi_path(
     change_logits: np.ndarray,
     cfg: StructuredDecodeConfig | None = None,
     prior: np.ndarray | None = None,
+    locked_mask: np.ndarray | None = None,
+    locked_chord_ids: np.ndarray | None = None,
 ) -> np.ndarray:
     """Maximize frame evidence + Bernoulli change evidence + transition prior.
 
@@ -132,13 +134,29 @@ def viterbi_path(
     if T == 0:
         return np.zeros(0, dtype=np.int64)
 
+    if (locked_mask is None) != (locked_chord_ids is None):
+        raise ValueError("locked_mask and locked_chord_ids must be provided together")
+    if locked_mask is not None:
+        locked_mask = np.asarray(locked_mask, dtype=bool)
+        locked_chord_ids = np.asarray(locked_chord_ids, dtype=np.int64)
+        if locked_mask.shape != (T,) or locked_chord_ids.shape != (T,):
+            raise ValueError("locked arrays must have shape [T]")
+        if np.any(locked_mask & ((locked_chord_ids < 0) | (locked_chord_ids >= C))):
+            raise ValueError("locked chord id is outside the emission vocabulary")
+
     if cfg.top_k and cfg.top_k < C:
         cand = np.unique(np.argpartition(emissions, -cfg.top_k, axis=1)[:, -cfg.top_k :])
     else:
         cand = np.arange(C)
+    if locked_mask is not None and np.any(locked_mask):
+        cand = np.unique(np.concatenate([cand, locked_chord_ids[locked_mask]]))
 
     n = len(cand)
     e = emissions[:, cand]  # [T, n]
+    if locked_mask is not None:
+        for t in np.flatnonzero(locked_mask):
+            target = int(locked_chord_ids[t])
+            e[t, cand != target] = -np.inf
     trans = cfg.transition_weight * transition_matrix(prior, cand)
     np.fill_diagonal(trans, -np.inf)
 

@@ -1,0 +1,82 @@
+[
+  {
+    "tag": "F",
+    "midi_path": "data/F.mid",
+    "fixture_bin": "plugin/tests/fixtures/F.bin",
+    "num_quarters": 64.0,
+    "source_end_quarters": 64.0,
+    "T_notated_aligned": 256,
+    "Tc": 128,
+    "inferred_key": 14,
+    "num_events": 14,
+    "sample_chords": [
+      "Bm",
+      "G",
+      "A",
+      "D",
+      "A",
+      "G",
+      "A",
+      "Bm"
+    ]
+  },
+  {
+    "tag": "DD",
+    "midi_path": "data/DD.mid",
+    "fixture_bin": "plugin/tests/fixtures/DD.bin",
+    "num_quarters": 69.0,
+    "source_end_quarters": 68.25,
+    "T_notated_aligned": 552,
+    "Tc": 276,
+    "inferred_key": 14,
+    "num_events": 15,
+    "sample_chords": [
+      "D",
+      "G",
+      "D7",
+      "Em",
+      "G",
+      "A7",
+      "D",
+      "F#m"
+    ]
+  },
+  {
+    "tag": "green",
+    "midi_path": "data/green.mid",
+    "fixture_bin": "plugin/tests/fixtures/green.bin",
+    "num_quarters": 32.0,
+    "source_end_quarters": 32.0,
+    "T_notated_aligned": 128,
+    "Tc": 64,
+    "inferred_key": 64,
+    "num_events": 4,
+    "sample_chords": [
+      "Am",
+      "F",
+      "D",
+      "G"
+    ]
+  },
+  {
+    "tag": "nansan",
+    "midi_path": "data/我去看看南三装修得怎么样了.mid",
+    "fixture_bin": "plugin/tests/fixtures/nansan.bin",
+    "num_quarters": 32.0,
+    "source_end_quarters": 31.75,
+    "T_notated_aligned": 128,
+    "Tc": 64,
+    "inferred_key": 1,
+    "num_events": 10,
+    "sample_chords": [
+      "Cm",
+      "A#",
+      "Cm",
+      "D#",
+      "A#",
+      "Cm",
+      "A#",
+      "G#"
+    ]
+  }
+]

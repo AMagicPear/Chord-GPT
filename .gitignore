@@ -60,3 +60,7 @@ scripts/*lmachine.sh
 
 # Rendered listening audio (regenerable via experiments/study/render.py)
 outputs/harmony-study/audio/
+
+# CMake plugin build directories
+plugin/build*/
+plugin/tests/fixtures/*.bin

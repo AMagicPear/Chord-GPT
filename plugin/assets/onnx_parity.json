@@ -1,0 +1,114 @@
+{
+  "onnx": "/Users/amagicpear/projects/Chord-GPT/plugin/assets/equiharm_structured.onnx",
+  "max_abs_error": 6.198883056640625e-06,
+  "samples": [
+    {
+      "midi": "/Users/amagicpear/projects/Chord-GPT/data/F.mid",
+      "shapes": [
+        [
+          1,
+          128,
+          313
+        ],
+        [
+          1,
+          128
+        ],
+        [
+          1,
+          128,
+          84
+        ]
+      ],
+      "errors": [
+        {
+          "max_abs": 1.9073486328125e-06,
+          "mean_abs": 3.3922012221410114e-07,
+          "argmax_equal": 1.0
+        },
+        {
+          "max_abs": 5.245208740234375e-06,
+          "mean_abs": 6.537884473800659e-07,
+          "argmax_equal": 1.0
+        },
+        {
+          "max_abs": 3.814697265625e-06,
+          "mean_abs": 5.733787133976875e-07,
+          "argmax_equal": 1.0
+        }
+      ]
+    },
+    {
+      "midi": "/Users/amagicpear/projects/Chord-GPT/data/DD.mid",
+      "shapes": [
+        [
+          1,
+          276,
+          313
+        ],
+        [
+          1,
+          276
+        ],
+        [
+          1,
+          276,
+          84
+        ]
+      ],
+      "errors": [
+        {
+          "max_abs": 2.86102294921875e-06,
+          "mean_abs": 3.49520774989287e-07,
+          "argmax_equal": 1.0
+        },
+        {
+          "max_abs": 6.198883056640625e-06,
+          "mean_abs": 1.0888645647355588e-06,
+          "argmax_equal": 1.0
+        },
+        {
+          "max_abs": 3.814697265625e-06,
+          "mean_abs": 5.442420274448523e-07,
+          "argmax_equal": 1.0
+        }
+      ]
+    },
+    {
+      "midi": "/Users/amagicpear/projects/Chord-GPT/data/green.mid",
+      "shapes": [
+        [
+          1,
+          64,
+          313
+        ],
+        [
+          1,
+          64
+        ],
+        [
+          1,
+          64,
+          84
+        ]
+      ],
+      "errors": [
+        {
+          "max_abs": 1.9073486328125e-06,
+          "mean_abs": 3.189288975136151e-07,
+          "argmax_equal": 1.0
+        },
+        {
+          "max_abs": 3.814697265625e-06,
+          "mean_abs": 9.592622518539429e-07,
+          "argmax_equal": 1.0
+        },
+        {
+          "max_abs": 3.814697265625e-06,
+          "mean_abs": 4.6344385395968857e-07,
+          "argmax_equal": 1.0
+        }
+      ]
+    }
+  ]
+}

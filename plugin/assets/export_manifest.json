@@ -1,0 +1,21 @@
+{
+  "arch": "equiharm_structured",
+  "source_model": "checkpoints/equiharm-structured/model.pt",
+  "onnx": "plugin/assets/equiharm_structured.onnx",
+  "onnx_bytes": 41981069,
+  "input_names": [
+    "mel_pc",
+    "mel_prev_iv",
+    "mel_next_iv",
+    "scalar_feats",
+    "meter_ids"
+  ],
+  "output_names": [
+    "chord_313_logits",
+    "change_logits",
+    "key_logits"
+  ],
+  "dynamic_axes": true,
+  "mask_inputs": false,
+  "chord_stride": 2
+}
