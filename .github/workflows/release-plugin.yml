@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           cmake -S plugin -B plugin/build-win `
-            -G "Visual Studio 17 2022" -A x64 `
+            -A x64 `
             -DCHORD_GPT_BUILD_JUCE=ON `
             -DCHORD_GPT_BUILD_TESTS=ON `
             -DCHORD_GPT_ENABLE_ONNX=ON `
@@ -103,7 +103,7 @@ jobs:
 
   build-macos:
     name: macOS arm64 (AU + VST3 + Standalone)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
